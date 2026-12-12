@@ -1,0 +1,1548 @@
+// =====================================================================
+// VINTOLOGY — relational schema (PostgreSQL)
+// Conventions:
+//  * ids are cuid strings; every table has createdAt/updatedAt where useful
+//  * money is Decimal(14,2) in the listing currency; all arithmetic is done
+//    server-side in integer minor units (see src/lib/money.ts)
+//  * history tables (offer_events, order_status_history, ledger_entries,
+//    audit_logs, moderation_actions) are append-only
+//  * soft deletion (deletedAt) where audit retention is required
+// =====================================================================
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------
+// Identity, roles & permissions
+// ---------------------------------------------------------------------
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+model User {
+  id                String     @id @default(cuid())
+  email             String     @unique
+  phone             String?    @unique
+  passwordHash      String?
+  name              String
+  status            UserStatus @default(ACTIVE)
+  emailVerifiedAt   DateTime?
+  phoneVerifiedAt   DateTime?
+  twoFactorEnabled  Boolean    @default(false)
+  twoFactorSecret   String? // encrypted at rest (architecture)
+  failedLoginCount  Int        @default(0)
+  lockedUntil       DateTime?
+  lastLoginAt       DateTime?
+  isDemo            Boolean    @default(false) // seed/demo data marker
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  deletedAt         DateTime?
+
+  profile              Profile?
+  roles                UserRole[]
+  sessions             Session[]
+  tokens               VerificationToken[]
+  oauthAccounts        OAuthAccount[]
+  addresses            Address[]
+  vendorMemberships    VendorMember[]
+  ownedVendors         Vendor[]                  @relation("VendorOwner")
+  cart                 Cart?
+  orders               Order[]
+  offersAsBuyer        Offer[]                   @relation("OfferBuyer")
+  offerEvents          OfferEvent[]
+  participants         ConversationParticipant[]
+  messages             Message[]
+  wishlist             WishlistItem[]
+  follows              Follow[]
+  savedSearches        SavedSearch[]
+  recentlyViewed       RecentlyViewed[]
+  reviews              Review[]
+  reviewVotes          ReviewVote[]
+  notifications        Notification[]
+  tickets              SupportTicket[]           @relation("TicketOwner")
+  assignedTickets      SupportTicket[]           @relation("TicketAssignee")
+  ticketMessages       SupportMessage[]
+  reportsFiled         Report[]                  @relation("Reporter")
+  reportsHandled       Report[]                  @relation("ReportHandler")
+  moderationActions    ModerationAction[]
+  auditLogs            AuditLog[]
+  blocksMade           UserBlock[]               @relation("Blocker")
+  blocksReceived       UserBlock[]               @relation("Blocked")
+  serviceRequests      ServiceRequest[]
+  returnRequests       ReturnRequest[]
+  disputesOpened       Dispute[]                 @relation("DisputeOpener")
+  disputesAssigned     Dispute[]                 @relation("DisputeAssignee")
+  disputeMessages      DisputeMessage[]
+  payoutsReviewed      Payout[]
+  refundsDecided       Refund[]
+  orderStatusChanges   OrderStatusHistory[]
+  couponRedemptions    CouponRedemption[]
+
+  @@index([status])
+  @@map("users")
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  key         String           @unique // shopper, individual_seller, vendor, service_provider, moderator, admin, super_admin
+  name        String
+  isStaff     Boolean          @default(false)
+  permissions RolePermission[]
+  users       UserRole[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id    String           @id @default(cuid())
+  key   String           @unique // e.g. listing.moderate
+  label String
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId    String
+  roleId    String
+  grantedAt DateTime @default(now())
+  grantedBy String?
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+  @@map("user_roles")
+}
+
+model Session {
+  id         String    @id @default(cuid())
+  userId     String
+  tokenHash  String    @unique // sha256 of the opaque cookie token; raw token never stored
+  userAgent  String?
+  ip         String?
+  remember   Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+enum TokenType {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+  PHONE_OTP
+  TWO_FACTOR
+}
+
+model VerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  type      TokenType
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@map("verification_tokens")
+}
+
+// Social login architecture (Google, Apple, Facebook …)
+model OAuthAccount {
+  id                String   @id @default(cuid())
+  userId            String
+  provider          String
+  providerAccountId String
+  createdAt         DateTime @default(now())
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("oauth_accounts")
+}
+
+model Profile {
+  userId      String  @id
+  displayName String?
+  avatarUrl   String?
+  bio         String?
+  city        String?
+  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+model Address {
+  id         String   @id @default(cuid())
+  userId     String
+  label      String   @default("Home")
+  fullName   String
+  phone      String
+  line1      String
+  line2      String?
+  city       String
+  region     String?
+  postalCode String?
+  country    String   @default("PK")
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+model UserBlock {
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@map("user_blocks")
+}
+
+// ---------------------------------------------------------------------
+// Vendors & stores
+// ---------------------------------------------------------------------
+
+enum VendorType {
+  INDIVIDUAL // classified / casual seller
+  BUSINESS // professional vendor
+  SERVICE // service provider
+}
+
+enum VendorStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  SUBMITTED
+  UNDER_REVIEW
+  VERIFIED
+  REJECTED
+  SUSPENDED
+}
+
+model Vendor {
+  id                 String             @id @default(cuid())
+  ownerId            String
+  type               VendorType
+  status             VendorStatus       @default(PENDING)
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  legalName          String?
+  businessRegNo      String? // sensitive: admin-only via vendor.verify permission
+  contactEmail       String?
+  contactPhone       String?
+  ratingAvg          Float              @default(0)
+  ratingCount        Int                @default(0)
+  salesCount         Int                @default(0)
+  suspendedReason    String?
+  isDemo             Boolean            @default(false)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  deletedAt          DateTime?
+
+  owner           User                 @relation("VendorOwner", fields: [ownerId], references: [id])
+  members         VendorMember[]
+  documents       VendorDocument[]
+  settings        VendorSettings?
+  store           Store?
+  listings        Listing[]
+  offers          Offer[]
+  vendorOrders    VendorOrder[]
+  coupons         Coupon[]
+  followers       Follow[]
+  reviews         Review[]
+  commissionRules CommissionRule[]
+  ledgerEntries   LedgerEntry[]
+  payouts         Payout[]
+  subscription    VendorSubscription?
+  serviceRequests ServiceRequest[]
+  promotions      Promotion[]
+
+  @@index([status])
+  @@index([ownerId])
+  @@map("vendors")
+}
+
+enum VendorMemberRole {
+  OWNER
+  MANAGER
+  STAFF
+}
+
+model VendorMember {
+  vendorId  String
+  userId    String
+  role      VendorMemberRole @default(STAFF)
+  createdAt DateTime         @default(now())
+  vendor    Vendor           @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([vendorId, userId])
+  @@index([userId])
+  @@map("vendor_members")
+}
+
+model VendorDocument {
+  id         String             @id @default(cuid())
+  vendorId   String
+  type       String // NATIONAL_ID, BUSINESS_REGISTRATION, TAX_CERTIFICATE, PROOF_OF_ADDRESS
+  storageKey String // private bucket key, never a public URL
+  status     VerificationStatus @default(SUBMITTED)
+  reviewedBy String?
+  reviewedAt DateTime?
+  note       String?
+  createdAt  DateTime           @default(now())
+  vendor     Vendor             @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@index([vendorId])
+  @@map("vendor_documents")
+}
+
+model VendorSettings {
+  vendorId         String  @id
+  returnPolicy     String?
+  shippingPolicy   String?
+  handlingDays     Int     @default(2)
+  payoutMethod     Json? // { type: "bank", bankName, accountTitle, ibanLast4 } – raw numbers stored by payment provider
+  vacationMode     Boolean @default(false)
+  autoReplyMessage String?
+  vendor           Vendor  @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@map("vendor_settings")
+}
+
+model Store {
+  id             String   @id @default(cuid())
+  vendorId       String   @unique
+  slug           String   @unique
+  name           String
+  tagline        String?
+  description    String?
+  logoUrl        String?
+  bannerUrl      String?
+  city           String?
+  followersCount Int      @default(0)
+  isPromoted     Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  vendor         Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@map("stores")
+}
+
+model VendorPlan {
+  id            String               @id @default(cuid())
+  key           String               @unique
+  name          String
+  monthlyPrice  Decimal              @db.Decimal(14, 2)
+  features      Json
+  isActive      Boolean              @default(true)
+  subscriptions VendorSubscription[]
+
+  @@map("vendor_plans")
+}
+
+model VendorSubscription {
+  vendorId         String     @id
+  planId           String
+  status           String     @default("ACTIVE")
+  currentPeriodEnd DateTime?
+  vendor           Vendor     @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  plan             VendorPlan @relation(fields: [planId], references: [id])
+
+  @@map("vendor_subscriptions")
+}
+
+// ---------------------------------------------------------------------
+// Catalogue
+// ---------------------------------------------------------------------
+
+model Category {
+  id          String           @id @default(cuid())
+  parentId    String?
+  slug        String           @unique
+  name        String
+  description String?
+  icon        String?
+  depth       Int              @default(0) // 0 category, 1 subcategory, 2 child category
+  sortOrder   Int              @default(0)
+  isActive    Boolean          @default(true)
+  parent      Category?        @relation("CategoryTree", fields: [parentId], references: [id])
+  children    Category[]       @relation("CategoryTree")
+  listings    Listing[]
+  commissions CommissionRule[]
+
+  @@index([parentId, sortOrder])
+  @@map("categories")
+}
+
+model Brand {
+  id       String    @id @default(cuid())
+  slug     String    @unique
+  name     String
+  isActive Boolean   @default(true)
+  listings Listing[]
+
+  @@map("brands")
+}
+
+enum ListingKind {
+  PRODUCT // professional vendor product
+  CLASSIFIED // individual / casual listing
+  SERVICE
+  DIGITAL // architecture only
+}
+
+enum ListingCondition {
+  NEW
+  LIKE_NEW
+  USED
+  REFURBISHED
+  FOR_PARTS
+}
+
+enum ListingStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  ACTIVE
+  PAUSED
+  SOLD
+  OUT_OF_STOCK
+}
+
+// Unified listing table: products, classifieds, services and digital goods share
+// pricing, moderation, search, reviews and bargaining. Kind-specific data lives
+// in 1:1 extension tables (service_details, classified_details).
+model Listing {
+  id               String           @id @default(cuid())
+  vendorId         String
+  kind             ListingKind
+  slug             String           @unique
+  title            String
+  description      String
+  categoryId       String
+  brandId          String?
+  condition        ListingCondition @default(NEW)
+  price            Decimal          @db.Decimal(14, 2)
+  salePrice        Decimal?         @db.Decimal(14, 2)
+  currency         String           @default("PKR")
+  status           ListingStatus    @default(DRAFT)
+  city             String?
+  deliveryOptions  String[] // DELIVERY, COLLECTION, DIGITAL, ON_SITE, ONLINE
+  returnPolicy     String?
+  specs            Json? // [{ name, value }]
+  videoUrl         String? // architecture
+  bargainEnabled   Boolean          @default(false)
+  isFeatured       Boolean          @default(false)
+  isSponsored      Boolean          @default(false)
+  ratingAvg        Float            @default(0)
+  ratingCount      Int              @default(0)
+  salesCount       Int              @default(0)
+  viewCount        Int              @default(0)
+  moderationNote   String?
+  publishedAt      DateTime?
+  isDemo           Boolean          @default(false)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  deletedAt        DateTime?
+
+  vendor            Vendor             @relation(fields: [vendorId], references: [id])
+  category          Category           @relation(fields: [categoryId], references: [id])
+  brand             Brand?             @relation(fields: [brandId], references: [id])
+  bargain           BargainSettings?
+  variants          ListingVariant[]
+  images            ListingImage[]
+  attributes        ListingAttribute[]
+  serviceDetails    ServiceDetails?
+  classifiedDetails ClassifiedDetails?
+  offers            Offer[]
+  orderItems        OrderItem[]
+  wishlistedBy      WishlistItem[]
+  reviews           Review[]
+  views             RecentlyViewed[]
+  conversations     Conversation[]
+  promotions        Promotion[]
+  serviceRequests   ServiceRequest[]
+
+  @@index([status, kind, createdAt])
+  @@index([categoryId, status])
+  @@index([vendorId, status])
+  @@index([city])
+  @@index([price])
+  @@map("listings")
+}
+
+// Private bargaining configuration — never serialised to buyers.
+model BargainSettings {
+  listingId          String  @id
+  minAcceptable      Decimal @db.Decimal(14, 2)
+  autoAcceptAt       Decimal? @db.Decimal(14, 2)
+  autoRejectBelow    Decimal? @db.Decimal(14, 2)
+  offerExpiryHours   Int     @default(48)
+  maxRounds          Int     @default(3)
+  allowCounter       Boolean @default(true)
+  listing            Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@map("bargain_settings")
+}
+
+// Every listing has at least one variant (the default). Stock lives on the
+// variant so cart, inventory and orders always reference a purchasable unit.
+model ListingVariant {
+  id            String              @id @default(cuid())
+  listingId     String
+  sku           String
+  name          String              @default("Default")
+  options       Json? // { colour: "Black", size: "M" }
+  priceOverride Decimal?            @db.Decimal(14, 2)
+  stock         Int                 @default(0)
+  lowStockAt    Int                 @default(3)
+  isDefault     Boolean             @default(false)
+  isActive      Boolean             @default(true)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  listing       Listing             @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  movements     InventoryMovement[]
+  cartItems     CartItem[]
+  orderItems    OrderItem[]
+  offers        Offer[]
+
+  @@unique([listingId, sku])
+  @@index([listingId])
+  @@map("listing_variants")
+}
+
+model InventoryMovement {
+  id        String         @id @default(cuid())
+  variantId String
+  delta     Int
+  reason    String // INITIAL, ADJUSTMENT, ORDER, CANCELLATION, RETURN
+  refType   String?
+  refId     String?
+  actorId   String?
+  createdAt DateTime       @default(now())
+  variant   ListingVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@index([variantId, createdAt])
+  @@map("inventory_movements")
+}
+
+model ListingImage {
+  id        String  @id @default(cuid())
+  listingId String
+  url       String
+  alt       String?
+  width     Int?
+  height    Int?
+  sortOrder Int     @default(0)
+  listing   Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, sortOrder])
+  @@map("listing_images")
+}
+
+model ListingAttribute {
+  id        String  @id @default(cuid())
+  listingId String
+  name      String
+  value     String
+  listing   Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([name, value])
+  @@index([listingId])
+  @@map("listing_attributes")
+}
+
+enum PricingModel {
+  FIXED
+  NEGOTIABLE
+  STARTING_AT
+}
+
+model ServiceDetails {
+  listingId      String       @id
+  pricingModel   PricingModel @default(STARTING_AT)
+  isOnline       Boolean      @default(false)
+  isOnSite       Boolean      @default(true)
+  availability   String? // e.g. "Mon–Sat, 10am–7pm"
+  deliveryDays   Int?
+  portfolio      Json? // [{ title, imageUrl }]
+  listing        Listing      @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@map("service_details")
+}
+
+model ClassifiedDetails {
+  listingId         String  @id
+  contactPreference String  @default("CHAT") // CHAT, PHONE, BOTH
+  showPhone         Boolean @default(false)
+  listing           Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@map("classified_details")
+}
+
+// ---------------------------------------------------------------------
+// Cart, coupons & promotions
+// ---------------------------------------------------------------------
+
+model Cart {
+  id         String     @id @default(cuid())
+  userId     String?    @unique
+  guestToken String?    @unique // guest checkout architecture
+  updatedAt  DateTime   @updatedAt
+  createdAt  DateTime   @default(now())
+  user       User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items      CartItem[]
+  couponCodes String[]
+
+  @@map("carts")
+}
+
+model CartItem {
+  id            String         @id @default(cuid())
+  cartId        String
+  variantId     String
+  quantity      Int
+  savedForLater Boolean        @default(false)
+  offerId       String?        @unique // set when this line uses a negotiated price
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  cart          Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variant       ListingVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  offer         Offer?         @relation(fields: [offerId], references: [id])
+
+  @@index([cartId])
+  @@map("cart_items")
+}
+
+enum CouponScope {
+  PLATFORM
+  VENDOR
+}
+
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
+model Coupon {
+  id           String             @id @default(cuid())
+  code         String             @unique
+  scope        CouponScope
+  vendorId     String?
+  type         DiscountType
+  value        Decimal            @db.Decimal(14, 2)
+  minSubtotal  Decimal?           @db.Decimal(14, 2)
+  maxDiscount  Decimal?           @db.Decimal(14, 2)
+  startsAt     DateTime?
+  endsAt       DateTime?
+  usageLimit   Int?
+  perUserLimit Int                @default(1)
+  usedCount    Int                @default(0)
+  isActive     Boolean            @default(true)
+  createdAt    DateTime           @default(now())
+  vendor       Vendor?            @relation(fields: [vendorId], references: [id])
+  redemptions  CouponRedemption[]
+
+  @@map("coupons")
+}
+
+model CouponRedemption {
+  id        String   @id @default(cuid())
+  couponId  String
+  userId    String
+  orderId   String
+  amount    Decimal  @db.Decimal(14, 2)
+  createdAt DateTime @default(now())
+  coupon    Coupon   @relation(fields: [couponId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+  order     Order    @relation(fields: [orderId], references: [id])
+
+  @@unique([couponId, orderId])
+  @@index([couponId, userId])
+  @@map("coupon_redemptions")
+}
+
+enum PromotionType {
+  FEATURED_LISTING
+  SPONSORED_LISTING
+  PROMOTED_STORE
+  FLASH_DEAL
+  BANNER
+}
+
+model Promotion {
+  id          String        @id @default(cuid())
+  type        PromotionType
+  listingId   String?
+  vendorId    String?
+  title       String?
+  imageUrl    String?
+  linkUrl     String?
+  discountPct Int?
+  startsAt    DateTime
+  endsAt      DateTime
+  isActive    Boolean       @default(true)
+  sortOrder   Int           @default(0)
+  createdAt   DateTime      @default(now())
+  listing     Listing?      @relation(fields: [listingId], references: [id])
+  vendor      Vendor?       @relation(fields: [vendorId], references: [id])
+
+  @@index([type, isActive, startsAt, endsAt])
+  @@map("promotions")
+}
+
+// ---------------------------------------------------------------------
+// Orders
+// ---------------------------------------------------------------------
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PAID
+  CONFIRMED
+  PROCESSING
+  READY_TO_SHIP
+  SHIPPED
+  DELIVERED
+  COMPLETED
+  CANCELLATION_REQUESTED
+  CANCELLED
+  RETURN_REQUESTED
+  RETURNED
+  REFUND_REQUESTED
+  REFUNDED
+  DISPUTED
+}
+
+model Order {
+  id              String             @id @default(cuid())
+  number          String             @unique // VT-2026-000123
+  buyerId         String
+  status          OrderStatus        @default(PENDING_PAYMENT)
+  currency        String             @default("PKR")
+  subtotal        Decimal            @db.Decimal(14, 2)
+  shippingTotal   Decimal            @db.Decimal(14, 2)
+  discountTotal   Decimal            @db.Decimal(14, 2)
+  taxTotal        Decimal            @db.Decimal(14, 2)
+  grandTotal      Decimal            @db.Decimal(14, 2)
+  shippingAddress Json // immutable snapshot
+  billingAddress  Json
+  paymentMethod   String
+  notes           String?
+  idempotencyKey  String             @unique
+  placedAt        DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  buyer           User               @relation(fields: [buyerId], references: [id])
+  vendorOrders    VendorOrder[]
+  payments        Payment[]
+  redemptions     CouponRedemption[]
+
+  @@index([buyerId, placedAt])
+  @@map("orders")
+}
+
+// One sub-order per vendor: fulfilment, commission and payouts are per vendor.
+model VendorOrder {
+  id               String               @id @default(cuid())
+  orderId          String
+  vendorId         String
+  status           OrderStatus          @default(PENDING_PAYMENT)
+  deliveryMethod   String
+  subtotal         Decimal              @db.Decimal(14, 2)
+  shipping         Decimal              @db.Decimal(14, 2)
+  discount         Decimal              @db.Decimal(14, 2)
+  total            Decimal              @db.Decimal(14, 2)
+  commissionAmount Decimal              @db.Decimal(14, 2)
+  sellerEarnings   Decimal              @db.Decimal(14, 2)
+  trackingNumber   String?
+  carrier          String?
+  deliveredAt      DateTime?
+  completedAt      DateTime?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  order            Order                @relation(fields: [orderId], references: [id])
+  vendor           Vendor               @relation(fields: [vendorId], references: [id])
+  items            OrderItem[]
+  history          OrderStatusHistory[]
+  commission       Commission?
+  refunds          Refund[]
+  disputes         Dispute[]
+
+  @@index([vendorId, status, createdAt])
+  @@index([orderId])
+  @@map("vendor_orders")
+}
+
+model OrderItem {
+  id            String          @id @default(cuid())
+  vendorOrderId String
+  listingId     String
+  variantId     String
+  titleSnapshot String
+  variantName   String
+  imageUrl      String?
+  unitPrice     Decimal         @db.Decimal(14, 2) // server-resolved; negotiated price when offerId set
+  quantity      Int
+  lineTotal     Decimal         @db.Decimal(14, 2)
+  offerId       String?         @unique
+  createdAt     DateTime        @default(now())
+  vendorOrder   VendorOrder     @relation(fields: [vendorOrderId], references: [id])
+  listing       Listing         @relation(fields: [listingId], references: [id])
+  variant       ListingVariant  @relation(fields: [variantId], references: [id])
+  offer         Offer?          @relation(fields: [offerId], references: [id])
+  reviews       Review[]
+  returns       ReturnRequest[]
+
+  @@index([vendorOrderId])
+  @@index([listingId])
+  @@map("order_items")
+}
+
+model OrderStatusHistory {
+  id            String       @id @default(cuid())
+  vendorOrderId String
+  fromStatus    OrderStatus?
+  toStatus      OrderStatus
+  actorId       String?
+  actorRole     String // BUYER, SELLER, ADMIN, SYSTEM
+  note          String?
+  createdAt     DateTime     @default(now())
+  vendorOrder   VendorOrder  @relation(fields: [vendorOrderId], references: [id])
+  actor         User?        @relation(fields: [actorId], references: [id])
+
+  @@index([vendorOrderId, createdAt])
+  @@map("order_status_history")
+}
+
+// ---------------------------------------------------------------------
+// Bargaining engine
+// ---------------------------------------------------------------------
+
+enum OfferStatus {
+  PENDING // awaiting seller
+  COUNTERED // awaiting the other party's response to a counter
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CANCELLED
+  CONVERTED // turned into an order
+}
+
+enum OfferActor {
+  BUYER
+  SELLER
+  SYSTEM
+}
+
+model Offer {
+  id                String      @id @default(cuid())
+  listingId         String
+  variantId         String
+  buyerId           String
+  vendorId          String
+  quantity          Int         @default(1)
+  currency          String      @default("PKR")
+  originalPrice     Decimal     @db.Decimal(14, 2) // list price at time of first offer
+  offeredAmount     Decimal     @db.Decimal(14, 2) // buyer's opening offer (unit price)
+  currentAmount     Decimal     @db.Decimal(14, 2) // amount on the table; agreed amount once ACCEPTED
+  status            OfferStatus @default(PENDING)
+  awaiting          OfferActor  @default(SELLER) // whose turn it is
+  round             Int         @default(1)
+  version           Int         @default(0) // optimistic concurrency
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  expiresAt         DateTime // response deadline for current round
+  acceptedAt        DateTime?
+  checkoutExpiresAt DateTime? // agreed-price checkout window
+  closedAt          DateTime?
+  listing           Listing     @relation(fields: [listingId], references: [id])
+  variant           ListingVariant @relation(fields: [variantId], references: [id])
+  buyer             User        @relation("OfferBuyer", fields: [buyerId], references: [id])
+  vendor            Vendor      @relation(fields: [vendorId], references: [id])
+  events            OfferEvent[]
+  cartItem          CartItem?
+  orderItem         OrderItem?
+
+  @@index([buyerId, status])
+  @@index([vendorId, status])
+  @@index([listingId, status])
+  @@index([status, expiresAt])
+  @@map("offers")
+}
+
+// Append-only negotiation history. Never updated, never deleted.
+model OfferEvent {
+  id             String     @id @default(cuid())
+  offerId        String
+  actorId        String?
+  actorRole      OfferActor
+  action         String // OFFER, COUNTER, ACCEPT, REJECT, AUTO_ACCEPT, AUTO_REJECT, EXPIRE, CANCEL, CONVERT
+  previousAmount Decimal?   @db.Decimal(14, 2)
+  newAmount      Decimal?   @db.Decimal(14, 2)
+  note           String?
+  createdAt      DateTime   @default(now())
+  offer          Offer      @relation(fields: [offerId], references: [id])
+  actor          User?      @relation(fields: [actorId], references: [id])
+
+  @@index([offerId, createdAt])
+  @@map("offer_events")
+}
+
+// ---------------------------------------------------------------------
+// Messaging
+// ---------------------------------------------------------------------
+
+model Conversation {
+  id            String                    @id @default(cuid())
+  listingId     String?
+  orderId       String?
+  subject       String?
+  lastMessageAt DateTime                  @default(now())
+  createdAt     DateTime                  @default(now())
+  listing       Listing?                  @relation(fields: [listingId], references: [id])
+  participants  ConversationParticipant[]
+  messages      Message[]
+
+  @@index([lastMessageAt])
+  @@map("conversations")
+}
+
+model ConversationParticipant {
+  conversationId String
+  userId         String
+  vendorId       String? // set when participating on behalf of a vendor
+  lastReadAt     DateTime?
+  archivedAt     DateTime?
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@index([userId])
+  @@map("conversation_participants")
+}
+
+enum MessageType {
+  TEXT
+  LISTING_CARD
+  OFFER
+  IMAGE
+  SYSTEM
+  ORDER
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  senderId       String?
+  type           MessageType  @default(TEXT)
+  body           String
+  metadata       Json? // { listingId } | { offerId } | { orderId } | { imageUrl }
+  createdAt      DateTime     @default(now())
+  deletedAt      DateTime?
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User?        @relation(fields: [senderId], references: [id])
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+// ---------------------------------------------------------------------
+// Wishlist, follows, saved searches, recently viewed
+// ---------------------------------------------------------------------
+
+model WishlistItem {
+  userId         String
+  listingId      String
+  priceAtSave    Decimal  @db.Decimal(14, 2) // for price-drop notifications
+  createdAt      DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing        Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@id([userId, listingId])
+  @@map("wishlist_items")
+}
+
+model Follow {
+  userId    String
+  vendorId  String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vendor    Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@id([userId, vendorId])
+  @@index([vendorId])
+  @@map("follows")
+}
+
+model SavedSearch {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  query     Json
+  notify    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("saved_searches")
+}
+
+model RecentlyViewed {
+  userId    String
+  listingId String
+  viewedAt  DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@id([userId, listingId])
+  @@index([userId, viewedAt])
+  @@map("recently_viewed")
+}
+
+// ---------------------------------------------------------------------
+// Reviews
+// ---------------------------------------------------------------------
+
+enum ReviewTarget {
+  PRODUCT
+  SELLER
+  SERVICE
+}
+
+enum ReviewStatus {
+  PUBLISHED
+  HIDDEN
+  FLAGGED
+}
+
+model Review {
+  id                String       @id @default(cuid())
+  authorId          String
+  target            ReviewTarget
+  listingId         String?
+  vendorId          String
+  orderItemId       String // verified purchase anchor
+  rating            Int // 1..5, enforced in service layer
+  title             String?
+  body              String
+  images            String[]
+  status            ReviewStatus @default(PUBLISHED)
+  sellerResponse    String?
+  sellerRespondedAt DateTime?
+  helpfulCount      Int          @default(0)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  author            User         @relation(fields: [authorId], references: [id])
+  listing           Listing?     @relation(fields: [listingId], references: [id])
+  vendor            Vendor       @relation(fields: [vendorId], references: [id])
+  orderItem         OrderItem    @relation(fields: [orderItemId], references: [id])
+  votes             ReviewVote[]
+
+  @@unique([orderItemId, target])
+  @@index([listingId, status])
+  @@index([vendorId, status])
+  @@map("reviews")
+}
+
+model ReviewVote {
+  reviewId  String
+  userId    String
+  createdAt DateTime @default(now())
+  review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([reviewId, userId])
+  @@map("review_votes")
+}
+
+// ---------------------------------------------------------------------
+// Payments, commissions, ledger, payouts
+// ---------------------------------------------------------------------
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+model Payment {
+  id          String        @id @default(cuid())
+  orderId     String
+  provider    String // cod, bank_transfer, sandbox_card, wallet …
+  status      PaymentStatus @default(PENDING)
+  amount      Decimal       @db.Decimal(14, 2)
+  currency    String        @default("PKR")
+  providerRef String? // gateway reference; raw card data is never stored
+  failureCode String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  order       Order         @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+  @@index([provider, providerRef])
+  @@map("payments")
+}
+
+enum CommissionScope {
+  GLOBAL
+  CATEGORY
+  VENDOR
+  SERVICE
+}
+
+enum CommissionType {
+  PERCENT
+  FIXED
+  PERCENT_PLUS_FIXED
+}
+
+model CommissionRule {
+  id         String          @id @default(cuid())
+  scope      CommissionScope
+  categoryId String?
+  vendorId   String?
+  type       CommissionType
+  percent    Decimal         @default(0) @db.Decimal(6, 3)
+  fixed      Decimal         @default(0) @db.Decimal(14, 2)
+  isActive   Boolean         @default(true)
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  category   Category?       @relation(fields: [categoryId], references: [id])
+  vendor     Vendor?         @relation(fields: [vendorId], references: [id])
+
+  @@index([scope, isActive])
+  @@map("commission_rules")
+}
+
+// Snapshot of the rule applied to a vendor order (rules may change later).
+model Commission {
+  id            String      @id @default(cuid())
+  vendorOrderId String      @unique
+  ruleId        String?
+  ruleSnapshot  Json
+  baseAmount    Decimal     @db.Decimal(14, 2)
+  amount        Decimal     @db.Decimal(14, 2)
+  createdAt     DateTime    @default(now())
+  vendorOrder   VendorOrder @relation(fields: [vendorOrderId], references: [id])
+
+  @@map("commissions")
+}
+
+enum LedgerAccount {
+  VENDOR_PENDING // earned, not yet releasable (order not completed)
+  VENDOR_AVAILABLE // withdrawable
+  VENDOR_PAYOUT_HOLD // requested payout, awaiting review/payment
+  VENDOR_WITHDRAWN // cumulative paid out
+  PLATFORM_COMMISSION // platform revenue from commissions
+  PLATFORM_PROMOTIONS // platform-funded discounts (negative = cost)
+  PAYMENT_CLEARING // money received from / returned to buyers
+}
+
+// Append-only ledger. Every money movement writes balanced entries sharing a
+// txnGroupId (sum of amounts per group == 0). Balances are always derived.
+model LedgerEntry {
+  id          String        @id @default(cuid())
+  txnGroupId  String
+  account     LedgerAccount
+  vendorId    String?
+  amount      Decimal       @db.Decimal(14, 2) // signed
+  currency    String        @default("PKR")
+  entryType   String // SALE, COMMISSION, RELEASE, REFUND, PAYOUT, ADJUSTMENT
+  refType     String // vendor_order, refund, payout, adjustment
+  refId       String
+  memo        String?
+  createdById String?
+  createdAt   DateTime      @default(now())
+  vendor      Vendor?       @relation(fields: [vendorId], references: [id])
+
+  @@index([vendorId, account])
+  @@index([txnGroupId])
+  @@index([refType, refId])
+  @@map("ledger_entries")
+}
+
+enum PayoutStatus {
+  PENDING
+  UNDER_REVIEW
+  APPROVED
+  PROCESSING
+  PAID
+  REJECTED
+}
+
+model Payout {
+  id           String       @id @default(cuid())
+  vendorId     String
+  amount       Decimal      @db.Decimal(14, 2)
+  currency     String       @default("PKR")
+  status       PayoutStatus @default(PENDING)
+  method       Json // snapshot of payout destination (masked)
+  reference    String?
+  note         String?
+  reviewedById String?
+  requestedAt  DateTime     @default(now())
+  reviewedAt   DateTime?
+  paidAt       DateTime?
+  vendor       Vendor       @relation(fields: [vendorId], references: [id])
+  reviewedBy   User?        @relation(fields: [reviewedById], references: [id])
+
+  @@index([vendorId, status])
+  @@map("payouts")
+}
+
+// ---------------------------------------------------------------------
+// Returns, refunds, disputes
+// ---------------------------------------------------------------------
+
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  RECEIVED
+  CLOSED
+}
+
+model ReturnRequest {
+  id          String       @id @default(cuid())
+  orderItemId String
+  buyerId     String
+  quantity    Int
+  reason      String
+  details     String?
+  status      ReturnStatus @default(REQUESTED)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  orderItem   OrderItem    @relation(fields: [orderItemId], references: [id])
+  buyer       User         @relation(fields: [buyerId], references: [id])
+
+  @@index([orderItemId])
+  @@map("return_requests")
+}
+
+enum RefundStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  PROCESSED
+}
+
+model Refund {
+  id            String       @id @default(cuid())
+  vendorOrderId String
+  amount        Decimal      @db.Decimal(14, 2)
+  reason        String
+  status        RefundStatus @default(REQUESTED)
+  decidedById   String?
+  decidedAt     DateTime?
+  processedAt   DateTime?
+  createdAt     DateTime     @default(now())
+  vendorOrder   VendorOrder  @relation(fields: [vendorOrderId], references: [id])
+  decidedBy     User?        @relation(fields: [decidedById], references: [id])
+
+  @@index([vendorOrderId])
+  @@index([status])
+  @@map("refunds")
+}
+
+enum DisputeStatus {
+  OPENED
+  UNDER_REVIEW
+  WAITING_FOR_BUYER
+  WAITING_FOR_SELLER
+  RESOLVED
+  CLOSED
+}
+
+model Dispute {
+  id              String           @id @default(cuid())
+  vendorOrderId   String
+  openedById      String
+  openedByRole    String // BUYER, SELLER
+  reason          String
+  description     String
+  status          DisputeStatus    @default(OPENED)
+  assignedAdminId String?
+  resolution      String?
+  refundAmount    Decimal?         @db.Decimal(14, 2)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  resolvedAt      DateTime?
+  vendorOrder     VendorOrder      @relation(fields: [vendorOrderId], references: [id])
+  openedBy        User             @relation("DisputeOpener", fields: [openedById], references: [id])
+  assignedAdmin   User?            @relation("DisputeAssignee", fields: [assignedAdminId], references: [id])
+  messages        DisputeMessage[]
+
+  @@index([status])
+  @@index([vendorOrderId])
+  @@map("disputes")
+}
+
+model DisputeMessage {
+  id        String   @id @default(cuid())
+  disputeId String
+  authorId  String?
+  kind      String   @default("MESSAGE") // MESSAGE, EVIDENCE, STATUS_CHANGE
+  body      String
+  evidence  String[]
+  createdAt DateTime @default(now())
+  dispute   Dispute  @relation(fields: [disputeId], references: [id])
+  author    User?    @relation(fields: [authorId], references: [id])
+
+  @@index([disputeId, createdAt])
+  @@map("dispute_messages")
+}
+
+// ---------------------------------------------------------------------
+// Services marketplace
+// ---------------------------------------------------------------------
+
+enum ServiceRequestStatus {
+  REQUESTED
+  QUOTED
+  ACCEPTED
+  IN_PROGRESS
+  DELIVERED
+  COMPLETED
+  CANCELLED
+  DECLINED
+}
+
+model ServiceRequest {
+  id            String               @id @default(cuid())
+  listingId     String
+  buyerId       String
+  vendorId      String
+  brief         String
+  budget        Decimal?             @db.Decimal(14, 2)
+  preferredDate DateTime?
+  quotedPrice   Decimal?             @db.Decimal(14, 2)
+  status        ServiceRequestStatus @default(REQUESTED)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  listing       Listing              @relation(fields: [listingId], references: [id])
+  buyer         User                 @relation(fields: [buyerId], references: [id])
+  vendor        Vendor               @relation(fields: [vendorId], references: [id])
+
+  @@index([vendorId, status])
+  @@index([buyerId, status])
+  @@map("service_requests")
+}
+
+// ---------------------------------------------------------------------
+// Notifications & support
+// ---------------------------------------------------------------------
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  category  String // ORDER, OFFER, MESSAGE, PAYMENT, PAYOUT, RETURN, REVIEW, VERIFICATION, SECURITY, PROMOTION
+  title     String
+  body      String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+// Outbound channel queue (email / SMS / push). A worker delivers these.
+model OutboundMessage {
+  id        String    @id @default(cuid())
+  channel   String // EMAIL, SMS, PUSH
+  to        String
+  subject   String?
+  body      String
+  status    String    @default("QUEUED")
+  attempts  Int       @default(0)
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([status, createdAt])
+  @@map("outbound_messages")
+}
+
+enum TicketStatus {
+  OPEN
+  PENDING
+  RESOLVED
+  CLOSED
+}
+
+model SupportTicket {
+  id         String           @id @default(cuid())
+  userId     String
+  subject    String
+  category   String
+  status     TicketStatus     @default(OPEN)
+  priority   String           @default("NORMAL")
+  assigneeId String?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  user       User             @relation("TicketOwner", fields: [userId], references: [id])
+  assignee   User?            @relation("TicketAssignee", fields: [assigneeId], references: [id])
+  messages   SupportMessage[]
+
+  @@index([status, updatedAt])
+  @@index([userId])
+  @@map("support_tickets")
+}
+
+model SupportMessage {
+  id        String        @id @default(cuid())
+  ticketId  String
+  authorId  String
+  body      String
+  isStaff   Boolean       @default(false)
+  createdAt DateTime      @default(now())
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author    User          @relation(fields: [authorId], references: [id])
+
+  @@index([ticketId, createdAt])
+  @@map("support_messages")
+}
+
+// ---------------------------------------------------------------------
+// Trust & safety, audit
+// ---------------------------------------------------------------------
+
+enum ReportTarget {
+  LISTING
+  USER
+  VENDOR
+  MESSAGE
+  CONVERSATION
+  REVIEW
+  OFFER
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+model Report {
+  id          String       @id @default(cuid())
+  reporterId  String
+  targetType  ReportTarget
+  targetId    String
+  reason      String
+  details     String?
+  status      ReportStatus @default(OPEN)
+  handledById String?
+  handledAt   DateTime?
+  createdAt   DateTime     @default(now())
+  reporter    User         @relation("Reporter", fields: [reporterId], references: [id])
+  handledBy   User?        @relation("ReportHandler", fields: [handledById], references: [id])
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+  @@map("reports")
+}
+
+model FraudFlag {
+  id         String   @id @default(cuid())
+  targetType String
+  targetId   String
+  reason     String
+  severity   String   @default("MEDIUM")
+  status     String   @default("OPEN")
+  createdAt  DateTime @default(now())
+
+  @@index([status])
+  @@map("fraud_flags")
+}
+
+model ModerationAction {
+  id          String   @id @default(cuid())
+  moderatorId String
+  targetType  String
+  targetId    String
+  action      String // APPROVE, REJECT, SUSPEND, RESTORE, HIDE
+  reason      String?
+  createdAt   DateTime @default(now())
+  moderator   User     @relation(fields: [moderatorId], references: [id])
+
+  @@index([targetType, targetId])
+  @@map("moderation_actions")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String // vendor.approve, listing.moderate, payout.approve …
+  entityType String
+  entityId   String
+  before     Json?
+  after      Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+  actor      User?    @relation(fields: [actorId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ---------------------------------------------------------------------
+// Platform configuration & CMS
+// ---------------------------------------------------------------------
+
+model PlatformSetting {
+  key       String   @id // monetisation.*, checkout.guestEnabled, bargain.checkoutWindowHours …
+  value     Json
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+
+  @@map("platform_settings")
+}
+
+model CmsPage {
+  slug      String   @id
+  title     String
+  body      String
+  updatedAt DateTime @updatedAt
+
+  @@map("cms_pages")
+}

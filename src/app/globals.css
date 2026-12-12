@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+/* =====================================================================
+   VINTOLOGY design system
+   Near-black + warm white + antique gold. Elegant serif display type,
+   highly readable sans body. Tokens are exposed to Tailwind via @theme.
+   ===================================================================== */
+
+@theme {
+  --color-ink: #0f0e0c; /* primary near-black */
+  --color-ink-2: #2a2825; /* charcoal */
+  --color-ink-3: #57534c; /* secondary text */
+  --color-ink-4: #8a857c; /* muted text */
+  --color-paper: #faf7f2; /* warm white background */
+  --color-paper-2: #f3eee5; /* sunken surface */
+  --color-card: #ffffff;
+  --color-line: #e7e0d4; /* hairlines */
+  --color-line-2: #d6ccbb;
+  --color-gold: #b8924a; /* antique gold — accents, fills */
+  --color-gold-2: #d4b06a; /* highlight */
+  --color-gold-ink: #7d5f24; /* gold text on light (AA contrast) */
+  --color-gold-wash: #f6eedd;
+  --color-success: #2f6b4f;
+  --color-success-wash: #e6f1ea;
+  --color-warning: #a2650b;
+  --color-warning-wash: #fbf0dc;
+  --color-danger: #b42318;
+  --color-danger-wash: #fbe9e7;
+  --color-info: #2b5c8a;
+  --color-info-wash: #e7eff7;
+
+  --font-display: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 1rem;
+  --shadow-soft: 0 1px 2px rgb(15 14 12 / 0.04), 0 4px 16px rgb(15 14 12 / 0.05);
+  --shadow-lift: 0 2px 4px rgb(15 14 12 / 0.06), 0 12px 32px rgb(15 14 12 / 0.1);
+
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  @keyframes shimmer {
+    from { background-position: -200% 0; }
+    to { background-position: 200% 0; }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+  ::selection {
+    background: var(--color-gold-2);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+  }
+  input, select, textarea, button {
+    font: inherit;
+  }
+}
+
+@layer components {
+  .container-vt {
+    @apply mx-auto w-full max-w-[1320px] px-4 sm:px-6 lg:px-8;
+  }
+  .card {
+    @apply rounded-[var(--radius-card)] border border-line bg-card;
+    box-shadow: var(--shadow-soft);
+  }
+  .skeleton {
+    background: linear-gradient(90deg, var(--color-paper-2) 0%, #fbf8f3 50%, var(--color-paper-2) 100%);
+    background-size: 200% 100%;
+    @apply animate-shimmer rounded-md;
+  }
+  .gold-rule {
+    background: linear-gradient(90deg, transparent, var(--color-gold), transparent);
+    height: 1px;
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { scrollbar-width: none; }
+  .prose-vt p { @apply mb-4 leading-7 text-ink-2; }
+  .prose-vt h2 { @apply mt-8 mb-3 text-2xl font-semibold text-ink; }
+  .prose-vt ul { @apply mb-4 list-disc pl-6 text-ink-2; }
+  .prose-vt li { @apply mb-1 leading-7; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

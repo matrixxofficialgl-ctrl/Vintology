@@ -1,0 +1,134 @@
+/**
+ * Vendor-order lifecycle. Each transition lists which actor roles may perform it.
+ * Admin/system transitions are explicit too — nothing bypasses this table.
+ */
+
+export type OrderStatus =
+  | "PENDING_PAYMENT"
+  | "PAID"
+  | "CONFIRMED"
+  | "PROCESSING"
+  | "READY_TO_SHIP"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "COMPLETED"
+  | "CANCELLATION_REQUESTED"
+  | "CANCELLED"
+  | "RETURN_REQUESTED"
+  | "RETURNED"
+  | "REFUND_REQUESTED"
+  | "REFUNDED"
+  | "DISPUTED";
+
+export type OrderActor = "BUYER" | "SELLER" | "ADMIN" | "SYSTEM";
+
+type Rule = { to: OrderStatus; by: OrderActor[] };
+
+const T: Partial<Record<OrderStatus, Rule[]>> = {
+  PENDING_PAYMENT: [
+    { to: "PAID", by: ["SYSTEM", "ADMIN"] },
+    { to: "CONFIRMED", by: ["SELLER", "ADMIN"] }, // cash on delivery
+    { to: "CANCELLED", by: ["BUYER", "SELLER", "ADMIN", "SYSTEM"] },
+  ],
+  PAID: [
+    { to: "CONFIRMED", by: ["SELLER", "ADMIN"] },
+    { to: "CANCELLED", by: ["BUYER", "SELLER", "ADMIN"] },
+  ],
+  CONFIRMED: [
+    { to: "PROCESSING", by: ["SELLER", "ADMIN"] },
+    { to: "CANCELLED", by: ["SELLER", "ADMIN"] },
+    { to: "CANCELLATION_REQUESTED", by: ["BUYER"] },
+  ],
+  PROCESSING: [
+    { to: "READY_TO_SHIP", by: ["SELLER", "ADMIN"] },
+    { to: "CANCELLED", by: ["SELLER", "ADMIN"] },
+    { to: "CANCELLATION_REQUESTED", by: ["BUYER"] },
+  ],
+  READY_TO_SHIP: [
+    { to: "SHIPPED", by: ["SELLER", "ADMIN"] },
+    { to: "CANCELLATION_REQUESTED", by: ["BUYER"] },
+  ],
+  SHIPPED: [{ to: "DELIVERED", by: ["SELLER", "ADMIN", "SYSTEM"] }],
+  DELIVERED: [
+    { to: "COMPLETED", by: ["BUYER", "ADMIN", "SYSTEM"] },
+    { to: "RETURN_REQUESTED", by: ["BUYER"] },
+    { to: "DISPUTED", by: ["BUYER", "SELLER"] },
+  ],
+  CANCELLATION_REQUESTED: [
+    { to: "CANCELLED", by: ["SELLER", "ADMIN"] },
+    { to: "PROCESSING", by: ["SELLER", "ADMIN"] }, // request declined
+  ],
+  RETURN_REQUESTED: [
+    { to: "RETURNED", by: ["SELLER", "ADMIN"] },
+    { to: "COMPLETED", by: ["ADMIN"] }, // return rejected
+    { to: "DISPUTED", by: ["BUYER"] },
+  ],
+  RETURNED: [{ to: "REFUND_REQUESTED", by: ["BUYER", "SELLER", "ADMIN", "SYSTEM"] }],
+  REFUND_REQUESTED: [{ to: "REFUNDED", by: ["ADMIN", "SYSTEM"] }],
+  COMPLETED: [{ to: "DISPUTED", by: ["BUYER"] }],
+  DISPUTED: [
+    { to: "COMPLETED", by: ["ADMIN"] },
+    { to: "REFUNDED", by: ["ADMIN"] },
+  ],
+};
+
+export function allowedTransitions(from: OrderStatus, actor: OrderActor): OrderStatus[] {
+  return (T[from] ?? []).filter((r) => r.by.includes(actor)).map((r) => r.to);
+}
+
+export function canTransition(from: OrderStatus, to: OrderStatus, actor: OrderActor): boolean {
+  return allowedTransitions(from, actor).includes(to);
+}
+
+/** Statuses in which stock has been committed and should be returned on cancellation. */
+export const RESTOCK_ON_CANCEL: OrderStatus[] = [
+  "PENDING_PAYMENT",
+  "PAID",
+  "CONFIRMED",
+  "PROCESSING",
+  "READY_TO_SHIP",
+  "CANCELLATION_REQUESTED",
+];
+
+const PROGRESS: OrderStatus[] = [
+  "PENDING_PAYMENT",
+  "PAID",
+  "CONFIRMED",
+  "PROCESSING",
+  "READY_TO_SHIP",
+  "SHIPPED",
+  "DELIVERED",
+  "COMPLETED",
+];
+
+/** Aggregate status for a multi-vendor order (for the buyer's summary row). */
+export function aggregateOrderStatus(statuses: OrderStatus[]): OrderStatus {
+  if (statuses.length === 0) return "PENDING_PAYMENT";
+  if (statuses.every((s) => s === statuses[0])) return statuses[0];
+  const live = statuses.filter((s) => s !== "CANCELLED");
+  if (live.length === 0) return "CANCELLED";
+  if (live.some((s) => s === "DISPUTED")) return "DISPUTED";
+  const ranked = live.filter((s) => PROGRESS.includes(s));
+  if (ranked.length === live.length) {
+    return ranked.reduce((min, s) => (PROGRESS.indexOf(s) < PROGRESS.indexOf(min) ? s : min), ranked[0]);
+  }
+  return "PROCESSING";
+}
+
+export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
+  PENDING_PAYMENT: "Pending payment",
+  PAID: "Paid",
+  CONFIRMED: "Confirmed",
+  PROCESSING: "Processing",
+  READY_TO_SHIP: "Ready to ship",
+  SHIPPED: "Shipped",
+  DELIVERED: "Delivered",
+  COMPLETED: "Completed",
+  CANCELLATION_REQUESTED: "Cancellation requested",
+  CANCELLED: "Cancelled",
+  RETURN_REQUESTED: "Return requested",
+  RETURNED: "Returned",
+  REFUND_REQUESTED: "Refund requested",
+  REFUNDED: "Refunded",
+  DISPUTED: "Disputed",
+};

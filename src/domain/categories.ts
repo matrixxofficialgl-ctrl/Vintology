@@ -1,0 +1,36 @@
+/** Default marketplace taxonomy (seeded; admins can edit categories afterwards). */
+export const CATEGORY_TREE: { name: string; slug: string; icon: string; children?: { name: string; slug: string; children?: { name: string; slug: string }[] }[] }[] = [
+  { name: "Fashion", slug: "fashion", icon: "shirt", children: [
+    { name: "Clothing", slug: "clothing", children: [{ name: "Men's Clothing", slug: "mens-clothing" }, { name: "Women's Clothing", slug: "womens-clothing" }] },
+    { name: "Shoes", slug: "shoes" },
+    { name: "Bags", slug: "bags" },
+  ] },
+  { name: "Watches", slug: "watches", icon: "watch", children: [{ name: "Luxury Watches", slug: "luxury-watches" }, { name: "Smart Watches", slug: "smart-watches" }] },
+  { name: "Jewellery", slug: "jewellery", icon: "gem", children: [{ name: "Rings", slug: "rings" }, { name: "Necklaces", slug: "necklaces" }] },
+  { name: "Electronics", slug: "electronics", icon: "cpu", children: [
+    { name: "Phones", slug: "phones", children: [{ name: "Smartphones", slug: "smartphones" }, { name: "Phone Accessories", slug: "phone-accessories" }] },
+    { name: "Computers", slug: "computers", children: [{ name: "Laptops", slug: "laptops" }, { name: "Components", slug: "components" }] },
+    { name: "Audio", slug: "audio" },
+    { name: "Cameras", slug: "cameras" },
+  ] },
+  { name: "Home & Living", slug: "home-living", icon: "sofa", children: [{ name: "Furniture", slug: "furniture" }, { name: "Decor", slug: "decor" }, { name: "Kitchen", slug: "kitchen" }] },
+  { name: "Beauty", slug: "beauty", icon: "sparkles", children: [{ name: "Fragrance", slug: "fragrance" }, { name: "Skincare", slug: "skincare" }] },
+  { name: "Sports", slug: "sports", icon: "dumbbell", children: [{ name: "Fitness", slug: "fitness" }, { name: "Cycling", slug: "cycling" }] },
+  { name: "Automotive", slug: "automotive", icon: "car", children: [{ name: "Car Accessories", slug: "car-accessories" }, { name: "Motorbikes", slug: "motorbikes" }] },
+  { name: "Accessories", slug: "accessories", icon: "glasses", children: [{ name: "Sunglasses", slug: "sunglasses" }, { name: "Wallets", slug: "wallets" }] },
+  { name: "Collectibles", slug: "collectibles", icon: "crown", children: [{ name: "Vintage", slug: "vintage" }, { name: "Coins & Stamps", slug: "coins-stamps" }, { name: "Art", slug: "art" }] },
+  { name: "Property", slug: "property", icon: "building", children: [{ name: "For Rent", slug: "property-rent" }, { name: "For Sale", slug: "property-sale" }] },
+  { name: "Services", slug: "services", icon: "briefcase", children: [
+    { name: "Tailoring", slug: "tailoring" },
+    { name: "Fashion Design", slug: "fashion-design" },
+    { name: "Repairs", slug: "repairs" },
+    { name: "IT Services", slug: "it-services" },
+    { name: "Software Development", slug: "software-development" },
+    { name: "Graphic Design", slug: "graphic-design" },
+    { name: "Photography", slug: "photography" },
+    { name: "Beauty Services", slug: "beauty-services" },
+    { name: "Home Services", slug: "home-services" },
+    { name: "Professional Services", slug: "professional-services" },
+  ] },
+  { name: "Other", slug: "other", icon: "shapes" },
+];

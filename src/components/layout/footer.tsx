@@ -1,0 +1,43 @@
+import Link from "next/link";
+import { Logo } from "./logo";
+
+const COLS = [
+  { title: "Marketplace", links: [["Shop all", "/search"], ["Categories", "/categories"], ["Classifieds", "/classifieds"], ["Services", "/services"], ["Deals", "/deals"], ["Bargain zone", "/bargain"], ["Stores", "/stores"]] },
+  { title: "Sell", links: [["Sell on Vintology", "/sell"], ["Seller Centre", "/seller-centre"], ["Seller Guidelines", "/seller-guidelines"], ["Become a service provider", "/register?intent=service"]] },
+  { title: "Help", links: [["Help Centre", "/help"], ["Buyer Protection", "/buyer-protection"], ["Returns Policy", "/returns-policy"], ["Contact", "/contact"]] },
+  { title: "Vintology", links: [["About", "/about"], ["Terms & Conditions", "/terms"], ["Privacy Policy", "/privacy"], ["Cookie Policy", "/cookie-policy"]] },
+];
+
+export function Footer() {
+  return (
+    <footer className="mt-20 bg-ink pb-24 text-paper/70 lg:pb-0">
+      <div className="gold-rule" />
+      <div className="container-vt grid gap-10 py-14 md:grid-cols-[1.4fr_repeat(4,1fr)]">
+        <div>
+          <Logo dark size={44} />
+          <p className="mt-4 max-w-xs text-sm leading-6">Discover. Bargain. Buy. Sell. A premium marketplace for new and pre-loved goods, trusted stores and local services.</p>
+        </div>
+        {COLS.map((c) => (
+          <div key={c.title}>
+            <h3 className="mb-3 font-sans text-xs font-semibold uppercase tracking-[0.18em] text-gold-2">{c.title}</h3>
+            <ul className="space-y-2 text-sm">
+              {c.links.map(([label, href]) => (
+                <li key={href}>
+                  <Link href={href} className="hover:text-paper">
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <div className="border-t border-white/10">
+        <div className="container-vt flex flex-col gap-2 py-5 text-xs sm:flex-row sm:justify-between">
+          <p>© Vintology. All rights reserved.</p>
+          <p>Payments protected · Verified sellers · Buyer protection on every order</p>
+        </div>
+      </div>
+    </footer>
+  );
+}

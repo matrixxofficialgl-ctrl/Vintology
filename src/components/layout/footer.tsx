@@ -5,7 +5,7 @@ const COLS = [
   { title: "Marketplace", links: [["Shop all", "/search"], ["Categories", "/categories"], ["Classifieds", "/classifieds"], ["Services", "/services"], ["Deals", "/deals"], ["Bargain zone", "/bargain"], ["Stores", "/stores"]] },
   { title: "Sell", links: [["Sell on Vintology", "/sell"], ["Seller Centre", "/seller-centre"], ["Seller Guidelines", "/seller-guidelines"], ["Become a service provider", "/register?intent=service"]] },
   { title: "Help", links: [["Help Centre", "/help"], ["Buyer Protection", "/buyer-protection"], ["Returns Policy", "/returns-policy"], ["Contact", "/contact"]] },
-  { title: "Vintology", links: [["About", "/about"], ["Terms & Conditions", "/terms"], ["Privacy Policy", "/privacy"], ["Cookie Policy", "/cookie-policy"]] },
+  { title: "Vintology", links: [["About", "/about"], ["A message from our CEO", "/about#ceo-message"], ["Terms & Conditions", "/terms"], ["Privacy Policy", "/privacy"], ["Cookie Policy", "/cookie-policy"]] },
 ];
 
 export function Footer() {
@@ -19,7 +19,7 @@ export function Footer() {
         </div>
         {COLS.map((c) => (
           <div key={c.title}>
-            <h3 className="mb-3 font-sans text-xs font-semibold uppercase tracking-[0.18em] text-gold-2">{c.title}</h3>
+            <h3 className="mb-3 font-mono text-xs uppercase tracking-[0.22em] text-gold-2">{c.title}</h3>
             <ul className="space-y-2 text-sm">
               {c.links.map(([label, href]) => (
                 <li key={href}>

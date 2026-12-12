@@ -120,3 +120,34 @@ Legal pages (`/terms`, `/privacy`, `/cookie-policy`) contain **template text** a
 ## Known issues
 
 - The test run and seed sometimes log a `pg` deprecation warning ("client.query() when the client is already executing a query"). Application code doesn't run parallel queries inside transactions, so it appears to come from Prisma 7's pg adapter internals. Re-check it when upgrading `pg` to v9.
+
+## Production: Cloudflare Workers (vintology.shop)
+
+The live site runs on Cloudflare Workers through the OpenNext adapter, with PostgreSQL on Neon (Singapore).
+
+| Piece | Where |
+|---|---|
+| Worker | `vintology` (entry `cf/worker.mjs`, config `wrangler.jsonc`), custom domains vintology.shop and www.vintology.shop |
+| Database | Neon project `vintology`, reached through Hyperdrive config `vintology-db` (binding `HYPERDRIVE`) |
+| Uploads | R2 bucket `vintology-uploads` (binding `UPLOADS`); public photos are served by `/uploads/[...key]`, verification documents stay private |
+| Images | Cloudflare Images (binding `IMAGES`) for `next/image` |
+
+Deploy (needs the Workers Paid plan: the worker is ~4 MB compressed and password hashing needs more than 10 ms CPU):
+
+```bash
+npx wrangler login
+npm run cf:build          # Prisma client for workerd + OpenNext build
+npx wrangler deploy
+```
+
+Schema changes: `DATABASE_URL=<neon direct url> npx prisma migrate deploy`. First admin: `DATABASE_URL=<neon direct url> npx tsx --conditions=react-server scripts/create-admin.ts you@example.com "Your Name"`.
+
+What differs from local development:
+
+- **Cache Components are off in the Cloudflare build** (`next.config.ts`): OpenNext does not support them on workerd yet and requests hang. Pages render per request instead.
+- **Database:** `src/server/db.ts` opens a Prisma client per request through Hyperdrive; a shared socket cannot cross Workers requests.
+- **Prisma WebAssembly:** `scripts/cf-build.mjs` patches the generated workerd client so the query compiler `.wasm` is imported natively by `cf/worker.mjs`. Bundling it through Turbopack pulls in every `.wasm` in the project.
+- **Windows builds:** OpenNext creates symlinks; `scripts/win-symlink-shim.cjs` turns them into junctions so no admin rights or Developer Mode are needed.
+- **No demo data** in production, and no outbound email yet: verification and password-reset messages are only written to the database.
+- **Background jobs** (`npm run jobs`: offer expiry, auto-completion) are not scheduled on Cloudflare yet.
+- **Rate limits** are in memory per Worker instance, so they are weaker than on a single server.

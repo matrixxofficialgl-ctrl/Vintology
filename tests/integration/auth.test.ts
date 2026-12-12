@@ -22,7 +22,7 @@ describe("authentication", () => {
     expect((await db.vendor.findFirstOrThrow({ where: { ownerId: vendor.id } })).status).toBe("PENDING");
     expect((await db.vendor.findFirstOrThrow({ where: { ownerId: seller.id } })).status).toBe("APPROVED");
     const stored = await db.user.findUniqueOrThrow({ where: { id: shopper.id } });
-    expect(stored.passwordHash).toMatch(/^\$argon2id\$/);
+    expect(stored.passwordHash).toMatch(/^scrypt\$16384\$8\$5\$/);
     await expect(signup({ name: "Dup", email: "sara@test.local", password: "correct-horse-9", intent: "shopper" })).rejects.toMatchObject({ code: "INVALID" });
   });
 

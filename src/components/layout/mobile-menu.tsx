@@ -34,7 +34,7 @@ export function MobileMenu({ nav }: { nav: { href: string; label: string }[] }) 
                 </Link>
               ))}
             </nav>
-            <p className="mb-2 mt-6 px-3 text-xs font-semibold uppercase tracking-[0.18em] text-gold-ink">Categories</p>
+            <p className="mb-2 mt-6 px-3 font-mono text-xs uppercase tracking-[0.25em] text-gold-ink">Categories</p>
             <div className="grid grid-cols-2 gap-1">
               {CATEGORY_TREE.map((c) => (
                 <Link key={c.slug} href={`/category/${c.slug}`} className="rounded-lg px-3 py-2 text-sm text-ink-2 hover:bg-paper-2">

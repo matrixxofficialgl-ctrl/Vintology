@@ -29,8 +29,9 @@
   --color-info: #2b5c8a;
   --color-info-wash: #e7eff7;
 
-  --font-display: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-newsreader), "Newsreader", Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-plex-sans), "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), "IBM Plex Mono", ui-monospace, monospace;
 
   --radius-card: 1rem;
   --shadow-soft: 0 1px 2px rgb(15 14 12 / 0.04), 0 4px 16px rgb(15 14 12 / 0.05);
@@ -49,11 +50,17 @@
   }
   body {
     @apply bg-paper text-ink font-sans antialiased;
-    font-feature-settings: "cv11", "ss01";
   }
+  /* Headlines: regular-weight serif, tight tracking. Only 400/500 are loaded and
+     synthesis is off, so "semibold" headings render at 500, never faux-bold. */
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.01em;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    font-synthesis: none;
+  }
+  h1 {
+    line-height: 1.04;
   }
   ::selection {
     background: var(--color-gold-2);

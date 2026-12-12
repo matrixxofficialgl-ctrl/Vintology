@@ -17,10 +17,13 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "jobs": "tsx --conditions=react-server scripts/jobs.ts"
+    "jobs": "tsx --conditions=react-server scripts/jobs.ts",
+    "cf:build": "node scripts/cf-build.mjs",
+    "cf:preview": "node scripts/cf-build.mjs && opennextjs-cloudflare preview",
+    "cf:deploy": "node scripts/cf-build.mjs && opennextjs-cloudflare deploy"
   },
   "dependencies": {
-    "@node-rs/argon2": "^2.2.2",
+    "@opennextjs/cloudflare": "^1.21.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "clsx": "^2.1.1",
@@ -48,6 +51,11 @@
     "tsx": "^4.23.15",
     "typescript": "^5",
     "vite-tsconfig-paths": "^6.1.1",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.173.1"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261208.1": true
   }
 }

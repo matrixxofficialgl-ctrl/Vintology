@@ -2,11 +2,13 @@ import "server-only";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { onCloudflare } from "./db";
 
 /**
- * File storage adapter. Local disk in development; swap for an S3/R2/GCS
- * implementation (CDN-fronted for public media, private bucket + signed URLs
- * for verification documents) without changing callers.
+ * File storage adapter. Local disk in development; Cloudflare R2 in production
+ * (binding UPLOADS). Public media is served by /uploads/[...key]; verification
+ * documents are stored under private/ and never get a public URL.
  */
 export interface Storage {
   put(kind: "public" | "private", bytes: Buffer, ext: string): Promise<{ key: string; url: string | null }>;
@@ -25,10 +27,19 @@ export function sniff(bytes: Buffer) {
   return SIGNATURES.find((s) => s.test(bytes)) ?? null;
 }
 
+export function mimeFor(key: string) {
+  const ext = key.split(".").pop()?.toLowerCase();
+  return SIGNATURES.find((s) => s.ext === ext)?.mime ?? "application/octet-stream";
+}
+
+function relativeKey(ext: string) {
+  const d = new Date();
+  return path.posix.join(String(d.getFullYear()), String(d.getMonth() + 1).padStart(2, "0"), `${randomUUID()}.${ext}`);
+}
+
 class LocalStorage implements Storage {
   async put(kind: "public" | "private", bytes: Buffer, ext: string) {
-    const d = new Date();
-    const rel = path.posix.join(String(d.getFullYear()), String(d.getMonth() + 1).padStart(2, "0"), `${randomUUID()}.${ext}`);
+    const rel = relativeKey(ext);
     const root = kind === "public" ? path.join(process.cwd(), "public", "uploads") : path.join(process.cwd(), ".data", "private-uploads");
     const full = path.join(root, rel);
     await mkdir(path.dirname(full), { recursive: true });
@@ -37,4 +48,14 @@ class LocalStorage implements Storage {
   }
 }
 
-export const storage: Storage = new LocalStorage();
+class R2Storage implements Storage {
+  async put(kind: "public" | "private", bytes: Buffer, ext: string) {
+    const rel = relativeKey(ext);
+    const key = kind === "public" ? `uploads/${rel}` : `private/${rel}`;
+    const { env } = getCloudflareContext();
+    await env.UPLOADS.put(key, bytes, { httpMetadata: { contentType: mimeFor(key) } });
+    return { key, url: kind === "public" ? `/${key}` : null };
+  }
+}
+
+export const storage: Storage = onCloudflare ? new R2Storage() : new LocalStorage();

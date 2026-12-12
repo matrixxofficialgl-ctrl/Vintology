@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV !== "production";
+// Cloudflare Workers build (scripts/cf-build.mjs). OpenNext does not support Cache
+// Components on workerd yet (requests hang), so that build renders per request.
+const cloudflareBuild = process.env.VT_RUNTIME === "cloudflare";
 
 // Content Security Policy: same-origin by default. Inline styles are needed by
 // Next.js/React; scripts are restricted to self (+ eval in dev for HMR).
@@ -27,10 +30,12 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  cacheComponents: true,
-  partialPrefetching: true,
+  cacheComponents: !cloudflareBuild,
+  partialPrefetching: !cloudflareBuild,
   poweredByHeader: false,
-  serverExternalPackages: ["@node-rs/argon2", "embedded-postgres", "pg"],
+  serverExternalPackages: ["embedded-postgres", "pg"],
+  // pg loads its Workers socket (pg-cloudflare) with a runtime require that tracing misses.
+  ...(cloudflareBuild ? { outputFileTracingIncludes: { "/**": ["./node_modules/pg-cloudflare/**"] } } : {}),
   experimental: {
     serverActions: { bodySizeLimit: "2mb" },
   },

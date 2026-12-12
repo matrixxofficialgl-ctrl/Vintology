@@ -1,0 +1,34 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vintology",
+  "main": "cf/worker.mjs",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "vintology" }],
+  "observability": { "enabled": true },
+  "placement": { "mode": "smart" },
+
+  // Neon PostgreSQL (Singapore) through Hyperdrive connection pooling.
+  // localConnectionString is only used by `npm run cf:preview` on this machine.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "d783d1dfbb254c6183b1d45654b92e12",
+      "localConnectionString": "postgresql://vintology:vintology@localhost:5433/vintology"
+    }
+  ],
+  // Uploaded listing photos (uploads/…) and private verification documents (private/…).
+  "r2_buckets": [{ "binding": "UPLOADS", "bucket_name": "vintology-uploads" }],
+  // next/image optimisation via Cloudflare Images.
+  "images": { "binding": "IMAGES" },
+
+  "vars": {
+    "APP_URL": "https://vintology.shop",
+    "VT_RUNTIME": "cloudflare"
+  },
+  "routes": [
+    { "pattern": "vintology.shop", "custom_domain": true },
+    { "pattern": "www.vintology.shop", "custom_domain": true }
+  ]
+}

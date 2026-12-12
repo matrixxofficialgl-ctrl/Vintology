@@ -10,7 +10,7 @@ export function ContentPageView({ slug }: { slug: string }) {
   const p = PAGES[slug];
   return (
     <article className="container-vt max-w-3xl py-12">
-      <p className="text-xs font-semibold uppercase tracking-[0.25em] text-gold-ink">{p.eyebrow}</p>
+      <p className="font-mono text-xs uppercase tracking-[0.25em] text-gold-ink">{p.eyebrow}</p>
       <h1 className="mt-2 text-5xl font-semibold">{p.title}</h1>
       <p className="mt-3 text-lg text-ink-3">{p.description}</p>
       <div className="gold-rule my-8" />

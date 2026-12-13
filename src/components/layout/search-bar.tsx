@@ -94,9 +94,9 @@ function SearchForm({ compact = false, className, initial }: Props & { initial: 
         )}
       </div>
       {!compact && (
-        <label className="hidden items-center gap-1.5 border-l border-line px-3 md:flex">
-          <MapPin className="h-4 w-4 text-gold-ink" aria-hidden />
-          <select aria-label="Location" value={city} onChange={(e) => setCity(e.target.value)} className="cursor-pointer bg-transparent text-sm text-ink-2 outline-none">
+        <label className="hidden items-stretch gap-1.5 border-l border-line px-3 md:flex">
+          <MapPin className="h-4 w-4 self-center text-gold-ink" aria-hidden />
+          <select aria-label="Location" value={city} onChange={(e) => setCity(e.target.value)} className="h-full cursor-pointer bg-transparent text-sm text-ink-2 outline-none">
             <option value="">All Pakistan</option>
             {CITIES.map((c) => (
               <option key={c}>{c}</option>

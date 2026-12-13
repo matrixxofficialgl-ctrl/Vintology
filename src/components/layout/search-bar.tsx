@@ -63,8 +63,8 @@ function SearchForm({ compact = false, className, initial }: Props & { initial: 
       )}
       <div className="flex min-w-0 flex-1 items-center">
         {/* The icon submits too, like the Search button (it is not a separate tab stop). */}
-        <button type="submit" tabIndex={-1} aria-hidden className="grid h-full w-10 shrink-0 place-items-center pl-1.5 text-ink-4 hover:text-ink">
-          <Search className="h-4 w-4" />
+        <button type="submit" tabIndex={-1} aria-label="Search" className="grid h-full w-10 shrink-0 place-items-center pl-1.5 text-ink-4 hover:text-ink">
+          <Search className="h-4 w-4" aria-hidden />
         </button>
         <input
           ref={inputRef}

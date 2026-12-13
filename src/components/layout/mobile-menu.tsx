@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import {
@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { createPortal } from "react-dom";
 import { CATEGORY_TREE } from "@/domain/categories";
+import { FashionDrawerSection } from "./fashion-menu";
 import { Logo } from "./logo";
 import { cn } from "@/lib/utils";
 
@@ -131,6 +132,9 @@ function Drawer({ nav, user, onClose }: { nav: { href: string; label: string }[]
               })}
             </ul>
           </nav>
+
+          {/* Drawer links close the drawer through the panel's <a> click handler. */}
+          <FashionDrawerSection />
 
           <p className="mb-1 mt-6 px-3 font-mono text-xs uppercase tracking-[0.25em] text-gold-ink">Categories</p>
           <ul className="grid grid-cols-2 gap-x-1">

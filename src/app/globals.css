@@ -24,6 +24,8 @@
   --color-success-wash: #e6f1ea;
   --color-warning: #a2650b;
   --color-warning-wash: #fbf0dc;
+  --color-royal: #1f3fae; /* royal blue — Fashion menu typography (8.6:1 on white, AA) */
+  --color-royal-wash: #eef2fc; /* royal tint for hover/active backgrounds */
   --color-danger: #b42318;
   --color-danger-wash: #fbe9e7;
   --color-info: #2b5c8a;

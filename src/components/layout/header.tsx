@@ -1,11 +1,12 @@
-import Link from "next/link";
-import { Suspense } from "react";
+import Link from "@/components/ui/link";
+import { Fragment, Suspense } from "react";
 import { Heart, MessageCircle, ShoppingBag } from "lucide-react";
 import { Logo } from "./logo";
 import { SearchBar } from "./search-bar";
 import { UserMenu } from "./user-menu";
 import { adminHomeFor } from "@/components/admin/nav";
 import { MobileMenu } from "./mobile-menu";
+import { FashionMenu } from "./fashion-menu";
 import { getActor } from "@/server/auth/session";
 import { cartCount } from "@/server/services/cart";
 import { unreadCounts } from "@/server/services/notifications";
@@ -111,12 +112,16 @@ export function Header() {
           <SearchBar compact />
         </Suspense>
       </div>
-      <nav aria-label="Primary" className="hidden border-t border-line/70 lg:block">
+      <nav aria-label="Primary" className="relative hidden border-t border-line/70 lg:block">
         <div className="container-vt flex h-11 items-center gap-7 text-[14px]">
-          {NAV.map((n) => (
-            <Link key={n.href} href={n.href} className="font-medium text-ink-2 transition hover:text-gold-ink">
-              {n.label}
-            </Link>
+          {NAV.map((n, i) => (
+            <Fragment key={n.href}>
+              <Link href={n.href} className="font-medium text-ink-2 transition hover:text-gold-ink">
+                {n.label}
+              </Link>
+              {/* Fashion sits right after Shop: the marketplace's lead department. */}
+              {i === 1 && <FashionMenu />}
+            </Fragment>
           ))}
           <Link href="/sell" className="ml-auto font-semibold text-gold-ink hover:underline">
             Sell on Vintology →

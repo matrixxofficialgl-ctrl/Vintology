@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Gate } from "@/components/layout/gate";
 import { trustOverview } from "@/server/services/reputation";
 import { earlyAdopterWindowAction, reputationAdjustAction, reputationRecomputeAction } from "@/app/actions/admin";

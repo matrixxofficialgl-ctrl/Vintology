@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { BadgeCheck, Handshake, ShieldCheck, Sparkles, Star, Zap, type LucideIcon } from "lucide-react";
 import { BADGE_INFO, LEVELS, LEVEL_INFO, type BadgeKey, type TrustLevelKey } from "@/domain/reputation";
 import { cn } from "@/lib/utils";

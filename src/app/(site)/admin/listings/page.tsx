@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CheckCircle2 } from "lucide-react";
 import { Gate } from "@/components/layout/gate";
 import { moderationQueue } from "@/server/services/admin";

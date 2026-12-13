@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Handshake, MapPin } from "lucide-react";
 import type { PublicListingCard } from "@/server/services/listing-shapes";
 import { Price, Stars } from "@/components/ui/primitives";

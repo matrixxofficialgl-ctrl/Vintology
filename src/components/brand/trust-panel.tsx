@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { TrustBadge } from "./trust-badge";
 import { Card } from "@/components/ui/primitives";
 import { LEVELS, TRUST_DISCLAIMER, type BadgeKey, type TrustLevelKey } from "@/domain/reputation";

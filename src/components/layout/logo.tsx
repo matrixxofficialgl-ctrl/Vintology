@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { cn } from "@/lib/utils";
 
 /** `responsive` steps the mark and wordmark down below 400px so the header fits a 320px phone. */

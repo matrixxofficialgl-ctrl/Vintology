@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useState } from "react";
 import { Briefcase, Eye, EyeOff, ShoppingBag, Store, Wrench } from "lucide-react";
 import { ActionForm, FieldError, SubmitButton } from "@/components/ui/action-form";

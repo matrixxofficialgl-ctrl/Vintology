@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { MessageCircle } from "lucide-react";
 import type { Actor } from "@/server/auth/actor";
 import { listConversations } from "@/server/services/messaging";

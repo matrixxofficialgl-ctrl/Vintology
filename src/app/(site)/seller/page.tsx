@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { SellerGate, VendorStatusBanner } from "@/components/seller/seller-gate";
 import { vendorDashboard } from "@/server/services/vendor";
 import { vendorTrust } from "@/server/services/reputation";

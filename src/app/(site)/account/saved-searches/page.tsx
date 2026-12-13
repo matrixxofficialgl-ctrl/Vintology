@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Bookmark } from "lucide-react";
 import { Gate } from "@/components/layout/gate";
 import { db } from "@/server/db";

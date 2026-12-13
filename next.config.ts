@@ -5,8 +5,10 @@ const isDev = process.env.NODE_ENV !== "production";
 // Components on workerd yet (requests hang), so that build renders per request.
 const cloudflareBuild = process.env.VT_RUNTIME === "cloudflare";
 
-// Content Security Policy: same-origin by default. Inline styles are needed by
-// Next.js/React; scripts are restricted to self (+ eval in dev for HMR).
+// Content Security Policy for non-Worker runtimes (next dev / next start).
+// On Cloudflare, cf/worker.mjs replaces it on every HTML response with a
+// stricter per-request nonce policy (no 'unsafe-inline' for scripts).
+// Keep the two in step.
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
@@ -16,8 +18,9 @@ const csp = [
   "connect-src 'self'" + (isDev ? " ws:" : ""),
   "frame-ancestors 'none'",
   "base-uri 'self'",
-  "form-action 'self'",
+  "form-action 'self' https://getsafepay.com https://sandbox.api.getsafepay.com",
   "object-src 'none'",
+  "frame-src 'none'",
 ].join("; ");
 
 const securityHeaders = [

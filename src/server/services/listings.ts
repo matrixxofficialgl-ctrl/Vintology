@@ -9,6 +9,7 @@ import type { ListingInput } from "@/schemas/listing";
 import type { ListingStatus, Prisma } from "@/generated/prisma/client";
 import { search } from "@/server/search";
 import { audit } from "./audit";
+import { assertListingBrand } from "./brands";
 
 /** Which seller permission a listing kind requires. */
 function permissionForKind(kind: ListingInput["kind"]) {
@@ -162,6 +163,7 @@ export async function createListing(actor: Actor, vendorId: string, input: Listi
   validateBusinessRules(input);
   const category = await db.category.findFirst({ where: { id: input.categoryId, isActive: true } });
   if (!category) throw invalid("Choose a valid category.", { categoryId: ["Choose a valid category."] });
+  await assertListingBrand(input.brandId);
   const status = await targetStatusOnSave(vendor, input.submit);
 
   const listing = await db.$transaction(async (tx) => {
@@ -182,11 +184,19 @@ export async function updateListing(actor: Actor, listingId: string, input: List
   const vendor = await loadSellingVendor(actor, current.vendorId); // isolation: must own it
   input = { ...input, kind: current.kind as ListingInput["kind"] }; // kind is immutable
   validateBusinessRules(input);
+  await assertListingBrand(input.brandId, current.brandId);
 
   let status: ListingStatus = current.status;
   if (["SOLD"].includes(current.status)) throw invalid("Sold listings can't be edited.");
   // Any edit re-enters the moderation gate (unless the vendor is auto-approved).
-  status = await targetStatusOnSave(vendor, input.submit);
+  // A moderator-suspended listing can only go back to review: never straight
+  // to ACTIVE through auto-approval, and never out of suspension via a draft.
+  if (current.status === "SUSPENDED") {
+    if (input.submit) await targetStatusOnSave(vendor, true); // still refuses suspended/rejected vendors
+    status = input.submit ? "PENDING_REVIEW" : "SUSPENDED";
+  } else {
+    status = await targetStatusOnSave(vendor, input.submit);
+  }
 
   const listing = await db.$transaction(async (tx) => {
     const updated = await tx.listing.update({
@@ -196,7 +206,7 @@ export async function updateListing(actor: Actor, listingId: string, input: List
         status,
         slug: current.title === input.title ? current.slug : await uniqueListingSlug(tx, input.title, listingId),
         publishedAt: status === "ACTIVE" ? (current.publishedAt ?? new Date()) : current.publishedAt,
-        moderationNote: null,
+        moderationNote: status === "SUSPENDED" ? current.moderationNote : null,
       },
     });
     await writeChildren(tx, listingId, input, actor.userId, false);

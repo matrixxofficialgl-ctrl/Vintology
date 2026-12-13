@@ -86,7 +86,7 @@ export const PAGES: Record<string, ContentPage> = {
     description: "How we collect, use and protect your information.",
     legal: true,
     sections: [
-      { h: "What we collect", p: ["Account details (name, email, phone), addresses you save, order and offer history, messages you send on the platform, and technical data such as device and approximate location for security."] },
+      { h: "What we collect", p: ["Account details (name, email, phone), addresses you save, order and offer history, messages you send on the platform, and technical data such as device and approximate location for security.", "Visit statistics are kept only as daily totals, collected without cookies; see the Cookie Policy."] },
       { h: "How we use it", p: ["To operate the marketplace, process orders and payments, prevent fraud, provide support, and — with your consent — send marketing."] },
       { h: "Sharing", p: ["Sellers receive what they need to fulfil your order (name, delivery address, phone). Payment providers receive payment details directly; Vintology never stores full card numbers. We don't sell personal data."] },
       { h: "Your choices", p: ["You can update your profile, manage notifications, sign out other devices, and request account deletion by contacting support."] },
@@ -109,7 +109,7 @@ export const PAGES: Record<string, ContentPage> = {
     legal: true,
     sections: [
       { h: "Essential cookies", p: ["We use a secure, HTTP-only session cookie to keep you signed in. It can't be read by page scripts and is required for the site to work."] },
-      { h: "Preferences & analytics", p: ["We don't set advertising cookies. If we introduce analytics, we'll ask for consent first where required."] },
+      { h: "Preferences & analytics", p: ["We don't set advertising or analytics cookies. We count visits in aggregate on our own servers, without cookies and without third parties: a visitor is recognised only within one day, using a one-way code made from a random daily value, the network address and the browser type. That daily value and the codes are deleted when the day ends, after which only totals remain (for example, \"120 visitors on Monday\"). Sellers see these totals for their own shop."] },
     ],
   },
 };

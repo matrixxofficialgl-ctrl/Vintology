@@ -80,7 +80,7 @@ export async function BrowseResults({
           {current.sort && <input type="hidden" name="sort" value={current.sort} />}
           {!hide.includes("category") && (
             <FilterGroup label="Category">
-              <select name="category" defaultValue={current.category ?? ""} className="w-full rounded-lg border border-line bg-white px-2.5 py-2">
+              <select name="category" aria-label="Category" defaultValue={current.category ?? ""} className="w-full rounded-lg border border-line bg-white px-2.5 py-2">
                 <option value="">All categories</option>
                 {CATEGORY_TREE.map((c) => (
                   <optgroup key={c.slug} label={c.name}>
@@ -97,7 +97,7 @@ export async function BrowseResults({
           )}
           {!hide.includes("kind") && (
             <FilterGroup label="Listing type">
-              <select name="kind" defaultValue={current.kind ?? ""} className="w-full rounded-lg border border-line bg-white px-2.5 py-2">
+              <select name="kind" aria-label="Listing type" defaultValue={current.kind ?? ""} className="w-full rounded-lg border border-line bg-white px-2.5 py-2">
                 <option value="">Everything</option>
                 <option value="PRODUCT">Store products</option>
                 <option value="CLASSIFIED">Classifieds</option>
@@ -107,7 +107,7 @@ export async function BrowseResults({
           )}
           {!hide.includes("condition") && (
             <FilterGroup label="Condition">
-              <select name="condition" defaultValue={current.condition ?? ""} className="w-full rounded-lg border border-line bg-white px-2.5 py-2">
+              <select name="condition" aria-label="Condition" defaultValue={current.condition ?? ""} className="w-full rounded-lg border border-line bg-white px-2.5 py-2">
                 <option value="">Any condition</option>
                 {CONDITIONS.map((c) => (
                   <option key={c} value={c}>
@@ -119,13 +119,13 @@ export async function BrowseResults({
           )}
           <FilterGroup label="Price (Rs)">
             <div className="flex items-center gap-2">
-              <input name="min" inputMode="numeric" placeholder="Min" defaultValue={current.min} className="w-full rounded-lg border border-line bg-white px-2.5 py-2" />
+              <input name="min" inputMode="numeric" placeholder="Min" aria-label="Minimum price (Rs)" defaultValue={current.min} className="w-full rounded-lg border border-line bg-white px-2.5 py-2" />
               <span className="text-ink-4">–</span>
-              <input name="max" inputMode="numeric" placeholder="Max" defaultValue={current.max} className="w-full rounded-lg border border-line bg-white px-2.5 py-2" />
+              <input name="max" inputMode="numeric" placeholder="Max" aria-label="Maximum price (Rs)" defaultValue={current.max} className="w-full rounded-lg border border-line bg-white px-2.5 py-2" />
             </div>
           </FilterGroup>
           <FilterGroup label="Location">
-            <select name="city" defaultValue={current.city ?? ""} className="w-full rounded-lg border border-line bg-white px-2.5 py-2">
+            <select name="city" aria-label="Location" defaultValue={current.city ?? ""} className="w-full rounded-lg border border-line bg-white px-2.5 py-2">
               <option value="">All of Pakistan</option>
               {CITIES.map((c) => (
                 <option key={c}>{c}</option>
@@ -133,14 +133,14 @@ export async function BrowseResults({
             </select>
           </FilterGroup>
           <FilterGroup label="Rating">
-            <select name="rating" defaultValue={current.rating ?? ""} className="w-full rounded-lg border border-line bg-white px-2.5 py-2">
+            <select name="rating" aria-label="Minimum rating" defaultValue={current.rating ?? ""} className="w-full rounded-lg border border-line bg-white px-2.5 py-2">
               <option value="">Any rating</option>
               <option value="4">4★ & up</option>
               <option value="3">3★ & up</option>
             </select>
           </FilterGroup>
           <FilterGroup label="Delivery">
-            <select name="delivery" defaultValue={current.delivery ?? ""} className="w-full rounded-lg border border-line bg-white px-2.5 py-2">
+            <select name="delivery" aria-label="Delivery" defaultValue={current.delivery ?? ""} className="w-full rounded-lg border border-line bg-white px-2.5 py-2">
               <option value="">Any</option>
               <option value="DELIVERY">Home delivery</option>
               <option value="COLLECTION">Collection</option>
@@ -148,7 +148,7 @@ export async function BrowseResults({
               <option value="ON_SITE">On-site service</option>
             </select>
           </FilterGroup>
-          <div className="space-y-2">
+          <div>
             {!hide.includes("bargain") && <Toggle name="bargain" label="Accepts offers" checked={current.bargain === "1"} />}
             {!hide.includes("deals") && <Toggle name="deals" label="On sale" checked={current.deals === "1"} />}
             <Toggle name="verified" label="Verified sellers only" checked={current.verified === "1"} />
@@ -198,6 +198,7 @@ export async function BrowseResults({
             ))}
           </div>
         )}
+        <h2 className="sr-only">Results</h2>
         {result.items.length === 0 ? (
           <EmptyState
             icon={<SearchX className="h-8 w-8" />}
@@ -245,7 +246,7 @@ function FilterGroup({ label, children }: { label: string; children: React.React
 
 function Toggle({ name, label, checked }: { name: string; label: string; checked: boolean }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2.5">
+    <label className="flex min-h-11 cursor-pointer items-center gap-2.5">
       <input type="checkbox" name={name} value="1" defaultChecked={checked} className="h-4 w-4 accent-[var(--color-gold)]" />
       <span>{label}</span>
     </label>

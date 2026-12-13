@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { TrustBadge } from "@/components/brand/trust-badge";
 import Link from "next/link";
 import { Clock, Handshake, Lock } from "lucide-react";
 import type { Actor } from "@/server/auth/actor";
@@ -45,7 +46,8 @@ export async function OfferView({ actor, offerId }: { actor: Actor; offerId: str
           </div>
           <Link href={productHref} className="mt-1 block text-xl font-semibold hover:text-gold-ink">{o.listing.title}</Link>
           <p className="text-[13px] text-ink-3">
-            {o.variant.name} · Qty {o.quantity} · {isBuyer ? <>Seller: {o.vendor.store?.name}</> : <>Buyer: {o.buyer.name}</>}
+            {o.variant.name} · Qty {o.quantity} · {isBuyer ? <>Seller: {o.vendor.store?.name}</> : <>Buyer: {o.buyer.name}</>}{" "}
+            {isBuyer ? <TrustBadge level={o.vendor.trustLevel} badges={o.vendor.trustBadges} size="xs" max={3} /> : <TrustBadge level={o.buyer.trustLevel} badges={o.buyer.trustBadges} size="xs" max={3} />}
           </p>
         </div>
         <div className="text-right">

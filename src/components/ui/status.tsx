@@ -49,6 +49,7 @@ const LISTING: Record<string, Tone> = {
   PAUSED: "neutral",
   SOLD: "ink",
   OUT_OF_STOCK: "warning",
+  SUSPENDED: "danger",
 };
 export function ListingStatusBadge({ status }: { status: string }) {
   return <Badge tone={LISTING[status] ?? "neutral"}>{titleCase(status)}</Badge>;

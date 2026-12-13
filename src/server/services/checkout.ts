@@ -8,6 +8,8 @@ import { rateLimit } from "@/server/rate-limit";
 import { fromMinor, toMinor } from "@/lib/money";
 import { DELIVERY_METHODS, type DeliveryMethod } from "@/domain/pricing";
 import { paymentProvider } from "@/server/payments";
+import { HOSTED_PAYMENT_WINDOW_MIN, startHostedPayment } from "./payments";
+import { recordEvent } from "./analytics";
 import { priceCart } from "./cart";
 import { computeVendorOrderCommission, recordSale } from "./ledger";
 import { notifyUsers, notifyVendor } from "./notifications";
@@ -74,7 +76,7 @@ export async function placeOrder(actor: Actor, raw: unknown) {
   const dup = await db.order.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
   if (dup) {
     if (dup.buyerId !== actor.userId) throw conflict("Duplicate request.");
-    return { orderId: dup.id, number: dup.number, instructions: undefined as string | undefined };
+    return { orderId: dup.id, number: dup.number, instructions: undefined as string | undefined, next: provider.hosted ? `/checkout/payment/${dup.id}` : `/order/${dup.id}/confirmation` };
   }
 
   const placed = await db.$transaction(
@@ -190,10 +192,27 @@ export async function placeOrder(actor: Actor, raw: unknown) {
       await tx.cartItem.deleteMany({ where: { id: { in: lines.map((l) => l.itemId) } } });
       await tx.cart.update({ where: { id: cart.cartId }, data: { couponCodes: [] } });
       const payment = await tx.payment.create({ data: { orderId: order.id, provider: provider.key, amount: order.grandTotal, currency: order.currency } });
-      return { order, paymentId: payment.id };
+      return { order, paymentId: payment.id, vendorIds: cart.groups.map((g) => g.vendorId) };
     },
     { timeout: 30_000 },
   );
+
+  await recordEvent("order_placed", placed.vendorIds);
+
+  // Hosted gateways: the buyer pays on the provider's page. Stock stays reserved
+  // for the payment window; the order becomes PAID only via a verified webhook or
+  // a server-side status check (services/payments.ts), never via the redirect.
+  if (provider.hosted) {
+    const payment = await db.payment.findUniqueOrThrow({ where: { id: placed.paymentId } });
+    const started = await startHostedPayment(provider, payment, placed.order.number);
+    await notifyUsers(db, [actor.userId], {
+      category: "ORDER",
+      title: `Order ${placed.order.number} is waiting for payment`,
+      body: `Complete your payment within ${HOSTED_PAYMENT_WINDOW_MIN} minutes, or the items go back on sale.`,
+      link: `/checkout/payment/${placed.order.id}`,
+    });
+    return { orderId: placed.order.id, number: placed.order.number, instructions: undefined as string | undefined, next: started.ok ? `/pay/${placed.order.id}` : `/checkout/payment/${placed.order.id}` };
+  }
 
   // Payment happens outside the DB transaction (no network calls holding locks).
   const result = await provider.createPayment({
@@ -234,5 +253,5 @@ export async function placeOrder(actor: Actor, raw: unknown) {
     }
   });
 
-  return { orderId: placed.order.id, number: placed.order.number, instructions: result.instructions };
+  return { orderId: placed.order.id, number: placed.order.number, instructions: result.instructions, next: `/order/${placed.order.id}/confirmation` };
 }

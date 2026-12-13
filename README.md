@@ -91,11 +91,13 @@ tests/                 unit/ (domain), integration/ (services against real Postg
 
 ### Background jobs
 
-`scripts/jobs.ts` does two things:
+`scripts/jobs.ts` (and the Worker cron every minute) does the following:
+- asks the payment gateway about hosted payments that have been pending for more than 2 minutes, to catch missed webhooks
+- cancels hosted-payment orders left unpaid after 60 minutes and restocks them, after one final check with the gateway
 - expires stale offers, both unanswered ones and accepted ones whose checkout deadline has passed
 - auto-completes orders that have stayed delivered past the buyer-protection window (`VT_AUTO_COMPLETE_DAYS`, default 7)
 
-Both jobs are idempotent. In production, run `npm run jobs -- --once` on a schedule.
+All jobs are idempotent. In production, run `npm run jobs -- --once` on a schedule.
 
 ---
 
@@ -105,8 +107,8 @@ These are designed in (schema, interfaces, extension points) but **not implement
 
 | Area | Current state | To make it real |
 |---|---|---|
-| Payment gateways / wallets | `cod`, `bank_transfer` and a dev-only `sandbox_card` | Implement `PaymentProvider` and register it in `src/server/payments`, then verify webhooks server-side |
-| Email / SMS delivery | Messages are queued in `outbound_messages` and readable at `/dev/mailbox` | A worker that sends via a provider and updates `status` / `attempts` |
+| Other payment gateways / wallets | Safepay is implemented (see below), alongside `cod`, `bank_transfer` and a dev-only `sandbox_card` | Implement `PaymentProvider` (hosted: `createPayment`, `fetchPayment`, `verifyWebhook`) and register it in `src/server/payments` |
+| Email / SMS delivery | Email is sent through Cloudflare Email Service in production (see below); locally it is readable at `/dev/mailbox`. SMS is queued only | An SMS provider in `src/server/services/outbox.ts` |
 | 2FA, social login, phone OTP | Schema fields (`twoFactorSecret`, `OAuthAccount`, `phoneVerifiedAt`) | Auth flows plus encrypted secret storage |
 | Object storage / CDN | Local disk (`public/uploads`; private docs outside `public`) | An S3/R2/GCS `Storage` implementation with signed URLs for verification documents |
 | Multi-instance scaling | Rate limiter and SSE notifications are in-process | A Redis-backed rate-limit store and pub/sub for live messaging |
@@ -117,6 +119,89 @@ Legal pages (`/terms`, `/privacy`, `/cookie-policy`) contain **template text** a
 
 ---
 
+## Trust & reputation
+
+Policy, points, levels and badge criteria live in `src/domain/reputation.ts` (`POLICY_VERSION`); the public explanation at `/trust` is generated from it.
+
+- **Events** (`reputation_events`) are derived from verified records only: completed orders and services, completed negotiated orders, published reviews, staff verification decisions, approved refunds and disputes resolved with a refund. Each source fact has a unique `idempotencyKey`, so re-running never double-counts. A database trigger rejects UPDATE/DELETE; reversals (hidden review, withdrawn verification) are new compensating events.
+- **Scopes:** `USER` (buyer/account) and `VENDOR` (store/seller/provider) are scored separately; orders between a store and its own members are ignored.
+- **Computation:** score = sum of points; level and badges are recomputed deterministically into `reputation_snapshots` and `badge_assignments` (history kept via `revokedAt`), and cached on `users`/`vendors` (`trustLevel`, `trustBadges`, `trustScore`) for display. Public pages get level and badges only.
+- **Schedule:** the cron syncs new facts every 15 minutes and recomputes everything daily at 03:00 UTC. Admins with `reputation.manage` can recalculate, record audited manual adjustments and set the early-adopter period at `/admin/trust`.
+
+## Staff, roles and brands
+
+- **Permissions** are read from the database on each request (`roles` → `role_permissions`). The matrix in `src/domain/permissions.ts` holds the defaults: `npm run db:seed` creates missing roles and permissions but never changes an existing role's grants, so edits made in the admin survive re-seeding.
+- **`/admin/staff`** (`role.manage`, Super Admin by default):
+  - Grant or remove staff roles by email address. Staff need a verified, active account.
+  - Edit what Support, Moderator and Admin can do, or reset them to their defaults.
+  - Create custom staff roles, such as "Finance assistant".
+- **Guardrails, enforced in `src/server/services/staff.ts`:**
+  - Super Admin always has every permission and can't be edited.
+  - Buyer and seller roles are read-only.
+  - `role.manage` can't be given to any other role.
+  - Nobody can change their own roles, and only a Super Admin can grant or remove Super Admin.
+  - Built-in roles can't be deleted; custom roles can be deleted only when unused.
+  - Every change is audited.
+- **`/admin/brands`** (`category.manage`):
+  - Create and rename brands.
+  - Deactivate a brand to hide it from new listings and filters. Existing listings keep it.
+  - Merge duplicate brands (listings move and are re-indexed).
+  - Delete a brand only when no listing uses it.
+  - Sellers can only choose active brands.
+
+## Online payments (Safepay)
+
+Cards and wallets go through Safepay's hosted checkout. Vintology never sees card details.
+
+**How an order gets paid**
+1. At checkout the order is created as `PENDING_PAYMENT` and its stock is reserved.
+2. The buyer is sent to Safepay through `/pay/[orderId]`. That route only redirects to a URL stored on our own payment row, on an allowlisted host.
+3. Safepay sends the buyer back to `/checkout/payment/[orderId]`. Returning proves nothing: the page asks Safepay server-to-server before it shows "paid".
+4. The signed webhook `POST /api/payments/webhook/safepay` is checked with an HMAC over the raw body. Before capture, the payment is reconciled against Safepay's own record (state, amount and currency).
+5. Capture happens in one place, `applyCapture`. It locks the order row, so it is idempotent. A capture there:
+   - moves vendor orders to `PAID`
+   - posts the sale to the ledger
+   - notifies the buyer and the sellers. Sellers are told only at this point.
+6. The cron reconciles payments whose webhook never arrived. It cancels orders still unpaid after 60 minutes and restocks them, but never while Safepay can't be reached.
+7. These cases are held for a person at **Admin → Payment gateway** (`needsReview`), never silently kept:
+   - amount or currency mismatches
+   - a second successful charge
+   - money that arrives after cancellation
+
+Webhook events are stored in `payment_events`, unique per (provider, event id), so redeliveries are harmless. Unsigned requests get 401 and nothing is stored.
+
+**Setup** (Safepay stays hidden at checkout until all three secrets are set):
+```bash
+npx wrangler secret put SAFEPAY_API_KEY          # merchant API key
+npx wrangler secret put SAFEPAY_SECRET_KEY       # secret key (server-to-server calls)
+npx wrangler secret put SAFEPAY_WEBHOOK_SECRET   # webhook shared secret
+# optional, while rotating the webhook secret:
+npx wrangler secret put SAFEPAY_WEBHOOK_SECRET_PREVIOUS
+```
+- `SAFEPAY_ENV` is `sandbox` by default. Set it to `production` only for live keys.
+- In the Safepay dashboard, set the webhook URL to `https://vintology.shop/api/payments/webhook/safepay`.
+
+**Not yet verified against a live Safepay account:**
+- **Refund API authentication.** Admin refunds call Safepay's refund endpoint with the secret key. If Safepay rejects it, the refund fails safely ("provider rejected"), and finance refunds from the Safepay dashboard instead.
+- **Webhook signature algorithm.** SHA-512 and SHA-256 are both accepted.
+
+Test both of these in sandbox before going live. Separately, refunds decided through **dispute resolution** are recorded in the ledger but not sent to any gateway: they have to be refunded manually (this gap predates Safepay).
+
+## AI assistant
+
+A floating **Ask Vintology** widget on every site page except checkout and login/signup/reset. It runs on Cloudflare Workers AI through the `AI` binding, server-side only: the browser never sees a token, model name or prompt.
+
+- **Roles and context:** `src/server/services/assistant.ts` works out the role from the session; anything the client claims is ignored. The model gets platform guidance for that role (`src/domain/assistant.ts`) plus a small read-only summary of the user's *own* data: their last 5 orders, live offers (amount and deadlines only), and, for sellers, their store's status, queues and balances. It never receives seller minimum or auto-accept prices, credentials, payment details, documents or ledgers, and it can't query the database or take actions.
+- **Limits:**
+  - 20 messages per 10 minutes and 150 per day, per account (per IP when signed out). Uses the shared Postgres rate-limit store.
+  - Up to 12 turns of history, 1,500 characters per message, answers capped at 700 tokens.
+  - Timeouts: 20 s for the first token, 45 s for the whole answer.
+  - Any provider error, timeout or switched-off state streams a helpful fallback that points to `/help`.
+- **Hand-off:** "Talk to a person" opens a support ticket in category *Assistant*. The chat is attached only if the user ticks the consent box.
+- **Admin:** `/admin/assistant` (`settings.manage`) has the on/off switch, the model (from an allowlist), and 7-day usage by outcome and role with latency and recent hand-offs.
+- **Usage records:** `ai_usage_events` holds metadata only (no message text). The cron deletes rows after 90 days.
+- **Local development:** there is no `AI` binding outside Workers, so the assistant answers with the "offline" fallback.
+
 ## Known issues
 
 - The test run and seed sometimes log a `pg` deprecation warning ("client.query() when the client is already executing a query"). Application code doesn't run parallel queries inside transactions, so it appears to come from Prisma 7's pg adapter internals. Re-check it when upgrading `pg` to v9.
@@ -125,12 +210,22 @@ Legal pages (`/terms`, `/privacy`, `/cookie-policy`) contain **template text** a
 
 The live site runs on Cloudflare Workers through the OpenNext adapter, with PostgreSQL on Neon (Singapore).
 
+**Releases go through [docs/RUNBOOK.md](docs/RUNBOOK.md).** It covers:
+- staging (`npm run cf:deploy:staging`)
+- the release checklist
+- verified backups (`npm run db:backup -- <name>`)
+- restore and rollback
+
+The checks are `npm run smoke` and `npm run check:browser`. Responsive verification is release-blocking; see [docs/RESPONSIVE.md](docs/RESPONSIVE.md).
+
 | Piece | Where |
 |---|---|
 | Worker | `vintology` (entry `cf/worker.mjs`, config `wrangler.jsonc`), custom domains vintology.shop and www.vintology.shop |
 | Database | Neon project `vintology`, reached through Hyperdrive config `vintology-db` (binding `HYPERDRIVE`) |
 | Uploads | R2 bucket `vintology-uploads` (binding `UPLOADS`); public photos are served by `/uploads/[...key]`, verification documents stay private |
 | Images | Cloudflare Images (binding `IMAGES`) for `next/image` |
+| Email | Cloudflare Email Service (binding `EMAIL`), from `no-reply@vintology.shop` |
+| Scheduled jobs | Cron trigger every minute (`cf/worker.mjs` → `/api/internal/cron`) |
 
 Deploy (needs the Workers Paid plan: the worker is ~4 MB compressed and password hashing needs more than 10 ms CPU):
 
@@ -148,6 +243,7 @@ What differs from local development:
 - **Database:** `src/server/db.ts` opens a Prisma client per request through Hyperdrive; a shared socket cannot cross Workers requests.
 - **Prisma WebAssembly:** `scripts/cf-build.mjs` patches the generated workerd client so the query compiler `.wasm` is imported natively by `cf/worker.mjs`. Bundling it through Turbopack pulls in every `.wasm` in the project.
 - **Windows builds:** OpenNext creates symlinks; `scripts/win-symlink-shim.cjs` turns them into junctions so no admin rights or Developer Mode are needed.
-- **No demo data** in production, and no outbound email yet: verification and password-reset messages are only written to the database.
-- **Background jobs** (`npm run jobs`: offer expiry, auto-completion) are not scheduled on Cloudflare yet.
-- **Rate limits** are in memory per Worker instance, so they are weaker than on a single server.
+- **No demo data** in production.
+- **Email:** messages are still written to `outbound_messages` first. Password reset, verification and password-changed emails are sent right after the request (`kickOutbox()`, via `waitUntil`), and the cron sweeps anything left. A failed send is retried up to 5 times and then marked `FAILED`; rows are locked with `FOR UPDATE SKIP LOCKED`, so nothing is sent twice. Sending domain setup: `npx wrangler email sending enable vintology.shop` (DNS records under `cf-bounce.vintology.shop` are added automatically).
+- **Background jobs:** the cron trigger runs email delivery, offer expiry and order auto-completion every minute. `/api/internal/cron` only accepts a single-use token created in memory by the cron handler, so it returns 404 to any outside request.
+- **Rate limits** are stored in Postgres (`rate_limits`, hashed keys) so every Worker isolate shares them; set `VT_RATE_LIMIT_STORE=postgres` to use the same store elsewhere (default: in memory). The client IP is taken from `cf-connecting-ip`, never from client-supplied `X-Forwarded-For`.

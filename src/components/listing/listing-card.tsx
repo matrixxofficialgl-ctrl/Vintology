@@ -4,6 +4,7 @@ import { Handshake, MapPin } from "lucide-react";
 import type { PublicListingCard } from "@/server/services/listing-shapes";
 import { Price, Stars } from "@/components/ui/primitives";
 import { VerifiedBadge } from "@/components/ui/status";
+import { TrustBadge } from "@/components/brand/trust-badge";
 import { CONDITION_LABEL } from "@/schemas/listing";
 import { cn } from "@/lib/utils";
 
@@ -15,7 +16,7 @@ export function ListingCard({ listing, priority = false, className }: { listing:
   const img = listing.images[0];
   const price = listing.salePrice ?? listing.price;
   return (
-    <Link href={listingHref(listing)} className={cn("group block", className)}>
+    <Link href={listingHref(listing)} className={cn("group block min-w-0", className)}>
       <div className="relative aspect-[4/5] overflow-hidden rounded-2xl border border-line bg-paper-2">
         {img ? (
           <Image src={img.url} alt={img.alt ?? listing.title} fill priority={priority} sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" className="object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
@@ -39,14 +40,16 @@ export function ListingCard({ listing, priority = false, className }: { listing:
       <div className="mt-2.5 space-y-1 px-0.5">
         <h3 className="line-clamp-2 text-[14px] font-medium leading-5 text-ink group-hover:text-gold-ink">{listing.title}</h3>
         <Price value={price} compareAt={listing.salePrice ? listing.price : null} currency={listing.currency} size="sm" />
-        <div className="flex items-center justify-between gap-2 text-[12px] text-ink-4">
+        {/* wraps on narrow 2-column phone grids instead of widening the card */}
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[12px] text-ink-4">
           {listing.ratingCount > 0 ? <Stars value={listing.ratingAvg} count={listing.ratingCount} size={12} /> : <span className="truncate">{listing.vendor.store?.name}</span>}
-          <span className="flex shrink-0 items-center gap-1">
+          <span className="flex min-w-0 items-center gap-1">
             <VerifiedBadge status={listing.vendor.verificationStatus} compact />
+            <TrustBadge level={listing.vendor.trustLevel} badges={listing.vendor.trustBadges} size="xs" max={1} omit={["VERIFIED", "EARLY_ADOPTER"]} />
             {listing.city && (
               <>
-                <MapPin className="h-3 w-3" />
-                {listing.city}
+                <MapPin className="h-3 w-3 shrink-0" />
+                <span className="truncate">{listing.city}</span>
               </>
             )}
           </span>

@@ -48,7 +48,7 @@ export async function toggleFollow(actor: Actor, vendorId: string) {
 }
 
 export async function listFollowing(actor: Actor) {
-  return db.follow.findMany({ where: { userId: actor.userId }, include: { vendor: { select: { verificationStatus: true, ratingAvg: true, store: true } } }, orderBy: { createdAt: "desc" } });
+  return db.follow.findMany({ where: { userId: actor.userId }, include: { vendor: { select: { verificationStatus: true, trustLevel: true, trustBadges: true, ratingAvg: true, store: true } } }, orderBy: { createdAt: "desc" } });
 }
 
 export async function saveSearch(actor: Actor, name: string, query: Record<string, string>) {

@@ -44,7 +44,7 @@ export default function Page({ searchParams }: { searchParams: Promise<{ q?: str
                           {u.id !== actor.userId && (u.status === "ACTIVE"
                             ? <ActionButton action={userStatusAction} fields={{ userId: u.id, status: "SUSPENDED", reason: "Suspended by admin" }} confirm="Suspend this user? They will be signed out everywhere.">Suspend</ActionButton>
                             : <ActionButton action={userStatusAction} fields={{ userId: u.id, status: "ACTIVE" }}>Reactivate</ActionButton>)}
-                          {canRoles && u.id !== actor.userId && (["moderator", "admin"] as RoleKey[]).map((r) => (
+                          {canRoles && u.id !== actor.userId && (["support", "moderator", "admin"] as RoleKey[]).map((r) => (
                             <ActionButton key={r} action={userRoleAction} fields={{ userId: u.id, role: r, grant: roles.includes(r) ? "0" : "1" }} variant="ghost" confirm={`${roles.includes(r) ? "Remove" : "Grant"} ${r} role?`}>
                               {roles.includes(r) ? `− ${r}` : `+ ${r}`}
                             </ActionButton>

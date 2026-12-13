@@ -2,8 +2,9 @@ import "server-only";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { db } from "@/server/db";
+import { db, onCloudflare } from "@/server/db";
 import { newToken, sha256 } from "./crypto";
+import { clientIpFrom } from "./client-ip";
 import { loadActor, type Actor } from "./actor";
 
 export const SESSION_COOKIE = "vt_session";
@@ -16,7 +17,7 @@ async function requestMeta() {
   const h = await headers();
   return {
     userAgent: h.get("user-agent")?.slice(0, 300) ?? null,
-    ip: (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "").trim() || null,
+    ip: clientIpFrom(h, onCloudflare),
   };
 }
 

@@ -29,63 +29,67 @@ enum UserStatus {
 }
 
 model User {
-  id                String     @id @default(cuid())
-  email             String     @unique
-  phone             String?    @unique
-  passwordHash      String?
-  name              String
-  status            UserStatus @default(ACTIVE)
-  emailVerifiedAt   DateTime?
-  phoneVerifiedAt   DateTime?
-  twoFactorEnabled  Boolean    @default(false)
-  twoFactorSecret   String? // encrypted at rest (architecture)
-  failedLoginCount  Int        @default(0)
-  lockedUntil       DateTime?
-  lastLoginAt       DateTime?
-  isDemo            Boolean    @default(false) // seed/demo data marker
-  createdAt         DateTime   @default(now())
-  updatedAt         DateTime   @updatedAt
-  deletedAt         DateTime?
+  id               String          @id @default(cuid())
+  email            String          @unique
+  phone            String?         @unique
+  passwordHash     String?
+  name             String
+  status           UserStatus      @default(ACTIVE)
+  emailVerifiedAt  DateTime?
+  phoneVerifiedAt  DateTime?
+  twoFactorEnabled Boolean         @default(false)
+  twoFactorSecret  String? // encrypted at rest (architecture)
+  failedLoginCount Int             @default(0)
+  lockedUntil      DateTime?
+  lastLoginAt      DateTime?
+  isDemo           Boolean         @default(false) // seed/demo data marker
+  // Buyer/account trust (cache of reputation_snapshots; never client-writable)
+  trustLevel       TrustLevel      @default(NEW)
+  trustBadges      TrustBadgeKey[] @default([])
+  trustScore       Int             @default(0)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  deletedAt        DateTime?
 
-  profile              Profile?
-  roles                UserRole[]
-  sessions             Session[]
-  tokens               VerificationToken[]
-  oauthAccounts        OAuthAccount[]
-  addresses            Address[]
-  vendorMemberships    VendorMember[]
-  ownedVendors         Vendor[]                  @relation("VendorOwner")
-  cart                 Cart?
-  orders               Order[]
-  offersAsBuyer        Offer[]                   @relation("OfferBuyer")
-  offerEvents          OfferEvent[]
-  participants         ConversationParticipant[]
-  messages             Message[]
-  wishlist             WishlistItem[]
-  follows              Follow[]
-  savedSearches        SavedSearch[]
-  recentlyViewed       RecentlyViewed[]
-  reviews              Review[]
-  reviewVotes          ReviewVote[]
-  notifications        Notification[]
-  tickets              SupportTicket[]           @relation("TicketOwner")
-  assignedTickets      SupportTicket[]           @relation("TicketAssignee")
-  ticketMessages       SupportMessage[]
-  reportsFiled         Report[]                  @relation("Reporter")
-  reportsHandled       Report[]                  @relation("ReportHandler")
-  moderationActions    ModerationAction[]
-  auditLogs            AuditLog[]
-  blocksMade           UserBlock[]               @relation("Blocker")
-  blocksReceived       UserBlock[]               @relation("Blocked")
-  serviceRequests      ServiceRequest[]
-  returnRequests       ReturnRequest[]
-  disputesOpened       Dispute[]                 @relation("DisputeOpener")
-  disputesAssigned     Dispute[]                 @relation("DisputeAssignee")
-  disputeMessages      DisputeMessage[]
-  payoutsReviewed      Payout[]
-  refundsDecided       Refund[]
-  orderStatusChanges   OrderStatusHistory[]
-  couponRedemptions    CouponRedemption[]
+  profile            Profile?
+  roles              UserRole[]
+  sessions           Session[]
+  tokens             VerificationToken[]
+  oauthAccounts      OAuthAccount[]
+  addresses          Address[]
+  vendorMemberships  VendorMember[]
+  ownedVendors       Vendor[]                  @relation("VendorOwner")
+  cart               Cart?
+  orders             Order[]
+  offersAsBuyer      Offer[]                   @relation("OfferBuyer")
+  offerEvents        OfferEvent[]
+  participants       ConversationParticipant[]
+  messages           Message[]
+  wishlist           WishlistItem[]
+  follows            Follow[]
+  savedSearches      SavedSearch[]
+  recentlyViewed     RecentlyViewed[]
+  reviews            Review[]
+  reviewVotes        ReviewVote[]
+  notifications      Notification[]
+  tickets            SupportTicket[]           @relation("TicketOwner")
+  assignedTickets    SupportTicket[]           @relation("TicketAssignee")
+  ticketMessages     SupportMessage[]
+  reportsFiled       Report[]                  @relation("Reporter")
+  reportsHandled     Report[]                  @relation("ReportHandler")
+  moderationActions  ModerationAction[]
+  auditLogs          AuditLog[]
+  blocksMade         UserBlock[]               @relation("Blocker")
+  blocksReceived     UserBlock[]               @relation("Blocked")
+  serviceRequests    ServiceRequest[]
+  returnRequests     ReturnRequest[]
+  disputesOpened     Dispute[]                 @relation("DisputeOpener")
+  disputesAssigned   Dispute[]                 @relation("DisputeAssignee")
+  disputeMessages    DisputeMessage[]
+  payoutsReviewed    Payout[]
+  refundsDecided     Refund[]
+  orderStatusChanges OrderStatusHistory[]
+  couponRedemptions  CouponRedemption[]
 
   @@index([status])
   @@map("users")
@@ -95,7 +99,12 @@ model Role {
   id          String           @id @default(cuid())
   key         String           @unique // shopper, individual_seller, vendor, service_provider, moderator, admin, super_admin
   name        String
+  description String?
   isStaff     Boolean          @default(false)
+  // built-in roles (see src/domain/permissions.ts) can be edited but never deleted;
+  // custom staff roles are created in Admin → Staff & roles
+  isSystem    Boolean          @default(false)
+  createdAt   DateTime         @default(now())
   permissions RolePermission[]
   users       UserRole[]
 
@@ -269,11 +278,15 @@ model Vendor {
   salesCount         Int                @default(0)
   suspendedReason    String?
   isDemo             Boolean            @default(false)
+  // Seller trust for this vendor only (cache of reputation_snapshots)
+  trustLevel         TrustLevel         @default(NEW)
+  trustBadges        TrustBadgeKey[]    @default([])
+  trustScore         Int                @default(0)
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
   deletedAt          DateTime?
 
-  owner           User                 @relation("VendorOwner", fields: [ownerId], references: [id])
+  owner           User                @relation("VendorOwner", fields: [ownerId], references: [id])
   members         VendorMember[]
   documents       VendorDocument[]
   settings        VendorSettings?
@@ -410,11 +423,12 @@ model Category {
 }
 
 model Brand {
-  id       String    @id @default(cuid())
-  slug     String    @unique
-  name     String
-  isActive Boolean   @default(true)
-  listings Listing[]
+  id        String    @id @default(cuid())
+  slug      String    @unique
+  name      String
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  listings  Listing[]
 
   @@map("brands")
 }
@@ -443,43 +457,44 @@ enum ListingStatus {
   PAUSED
   SOLD
   OUT_OF_STOCK
+  SUSPENDED // set by a moderator; only a moderator can lift it
 }
 
 // Unified listing table: products, classifieds, services and digital goods share
 // pricing, moderation, search, reviews and bargaining. Kind-specific data lives
 // in 1:1 extension tables (service_details, classified_details).
 model Listing {
-  id               String           @id @default(cuid())
-  vendorId         String
-  kind             ListingKind
-  slug             String           @unique
-  title            String
-  description      String
-  categoryId       String
-  brandId          String?
-  condition        ListingCondition @default(NEW)
-  price            Decimal          @db.Decimal(14, 2)
-  salePrice        Decimal?         @db.Decimal(14, 2)
-  currency         String           @default("PKR")
-  status           ListingStatus    @default(DRAFT)
-  city             String?
-  deliveryOptions  String[] // DELIVERY, COLLECTION, DIGITAL, ON_SITE, ONLINE
-  returnPolicy     String?
-  specs            Json? // [{ name, value }]
-  videoUrl         String? // architecture
-  bargainEnabled   Boolean          @default(false)
-  isFeatured       Boolean          @default(false)
-  isSponsored      Boolean          @default(false)
-  ratingAvg        Float            @default(0)
-  ratingCount      Int              @default(0)
-  salesCount       Int              @default(0)
-  viewCount        Int              @default(0)
-  moderationNote   String?
-  publishedAt      DateTime?
-  isDemo           Boolean          @default(false)
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
-  deletedAt        DateTime?
+  id              String           @id @default(cuid())
+  vendorId        String
+  kind            ListingKind
+  slug            String           @unique
+  title           String
+  description     String
+  categoryId      String
+  brandId         String?
+  condition       ListingCondition @default(NEW)
+  price           Decimal          @db.Decimal(14, 2)
+  salePrice       Decimal?         @db.Decimal(14, 2)
+  currency        String           @default("PKR")
+  status          ListingStatus    @default(DRAFT)
+  city            String?
+  deliveryOptions String[] // DELIVERY, COLLECTION, DIGITAL, ON_SITE, ONLINE
+  returnPolicy    String?
+  specs           Json? // [{ name, value }]
+  videoUrl        String? // architecture
+  bargainEnabled  Boolean          @default(false)
+  isFeatured      Boolean          @default(false)
+  isSponsored     Boolean          @default(false)
+  ratingAvg       Float            @default(0)
+  ratingCount     Int              @default(0)
+  salesCount      Int              @default(0)
+  viewCount       Int              @default(0)
+  moderationNote  String?
+  publishedAt     DateTime?
+  isDemo          Boolean          @default(false)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  deletedAt       DateTime?
 
   vendor            Vendor             @relation(fields: [vendorId], references: [id])
   category          Category           @relation(fields: [categoryId], references: [id])
@@ -509,14 +524,14 @@ model Listing {
 
 // Private bargaining configuration — never serialised to buyers.
 model BargainSettings {
-  listingId          String  @id
-  minAcceptable      Decimal @db.Decimal(14, 2)
-  autoAcceptAt       Decimal? @db.Decimal(14, 2)
-  autoRejectBelow    Decimal? @db.Decimal(14, 2)
-  offerExpiryHours   Int     @default(48)
-  maxRounds          Int     @default(3)
-  allowCounter       Boolean @default(true)
-  listing            Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  listingId        String   @id
+  minAcceptable    Decimal  @db.Decimal(14, 2)
+  autoAcceptAt     Decimal? @db.Decimal(14, 2)
+  autoRejectBelow  Decimal? @db.Decimal(14, 2)
+  offerExpiryHours Int      @default(48)
+  maxRounds        Int      @default(3)
+  allowCounter     Boolean  @default(true)
+  listing          Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
 
   @@map("bargain_settings")
 }
@@ -595,14 +610,14 @@ enum PricingModel {
 }
 
 model ServiceDetails {
-  listingId      String       @id
-  pricingModel   PricingModel @default(STARTING_AT)
-  isOnline       Boolean      @default(false)
-  isOnSite       Boolean      @default(true)
-  availability   String? // e.g. "Mon–Sat, 10am–7pm"
-  deliveryDays   Int?
-  portfolio      Json? // [{ title, imageUrl }]
-  listing        Listing      @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  listingId    String       @id
+  pricingModel PricingModel @default(STARTING_AT)
+  isOnline     Boolean      @default(false)
+  isOnSite     Boolean      @default(true)
+  availability String? // e.g. "Mon–Sat, 10am–7pm"
+  deliveryDays Int?
+  portfolio    Json? // [{ title, imageUrl }]
+  listing      Listing      @relation(fields: [listingId], references: [id], onDelete: Cascade)
 
   @@map("service_details")
 }
@@ -621,13 +636,13 @@ model ClassifiedDetails {
 // ---------------------------------------------------------------------
 
 model Cart {
-  id         String     @id @default(cuid())
-  userId     String?    @unique
-  guestToken String?    @unique // guest checkout architecture
-  updatedAt  DateTime   @updatedAt
-  createdAt  DateTime   @default(now())
-  user       User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  items      CartItem[]
+  id          String     @id @default(cuid())
+  userId      String?    @unique
+  guestToken  String?    @unique // guest checkout architecture
+  updatedAt   DateTime   @updatedAt
+  createdAt   DateTime   @default(now())
+  user        User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items       CartItem[]
   couponCodes String[]
 
   @@map("carts")
@@ -870,30 +885,30 @@ enum OfferActor {
 }
 
 model Offer {
-  id                String      @id @default(cuid())
+  id                String         @id @default(cuid())
   listingId         String
   variantId         String
   buyerId           String
   vendorId          String
-  quantity          Int         @default(1)
-  currency          String      @default("PKR")
-  originalPrice     Decimal     @db.Decimal(14, 2) // list price at time of first offer
-  offeredAmount     Decimal     @db.Decimal(14, 2) // buyer's opening offer (unit price)
-  currentAmount     Decimal     @db.Decimal(14, 2) // amount on the table; agreed amount once ACCEPTED
-  status            OfferStatus @default(PENDING)
-  awaiting          OfferActor  @default(SELLER) // whose turn it is
-  round             Int         @default(1)
-  version           Int         @default(0) // optimistic concurrency
-  createdAt         DateTime    @default(now())
-  updatedAt         DateTime    @updatedAt
+  quantity          Int            @default(1)
+  currency          String         @default("PKR")
+  originalPrice     Decimal        @db.Decimal(14, 2) // list price at time of first offer
+  offeredAmount     Decimal        @db.Decimal(14, 2) // buyer's opening offer (unit price)
+  currentAmount     Decimal        @db.Decimal(14, 2) // amount on the table; agreed amount once ACCEPTED
+  status            OfferStatus    @default(PENDING)
+  awaiting          OfferActor     @default(SELLER) // whose turn it is
+  round             Int            @default(1)
+  version           Int            @default(0) // optimistic concurrency
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
   expiresAt         DateTime // response deadline for current round
   acceptedAt        DateTime?
   checkoutExpiresAt DateTime? // agreed-price checkout window
   closedAt          DateTime?
-  listing           Listing     @relation(fields: [listingId], references: [id])
+  listing           Listing        @relation(fields: [listingId], references: [id])
   variant           ListingVariant @relation(fields: [variantId], references: [id])
-  buyer             User        @relation("OfferBuyer", fields: [buyerId], references: [id])
-  vendor            Vendor      @relation(fields: [vendorId], references: [id])
+  buyer             User           @relation("OfferBuyer", fields: [buyerId], references: [id])
+  vendor            Vendor         @relation(fields: [vendorId], references: [id])
   events            OfferEvent[]
   cartItem          CartItem?
   orderItem         OrderItem?
@@ -986,12 +1001,12 @@ model Message {
 // ---------------------------------------------------------------------
 
 model WishlistItem {
-  userId         String
-  listingId      String
-  priceAtSave    Decimal  @db.Decimal(14, 2) // for price-drop notifications
-  createdAt      DateTime @default(now())
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  listing        Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  userId      String
+  listingId   String
+  priceAtSave Decimal  @db.Decimal(14, 2) // for price-drop notifications
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing     Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
 
   @@id([userId, listingId])
   @@map("wishlist_items")
@@ -1104,21 +1119,62 @@ enum PaymentStatus {
 }
 
 model Payment {
-  id          String        @id @default(cuid())
-  orderId     String
-  provider    String // cod, bank_transfer, sandbox_card, wallet …
-  status      PaymentStatus @default(PENDING)
-  amount      Decimal       @db.Decimal(14, 2)
-  currency    String        @default("PKR")
-  providerRef String? // gateway reference; raw card data is never stored
-  failureCode String?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-  order       Order         @relation(fields: [orderId], references: [id])
+  id            String         @id @default(cuid())
+  orderId       String
+  provider      String // cod, bank_transfer, sandbox_card, wallet …
+  status        PaymentStatus  @default(PENDING)
+  amount        Decimal        @db.Decimal(14, 2)
+  currency      String         @default("PKR")
+  providerRef   String? // gateway reference; raw card data is never stored
+  failureCode   String?
+  // hosted gateways (Safepay): the buyer pays on the provider page; the order is
+  // marked paid only from a verified webhook or a server-side status check
+  checkoutUrl   String?
+  expiresAt     DateTime?
+  capturedAt    DateTime?
+  lastCheckedAt DateTime?
+  // money arrived for an order that was already paid or cancelled: refund it
+  needsReview   Boolean        @default(false)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  order         Order          @relation(fields: [orderId], references: [id])
+  events        PaymentEvent[]
 
   @@index([orderId])
   @@index([provider, providerRef])
+  @@index([status, expiresAt])
   @@map("payments")
+}
+
+enum PaymentEventStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
+/// Inbox of authenticated gateway webhooks. (provider, eventId) is unique, so a
+/// redelivered event is recognised and never applied twice. Only a minimal
+/// summary is kept: no card data, no customer contact details.
+model PaymentEvent {
+  id          String             @id @default(cuid())
+  provider    String
+  eventId     String
+  type        String
+  providerRef String?
+  paymentId   String?
+  status      PaymentEventStatus @default(RECEIVED)
+  summary     Json?
+  error       String?
+  attempts    Int                @default(1)
+  receivedAt  DateTime           @default(now())
+  processedAt DateTime?
+  payment     Payment?           @relation(fields: [paymentId], references: [id])
+
+  @@unique([provider, eventId])
+  @@index([status, receivedAt])
+  @@index([paymentId])
+  @@map("payment_events")
 }
 
 enum CommissionScope {
@@ -1529,6 +1585,17 @@ model AuditLog {
 // Platform configuration & CMS
 // ---------------------------------------------------------------------
 
+/// Fixed-window rate-limit counters shared by every app instance / Worker
+/// isolate. `key` is a SHA-256 of bucket + subject (no raw emails or IPs).
+model RateLimitBucket {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+  @@map("rate_limits")
+}
+
 model PlatformSetting {
   key       String   @id // monetisation.*, checkout.guestEnabled, bargain.checkoutWindowHours …
   value     Json
@@ -1545,4 +1612,166 @@ model CmsPage {
   updatedAt DateTime @updatedAt
 
   @@map("cms_pages")
+}
+
+// ---------------------------------------------------------------------
+// Trust & reputation (policy: src/domain/reputation.ts)
+// ---------------------------------------------------------------------
+
+enum ReputationSubject {
+  USER // a person as a buyer (account reputation)
+  VENDOR // a seller / store / service provider
+}
+
+enum ReputationEventType {
+  SALE_COMPLETED
+  SERVICE_COMPLETED
+  PURCHASE_COMPLETED
+  BARGAIN_COMPLETED
+  REVIEW_RECEIVED
+  REVIEW_REMOVED // compensates REVIEW_RECEIVED when a review is hidden
+  IDENTITY_VERIFIED
+  VERIFICATION_REVOKED // compensates IDENTITY_VERIFIED
+  ORDER_REFUNDED
+  DISPUTE_RESOLVED
+  ADMIN_ADJUSTMENT // manual override: always carries a reason and an audit log entry
+}
+
+enum TrustLevel {
+  NEW
+  STANDARD
+  EXPERT
+  PRO
+}
+
+enum TrustBadgeKey {
+  VERIFIED
+  TOP_RATED
+  FAST_RESPONDER
+  POWER_BARGAINER
+  TRUSTED_SELLER
+  EARLY_ADOPTER
+}
+
+/// Append-only ledger. A database trigger rejects UPDATE and DELETE; reversals
+/// are new compensating events. idempotencyKey makes every source fact count once.
+model ReputationEvent {
+  id             String              @id @default(cuid())
+  subject        ReputationSubject
+  subjectId      String // users.id or vendors.id
+  type           ReputationEventType
+  points         Int
+  sourceType     String // vendor_order, service_request, review, vendor, refund, dispute, admin
+  sourceId       String
+  idempotencyKey String              @unique
+  metadata       Json?
+  policyVersion  Int
+  createdAt      DateTime            @default(now())
+
+  @@index([subject, subjectId, createdAt])
+  @@index([sourceType, sourceId])
+  @@index([createdAt])
+  @@map("reputation_events")
+}
+
+/// Latest deterministic computation per subject.
+model ReputationSnapshot {
+  subject       ReputationSubject
+  subjectId     String
+  score         Int
+  level         TrustLevel
+  metrics       Json
+  policyVersion Int
+  computedAt    DateTime          @default(now())
+
+  @@id([subject, subjectId])
+  @@index([level])
+  @@map("reputation_snapshots")
+}
+
+/// Badge history: a badge is active while revokedAt is null.
+model BadgeAssignment {
+  subject       ReputationSubject
+  subjectId     String
+  badge         TrustBadgeKey
+  reason        String
+  policyVersion Int
+  awardedAt     DateTime          @default(now())
+  revokedAt     DateTime?
+
+  @@id([subject, subjectId, badge])
+  @@index([badge, revokedAt])
+  @@map("badge_assignments")
+}
+
+// ---------------------------------------------------------------------
+// AI support assistant (policy: src/domain/assistant.ts)
+// ---------------------------------------------------------------------
+
+enum AiOutcome {
+  OK
+  ERROR // provider error or invalid upstream response
+  TIMEOUT
+  UNAVAILABLE // disabled, or no AI binding (e.g. local development)
+  RATE_LIMITED
+  REJECTED // failed input validation
+  ESCALATED // user asked for a person; a support ticket was opened
+}
+
+/// One row per assistant request. Metadata only: message text is never stored.
+/// Deleted after ASSISTANT_LIMITS.usageRetentionDays by the scheduled job.
+model AiUsageEvent {
+  id          String    @id @default(cuid())
+  userId      String? // null for signed-out visitors
+  role        String // server-resolved AssistantRole
+  model       String
+  outcome     AiOutcome
+  inputChars  Int       @default(0)
+  outputChars Int       @default(0)
+  latencyMs   Int       @default(0)
+  ticketId    String? // set for ESCALATED
+  createdAt   DateTime  @default(now())
+
+  @@index([createdAt])
+  @@index([outcome, createdAt])
+  @@index([userId, createdAt])
+  @@map("ai_usage_events")
+}
+
+// ---------------------------------------------------------------- analytics
+// Cookieless, aggregate-only analytics. No IPs, user ids or cookies are stored.
+// Unique visitors are counted with sha256(daily random salt + IP + user agent);
+// the salt and the hashes are deleted after the day ends (cron), so the
+// counts can't be linked back to anyone afterwards.
+
+model AnalyticsDaily {
+  /// calendar day in Asia/Karachi
+  day       DateTime @db.Date
+  /// visitors, page_view, listing_view, store_view, search, add_to_cart, checkout_view, order_placed
+  metric    String
+  /// "" = whole marketplace, "v:<vendorId>" = one seller
+  dimension String   @default("")
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@id([day, metric, dimension])
+  @@index([metric, dimension, day])
+  @@map("analytics_daily")
+}
+
+model AnalyticsVisitor {
+  day   DateTime @db.Date
+  scope String
+  hash  String
+
+  @@id([day, scope, hash])
+  @@map("analytics_visitors")
+}
+
+model AnalyticsSalt {
+  day       DateTime @id @db.Date
+  salt      String
+  createdAt DateTime @default(now())
+
+  @@map("analytics_salts")
 }

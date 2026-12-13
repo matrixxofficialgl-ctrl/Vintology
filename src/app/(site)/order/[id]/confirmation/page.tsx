@@ -8,6 +8,7 @@ import { ButtonLink, PageSkeleton } from "@/components/ui/primitives";
 import { OrderStatusBadge } from "@/components/ui/status";
 import { formatMoney } from "@/lib/money";
 import { DELIVERY_METHODS, type DeliveryMethod } from "@/domain/pricing";
+import { hostedProviderKeys } from "@/server/payments";
 
 export const metadata: Metadata = { title: "Order placed", robots: { index: false } };
 
@@ -36,6 +37,12 @@ async function Content({ params }: Props) {
         <p className="mt-2 text-ink-3">
           Order <b className="text-ink">{order.number}</b> has been placed. We&apos;ve sent a confirmation to your inbox.
         </p>
+        {hostedProviderKeys().includes(order.paymentMethod) && order.vendorOrders.every((vo) => vo.status === "PENDING_PAYMENT") && (
+          <p className="mx-auto mt-4 max-w-md rounded-2xl bg-warning-wash p-4 text-sm text-warning">
+            We haven&apos;t received payment for this order yet.{" "}
+            <a href={`/checkout/payment/${order.id}`} className="font-semibold underline">Complete payment</a>
+          </p>
+        )}
         {order.paymentMethod === "bank_transfer" && (
           <p className="mx-auto mt-4 max-w-md rounded-2xl bg-info-wash p-4 text-sm text-info">
             Please transfer {formatMoney(order.grandTotal)} using reference <b>{order.number}</b>. Your sellers will start processing once we confirm payment.

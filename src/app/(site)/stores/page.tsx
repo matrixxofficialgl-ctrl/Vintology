@@ -6,6 +6,7 @@ import { Store } from "lucide-react";
 import { listStores } from "@/server/services/catalog";
 import { EmptyState, GridSkeleton, PageHeader, Stars, buttonClass } from "@/components/ui/primitives";
 import { VerifiedBadge } from "@/components/ui/status";
+import { TrustBadge } from "@/components/brand/trust-badge";
 
 export const metadata: Metadata = { title: "Stores", description: "Browse verified stores and service providers on Vintology.", alternates: { canonical: "/stores" } };
 
@@ -31,7 +32,7 @@ async function List({ searchParams }: Props) {
   return (
     <>
       <form className="mb-6 flex max-w-md gap-2">
-        <input name="q" defaultValue={q} placeholder="Search stores" className="h-10 flex-1 rounded-full border border-line bg-white px-4 text-sm" />
+        <input name="q" defaultValue={q} placeholder="Search stores" aria-label="Search stores" className="h-10 flex-1 rounded-full border border-line bg-white px-4 text-sm" />
         <button className={buttonClass("primary", "md")}>Search</button>
       </form>
       {stores.length === 0 ? (
@@ -50,7 +51,7 @@ async function List({ searchParams }: Props) {
               <p className="mt-3 line-clamp-2 min-h-10 text-[13px] text-ink-3">{s.tagline ?? s.description}</p>
               <div className="mt-3 flex items-center justify-between">
                 {s.vendor.ratingCount > 0 ? <Stars value={s.vendor.ratingAvg} count={s.vendor.ratingCount} size={12} /> : <span className="text-[12px] text-ink-4">No reviews yet</span>}
-                <VerifiedBadge status={s.vendor.verificationStatus} compact />
+                <span className="flex items-center gap-1"><VerifiedBadge status={s.vendor.verificationStatus} compact /><TrustBadge level={s.vendor.trustLevel} badges={s.vendor.trustBadges} size="xs" omit={["VERIFIED"]} /></span>
               </div>
             </Link>
           ))}

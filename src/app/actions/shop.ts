@@ -12,6 +12,7 @@ import * as messaging from "@/server/services/messaging";
 import * as notifications from "@/server/services/notifications";
 import * as orders from "@/server/services/orders";
 import { placeOrder } from "@/server/services/checkout";
+import { retryHostedPayment } from "@/server/services/payments";
 import { db } from "@/server/db";
 import { moneyInput } from "@/schemas/listing";
 import { str } from "@/lib/utils";
@@ -76,7 +77,16 @@ export async function checkoutAction(_: Prev, fd: FormData) {
       idempotencyKey: str(fd, "idempotencyKey"),
       notes: str(fd, "notes"),
     });
-    redirect(`/order/${result.orderId}/confirmation`);
+    redirect(result.next);
+  });
+}
+
+/** Starts a fresh gateway session for an unpaid hosted-payment order. */
+export async function retryPaymentAction(_: Prev, fd: FormData) {
+  return runAction(async () => {
+    const orderId = String(fd.get("orderId"));
+    await retryHostedPayment(await actor(), orderId);
+    redirect(`/pay/${encodeURIComponent(orderId)}`);
   });
 }
 

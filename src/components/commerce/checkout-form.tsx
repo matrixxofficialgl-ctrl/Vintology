@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 type Group = { vendorId: string; storeName: string; subtotalMinor: number; lines: { itemId: string; title: string; variantName: string; quantity: number; lineMinor: number }[] };
 type Address = { id: string; label: string; fullName: string; phone: string; line1: string; city: string; isDefault: boolean };
-type Method = { key: string; label: string; description: string };
+type Method = { key: string; label: string; description: string; hosted?: boolean };
 
 const money = (m: number) => formatMoney(fromMinor(m));
 
@@ -111,6 +111,11 @@ export function CheckoutForm({ groups, addresses, methods, subtotalMinor, discou
               </label>
             ))}
           </div>
+          {methods.find((m) => m.key === method)?.hosted && (
+            <p className="mt-3 rounded-xl bg-paper-2 p-3 text-[13px] text-ink-2">
+              After you place the order you&apos;ll be taken to the payment provider&apos;s secure page to pay. Your items are held for 60 minutes; the order is confirmed once the provider confirms the payment.
+            </p>
+          )}
           {method === "sandbox_card" && (
             <div className="mt-3 rounded-xl bg-info-wash p-3 text-[13px] text-info">
               Sandbox: card details are never collected here. A real gateway would tokenise them in its own hosted field.

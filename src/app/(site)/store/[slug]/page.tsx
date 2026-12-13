@@ -6,11 +6,13 @@ import { connection } from "next/server";
 import { MapPin, Package, Star, CalendarDays } from "lucide-react";
 import { getStoreBySlug } from "@/server/services/catalog";
 import { getActor } from "@/server/auth/session";
+import { trackView } from "@/server/services/analytics";
 import { db } from "@/server/db";
 import { BrowseResults, type RawParams } from "@/components/listing/browse";
 import { FollowButton } from "@/components/listing/follow-button";
 import { GridSkeleton, Skeleton, Stars } from "@/components/ui/primitives";
 import { VerifiedBadge } from "@/components/ui/status";
+import { TrustBadge } from "@/components/brand/trust-badge";
 import { formatDate, timeAgo } from "@/lib/utils";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<RawParams> };
@@ -43,6 +45,7 @@ async function Content({ params, searchParams }: Props) {
   const { store, reviews, categories } = data;
   const following = actor ? !!(await db.follow.findUnique({ where: { userId_vendorId: { userId: actor.userId, vendorId: store.vendorId } } })) : false;
   const isOwner = actor?.vendorIds.includes(store.vendorId) ?? false;
+  await trackView("store_view", { vendorId: store.vendorId, actor });
   return (
     <>
       <section className="relative bg-ink text-paper">
@@ -55,6 +58,7 @@ async function Content({ params, searchParams }: Props) {
               {store.tagline && <p className="mt-1 text-paper/70">{store.tagline}</p>}
               <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-paper/70">
                 <VerifiedBadge status={store.vendor.verificationStatus} />
+                <TrustBadge level={store.vendor.trustLevel} badges={store.vendor.trustBadges} size="md" omit={["VERIFIED"]} className="[&>a]:text-paper/70" />
                 {store.city && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{store.city}</span>}
                 <span className="inline-flex items-center gap-1"><Star className="h-3.5 w-3.5" />{store.vendor.ratingCount > 0 ? `${store.vendor.ratingAvg.toFixed(1)} (${store.vendor.ratingCount})` : "New"}</span>
                 <span className="inline-flex items-center gap-1"><Package className="h-3.5 w-3.5" />{store.vendor.salesCount} sold</span>

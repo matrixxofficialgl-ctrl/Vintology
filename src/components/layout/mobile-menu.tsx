@@ -2,54 +2,224 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
-import { Home, LayoutGrid, Menu, MessageCircle, Plus, User, X } from "lucide-react";
+import { Suspense, useCallback, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import {
+  BadgeCheck, ChevronRight, Handshake, Home, LayoutGrid, LifeBuoy, Megaphone, Menu, MessageCircle, Plus, ShieldCheck, ShoppingBag, Store, Tag, User, Wrench, X, type LucideIcon,
+} from "lucide-react";
+import { createPortal } from "react-dom";
 import { CATEGORY_TREE } from "@/domain/categories";
+import { Logo } from "./logo";
 import { cn } from "@/lib/utils";
 
-export function MobileMenu({ nav }: { nav: { href: string; label: string }[] }) {
+const NAV_ICONS: Record<string, LucideIcon> = {
+  "/": Home,
+  "/search": ShoppingBag,
+  "/categories": LayoutGrid,
+  "/classifieds": Megaphone,
+  "/services": Wrench,
+  "/deals": Tag,
+  "/bargain": Handshake,
+  "/stores": Store,
+};
+
+/** The header's top bar (sell / help / buyer protection) is hidden on phones, so its links live here. */
+const SUPPORT_LINKS: { href: string; label: string; icon: LucideIcon }[] = [
+  { href: "/help", label: "Help Centre", icon: LifeBuoy },
+  { href: "/buyer-protection", label: "Buyer Protection", icon: ShieldCheck },
+  { href: "/trust", label: "Vintology Trust", icon: BadgeCheck },
+];
+
+type MenuUser = { name: string } | null;
+
+/**
+ * Slide-in navigation drawer for phones and tablets (hidden on lg+, where the primary nav bar shows).
+ * `user`: signed-in user, `null` for guests, `undefined` while the session is still streaming in.
+ * Accessibility: modal dialog with a focus trap, Esc to close, focus returned to the trigger,
+ * every row at least 44px tall (WCAG 2.5.8 / docs/RESPONSIVE.md).
+ */
+export function MobileMenu({ nav, user }: { nav: { href: string; label: string }[]; user?: MenuUser }) {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => {
+    setOpen(false);
+    trigger.current?.focus();
+  }, []);
+
   useEffect(() => {
-    document.body.style.overflow = open ? "hidden" : "";
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
   }, [open]);
+
   return (
     <>
-      <button className="-ml-2 rounded-full p-2 lg:hidden" aria-label="Open menu" onClick={() => setOpen(true)}>
+      <button
+        ref={trigger}
+        type="button"
+        className="-ml-2.5 inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-paper-2 lg:hidden"
+        aria-label="Open menu"
+        aria-expanded={open}
+        aria-controls="vt-mobile-menu"
+        onClick={() => setOpen(true)}
+      >
         <Menu className="h-6 w-6" />
       </button>
-      {open && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
-          <div className="absolute inset-0 bg-ink/40 backdrop-blur-sm" onClick={() => setOpen(false)} />
-          <div className="absolute inset-y-0 left-0 flex w-[86%] max-w-sm flex-col overflow-y-auto bg-paper p-5 shadow-2xl" onClick={(e) => (e.target as HTMLElement).closest("a") && setOpen(false)}>
-            <div className="mb-5 flex items-center justify-between">
-              <span className="font-display text-2xl font-semibold tracking-[0.14em]">VINTOLOGY</span>
-              <button aria-label="Close menu" onClick={() => setOpen(false)} className="rounded-full p-2 hover:bg-paper-2">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <nav className="space-y-0.5">
-              {nav.map((n) => (
-                <Link key={n.href} href={n.href} className="block rounded-xl px-3 py-2.5 text-[15px] font-medium hover:bg-paper-2">
-                  {n.label}
-                </Link>
-              ))}
-            </nav>
-            <p className="mb-2 mt-6 px-3 font-mono text-xs uppercase tracking-[0.25em] text-gold-ink">Categories</p>
-            <div className="grid grid-cols-2 gap-1">
-              {CATEGORY_TREE.map((c) => (
-                <Link key={c.slug} href={`/category/${c.slug}`} className="rounded-lg px-3 py-2 text-sm text-ink-2 hover:bg-paper-2">
-                  {c.name}
-                </Link>
-              ))}
-            </div>
-            <Link href="/sell" className="mt-6 rounded-full bg-gold py-3 text-center font-semibold text-ink">
-              Sell something
-            </Link>
-          </div>
-        </div>
-      )}
+      {open && <Drawer nav={nav} user={user} onClose={close} />}
     </>
   );
+}
+
+function Drawer({ nav, user, onClose }: { nav: { href: string; label: string }[]; user?: MenuUser; onClose: () => void }) {
+  // Only rendered after a click, so reading the pathname here never affects prerendering.
+  const pathname = usePathname();
+  const panel = useRef<HTMLDivElement>(null);
+  const closeBtn = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    closeBtn.current?.focus();
+  }, []);
+
+  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
+
+  // Portalled to <body>: the sticky header uses backdrop-filter, which would otherwise become the
+  // containing block for this fixed overlay and clip it to the header's height.
+  return createPortal(
+    <div className="fixed inset-0 z-50 lg:hidden" onKeyDown={(e) => trapKeys(e, panel, onClose)}>
+      <div className="absolute inset-0 animate-fade-in bg-ink/50 backdrop-blur-sm" aria-hidden onClick={onClose} />
+      <div
+        ref={panel}
+        id="vt-mobile-menu"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Site menu"
+        className="absolute inset-y-0 left-0 flex w-[88%] max-w-sm animate-drawer-in flex-col bg-paper shadow-2xl"
+        onClick={(e) => (e.target as HTMLElement).closest("a") && onClose()}
+      >
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-line px-4">
+          <Logo withWordmark size={34} responsive />
+          <button ref={closeBtn} type="button" aria-label="Close menu" onClick={onClose} className="-mr-1.5 inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-paper-2">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto overscroll-contain px-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4">
+          <AccountBlock user={user} />
+
+          <nav aria-label="Menu" className="mt-4">
+            <ul className="space-y-0.5">
+              {nav.map((n) => {
+                const Icon = NAV_ICONS[n.href] ?? ChevronRight;
+                const active = isActive(n.href);
+                return (
+                  <li key={n.href}>
+                    <Link
+                      href={n.href}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition",
+                        active ? "bg-ink text-paper" : "text-ink hover:bg-paper-2",
+                      )}
+                    >
+                      <Icon className={cn("h-[18px] w-[18px] shrink-0", active ? "text-gold-2" : "text-gold-ink")} />
+                      {n.label}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+
+          <p className="mb-1 mt-6 px-3 font-mono text-xs uppercase tracking-[0.25em] text-gold-ink">Categories</p>
+          <ul className="grid grid-cols-2 gap-x-1">
+            {CATEGORY_TREE.map((c) => (
+              <li key={c.slug} className="min-w-0">
+                <Link
+                  href={`/category/${c.slug}`}
+                  aria-current={isActive(`/category/${c.slug}`) ? "page" : undefined}
+                  className="flex min-h-11 items-center rounded-lg px-3 text-sm text-ink-2 hover:bg-paper-2 aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+                >
+                  <span className="truncate">{c.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          <p className="mb-1 mt-6 px-3 font-mono text-xs uppercase tracking-[0.25em] text-gold-ink">Help &amp; trust</p>
+          <ul>
+            {SUPPORT_LINKS.map(({ href, label, icon: Icon }) => (
+              <li key={href}>
+                <Link href={href} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-ink-2 hover:bg-paper-2">
+                  <Icon className="h-[18px] w-[18px] shrink-0 text-ink-4" />
+                  {label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          <Link href="/sell" className="mt-6 flex min-h-12 items-center justify-center gap-2 rounded-full bg-gold px-5 font-semibold text-ink hover:bg-gold-2">
+            <Plus className="h-5 w-5" />
+            Sell on Vintology
+          </Link>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function AccountBlock({ user }: { user?: MenuUser }) {
+  if (user === undefined) return null;
+  if (user === null) {
+    return (
+      <div className="rounded-2xl bg-ink p-4 text-paper">
+        <p className="text-sm text-paper/80">Sign in to make offers, message sellers and track orders.</p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Link href="/login" className="flex min-h-11 items-center justify-center rounded-full border border-paper/30 text-sm font-semibold hover:bg-paper/10">
+            Login
+          </Link>
+          <Link href="/register" className="flex min-h-11 items-center justify-center rounded-full bg-gold text-sm font-semibold text-ink hover:bg-gold-2">
+            Register
+          </Link>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <Link href="/account" className="flex min-h-14 items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-paper">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold font-semibold text-ink" aria-hidden>
+        {user.name.trim().charAt(0).toUpperCase() || "?"}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs text-paper/70">Signed in as</span>
+        <span className="block truncate font-semibold">{user.name}</span>
+      </span>
+      <ChevronRight className="h-5 w-5 shrink-0 text-gold-2" />
+    </Link>
+  );
+}
+
+/** Esc closes; Tab / Shift+Tab cycle within the panel. */
+function trapKeys(e: KeyboardEvent, panel: RefObject<HTMLDivElement | null>, onClose: () => void) {
+  if (e.key === "Escape") {
+    e.stopPropagation();
+    onClose();
+    return;
+  }
+  if (e.key !== "Tab" || !panel.current) return;
+  const items = panel.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+  if (!items.length) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
 }
 
 /** Mobile bottom navigation (hidden on lg+). The active tab streams in; the fallback renders it neutral. */

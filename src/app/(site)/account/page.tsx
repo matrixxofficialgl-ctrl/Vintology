@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Handshake, Heart, Package, Bell } from "lucide-react";
 import { Gate } from "@/components/layout/gate";
 import { db } from "@/server/db";
+import { myTrust } from "@/server/services/reputation";
+import { TrustPanel } from "@/components/brand/trust-panel";
 import { listBuyerOrders } from "@/server/services/orders";
 import { ActionButton } from "@/components/ui/action-button";
 import { resendVerificationAction } from "@/app/actions/auth";
@@ -18,12 +20,13 @@ export default function AccountHome() {
     <Gate path="/account">
       {async (actor) => {
         const now = new Date();
-        const [user, orders, liveOffers, wish, unread] = await Promise.all([
+        const [user, orders, liveOffers, wish, unread, trust] = await Promise.all([
           db.user.findUniqueOrThrow({ where: { id: actor.userId }, select: { emailVerifiedAt: true, name: true } }),
           listBuyerOrders(actor, "active"),
           db.offer.count({ where: { buyerId: actor.userId, OR: [{ status: { in: ["PENDING", "COUNTERED"] }, expiresAt: { gt: now } }, { status: "ACCEPTED", checkoutExpiresAt: { gt: now } }] } }),
           db.wishlistItem.count({ where: { userId: actor.userId } }),
           db.notification.count({ where: { userId: actor.userId, readAt: null } }),
+          myTrust(actor),
         ]);
         const isSeller = actor.vendorIds.length > 0;
         return (
@@ -41,6 +44,7 @@ export default function AccountHome() {
               <Link href="/account/wishlist"><StatCard label="Wishlist" value={wish} /></Link>
               <Link href="/account/notifications"><StatCard label="Unread notifications" value={unread} /></Link>
             </div>
+            <TrustPanel title="Your buyer reputation" detail={trust} scopeNote="Earned from completed purchases. It is separate from any store you run." />
             <section>
               <div className="mb-3 flex items-end justify-between">
                 <h2 className="text-2xl font-semibold">Active orders</h2>

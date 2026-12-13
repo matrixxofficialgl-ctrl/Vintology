@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { BottomNav } from "@/components/layout/mobile-menu";
+import { AssistantWidget } from "@/components/assistant/assistant-widget";
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -14,6 +16,9 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       </main>
       <Footer />
       <BottomNav />
+      <Suspense fallback={null}>
+        <AssistantWidget />
+      </Suspense>
     </>
   );
 }

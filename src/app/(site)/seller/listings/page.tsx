@@ -45,7 +45,7 @@ export default function ListingsPage({ searchParams }: { searchParams: Promise<{
                   </Link>
                 ))}
               </div>
-              <form><input name="q" defaultValue={sp.q} placeholder="Search your listings" className="h-9 rounded-full border border-line bg-white px-4 text-sm" />{status && <input type="hidden" name="status" value={status} />}</form>
+              <form><input name="q" aria-label="Search your listings" defaultValue={sp.q} placeholder="Search your listings" className="h-9 rounded-full border border-line bg-white px-4 text-sm" />{status && <input type="hidden" name="status" value={status} />}</form>
             </div>
             {items.length === 0 ? (
               <EmptyState icon={<Package className="h-8 w-8" />} title="No listings here" action={<ButtonLink href="/seller/listings/new">Create a listing</ButtonLink>} />
@@ -61,7 +61,7 @@ export default function ListingsPage({ searchParams }: { searchParams: Promise<{
                           <div className="flex items-center gap-3">
                             <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-paper-2">{l.images[0] && <Image src={l.images[0].url} alt="" fill sizes="48px" className="object-cover" />}</div>
                             <div className="min-w-0">
-                              <Link href={`/seller/listings/${l.id}`} className="line-clamp-1 font-medium hover:text-gold-ink">{l.title}</Link>
+                              <Link href={`/seller/listings/${l.id}`} className="line-clamp-1 py-1 font-medium hover:text-gold-ink">{l.title}</Link>
                               <p className="text-[12px] text-ink-4">{l.category.name} · {l.kind.toLowerCase()}{l.bargainEnabled ? " · offers on" : ""} · updated {timeAgo(l.updatedAt)}</p>
                               {l.moderationNote && <p className="text-[12px] text-danger">{l.moderationNote}</p>}
                             </div>

@@ -5,6 +5,7 @@ import { hashPassword, newToken, sha256, verifyPassword } from "@/server/auth/cr
 import type { Actor } from "@/server/auth/actor";
 import { notifyUsers } from "./notifications";
 import { audit } from "./audit";
+import { kickOutbox } from "./outbox";
 import { slugify, slugSuffix } from "@/lib/slug";
 import type { SignupIntent } from "@/schemas/auth";
 import type { RoleKey } from "@/domain/permissions";
@@ -81,7 +82,7 @@ export async function signup(input: {
   const exists = await db.user.findUnique({ where: { email: input.email }, select: { id: true } });
   if (exists) throw invalid("An account with this email already exists.", { email: ["An account with this email already exists."] });
   const passwordHash = await hashPassword(input.password);
-  return db.$transaction(async (tx) => {
+  const created = await db.$transaction(async (tx) => {
     const user = await tx.user.create({
       data: { name: input.name, email: input.email, phone: input.phone || null, passwordHash, profile: { create: { displayName: input.name } } },
     });
@@ -100,6 +101,8 @@ export async function signup(input: {
     });
     return user;
   });
+  kickOutbox();
+  return created;
 }
 
 /** Returns the user id on success. Generic error on any failure (no user enumeration). */
@@ -150,6 +153,7 @@ export async function requestPasswordReset(email: string) {
       },
     });
   });
+  kickOutbox();
 }
 
 async function consumeToken(tx: Tx, token: string, type: "EMAIL_VERIFY" | "PASSWORD_RESET") {
@@ -172,6 +176,7 @@ export async function resetPassword(token: string, newPassword: string) {
     await tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
     await notifyUsers(tx, [userId], { category: "SECURITY", title: "Password changed", body: "Your password was reset and all sessions were signed out.", email: true });
   });
+  kickOutbox();
 }
 
 export async function verifyEmail(token: string) {
@@ -189,6 +194,7 @@ export async function resendVerification(actor: Actor) {
       data: { channel: "EMAIL", to: actor.email, subject: "Verify your Vintology email", body: `Confirm your email: ${APP_URL()}/verify-email?token=${token}` },
     });
   });
+  kickOutbox();
 }
 
 export async function changePassword(actor: Actor, current: string, next: string, keepSessionId: string) {

@@ -132,7 +132,7 @@ export function EmptyState({ icon, title, description, action }: { icon?: ReactN
   return (
     <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-line-2 bg-white/60 px-6 py-14 text-center">
       {icon && <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gold-wash text-gold-ink">{icon}</div>}
-      <h3 className="font-display text-2xl font-semibold">{title}</h3>
+      <h2 className="font-display text-2xl font-semibold">{title}</h2>
       {description && <p className="mt-1 max-w-md text-sm text-ink-3">{description}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
@@ -165,24 +165,29 @@ export function Price({ value, compareAt, currency = "PKR", className, size = "m
   );
 }
 
+function StarShape({ size, fill }: { size: number; fill: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" className="block">
+      <path d="M10 1.5l2.6 5.3 5.9.9-4.25 4.1 1 5.85L10 14.9l-5.25 2.75 1-5.85L1.5 7.7l5.9-.9z" fill={fill} />
+    </svg>
+  );
+}
+
 export function Stars({ value, count, size = 14 }: { value: number; count?: number; size?: number }) {
   const full = Math.round(value * 2) / 2;
   return (
-    <span className="inline-flex items-center gap-1" aria-label={`${value.toFixed(1)} out of 5 stars`}>
-      <span className="inline-flex">
+    <span className="inline-flex items-center gap-1" role="img" aria-label={`${value.toFixed(1)} out of 5 stars`}>
+      <span className="inline-flex" aria-hidden>
         {[1, 2, 3, 4, 5].map((i) => (
-          <svg key={i} width={size} height={size} viewBox="0 0 20 20" aria-hidden>
-            <defs>
-              <linearGradient id={`h${i}`}>
-                <stop offset="50%" stopColor="var(--color-gold)" />
-                <stop offset="50%" stopColor="var(--color-line-2)" />
-              </linearGradient>
-            </defs>
-            <path
-              d="M10 1.5l2.6 5.3 5.9.9-4.25 4.1 1 5.85L10 14.9l-5.25 2.75 1-5.85L1.5 7.7l5.9-.9z"
-              fill={full >= i ? "var(--color-gold)" : full >= i - 0.5 ? `url(#h${i})` : "var(--color-line-2)"}
-            />
-          </svg>
+          // half stars: a gold star clipped to half width over a grey one (no SVG ids, so no duplicates)
+          <span key={i} className="relative inline-block" style={{ width: size, height: size }}>
+            <StarShape size={size} fill={full >= i ? "var(--color-gold)" : "var(--color-line-2)"} />
+            {full < i && full >= i - 0.5 && (
+              <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: size / 2 }}>
+                <StarShape size={size} fill="var(--color-gold)" />
+              </span>
+            )}
+          </span>
         ))}
       </span>
       {count !== undefined && <span className="text-[12px] text-ink-4">({count})</span>}
@@ -248,7 +253,8 @@ export function DashSkeleton() {
 
 export function Table({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("card overflow-x-auto", className)}>
+    // relative: keeps absolutely-positioned descendants (sr-only labels) inside the scroller on phones
+    <div className={cn("card relative overflow-x-auto", className)}>
       <table className="w-full min-w-[640px] text-left text-sm">{children}</table>
     </div>
   );

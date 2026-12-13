@@ -36,6 +36,7 @@ export const PERMISSIONS = {
   "category.manage": "Manage categories and brands",
   "marketing.manage": "Manage promotions, banners, coupons",
   "settings.manage": "Manage platform settings",
+  "reputation.manage": "Recalculate, adjust and configure trust & reputation",
   "role.manage": "Assign roles and permissions",
   "audit.view": "View audit logs",
   "support.handle": "Handle support tickets",
@@ -48,6 +49,7 @@ export const ROLE_KEYS = [
   "individual_seller",
   "vendor",
   "service_provider",
+  "support",
   "moderator",
   "admin",
   "super_admin",
@@ -74,10 +76,17 @@ export const ROLES: Record<RoleKey, { name: string; isStaff: boolean; permission
     isStaff: false,
     permissions: [...BUYER, ...SELLER_CORE, "service.manage_own"],
   },
-  moderator: {
-    name: "Support / Moderator",
+  // Customer support: tickets only. No marketplace totals, moderation or money.
+  support: {
+    name: "Support",
     isStaff: true,
-    permissions: ["admin.dashboard", "listing.moderate", "review.moderate", "report.handle", "support.handle", "dispute.resolve"],
+    permissions: ["support.handle"],
+  },
+  // Trust & safety. Ticket handling belongs to the support role.
+  moderator: {
+    name: "Moderator",
+    isStaff: true,
+    permissions: ["admin.dashboard", "listing.moderate", "review.moderate", "report.handle", "dispute.resolve"],
   },
   admin: {
     name: "Admin",
@@ -92,3 +101,18 @@ export function permissionsForRoles(roles: string[]): Set<PermissionKey> {
   for (const r of roles) for (const p of ROLES[r as RoleKey]?.permissions ?? []) set.add(p);
   return set;
 }
+
+/** Permissions that may be given to staff roles (buyer/seller ones come with marketplace accounts). */
+const NON_STAFF = new Set<PermissionKey>([...BUYER, ...SELLER_CORE, "listing.manage_own", "classified.post", "service.manage_own", "vendor.coupons"]);
+export const STAFF_PERMISSION_KEYS = (Object.keys(PERMISSIONS) as PermissionKey[]).filter((p) => !NON_STAFF.has(p));
+
+/** Reserved for Super Admin: whoever holds it can grant themselves anything. */
+export const RESERVED_PERMISSIONS: PermissionKey[] = ["role.manage"];
+
+/** Grouping used by the roles editor. */
+export const PERMISSION_GROUPS: { title: string; keys: PermissionKey[] }[] = [
+  { title: "Overview & support", keys: ["admin.dashboard", "support.handle", "audit.view"] },
+  { title: "Trust & safety", keys: ["listing.moderate", "review.moderate", "report.handle", "user.manage", "vendor.approve", "vendor.verify", "reputation.manage"] },
+  { title: "Orders & money", keys: ["order.manage_all", "dispute.resolve", "refund.decide", "payout.approve", "finance.view", "commission.configure"] },
+  { title: "Catalogue & platform", keys: ["category.manage", "marketing.manage", "settings.manage", "role.manage"] },
+];

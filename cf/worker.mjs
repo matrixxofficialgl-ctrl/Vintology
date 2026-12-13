@@ -7,5 +7,129 @@ import handler from "../.open-next/worker.js";
 
 globalThis.__VT_PRISMA_QC_WASM = queryCompiler;
 
-export default handler;
+// ---------------------------------------------------------------- Content Security Policy
+// Scripts must come from this origin or carry this request's nonce: no
+// 'unsafe-inline', so injected inline scripts can't run. Next.js reads the nonce
+// from the request's CSP header and puts it on every script it renders.
+// Pages must render per request for this (no prerendered HTML: see not-found.tsx).
+const FORM_TARGETS = "https://getsafepay.com https://sandbox.api.getsafepay.com"; // hosted checkout redirects
+
+function contentSecurityPolicy(nonce) {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}'`,
+    "style-src 'self' 'unsafe-inline'", // React style attributes
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "manifest-src 'self'",
+    "worker-src 'self' blob:",
+    "frame-src 'none'",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    `form-action 'self' ${FORM_TARGETS}`,
+    "upgrade-insecure-requests",
+    "report-uri /api/csp-report",
+    "report-to csp",
+  ].join("; ");
+}
+
+function newNonce() {
+  const bytes = crypto.getRandomValues(new Uint8Array(18));
+  return btoa(String.fromCharCode(...bytes));
+}
+
+// ---------------------------------------------------------------- staging gate
+// On the staging Worker only (VT_ENV=staging): never indexed, and when the
+// STAGING_ACCESS_TOKEN secret is set, every request needs HTTP Basic auth with
+// that token as the password (any user name). Payment webhooks stay reachable
+// so gateway sandboxes can deliver; they carry their own signatures.
+function timingSafeEqual(a, b) {
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}
+
+function stagingDenied(request, env) {
+  const token = env.STAGING_ACCESS_TOKEN;
+  if (!token) return null;
+  if (new URL(request.url).pathname.startsWith("/api/payments/webhook/")) return null;
+  const auth = request.headers.get("authorization") ?? "";
+  if (auth.startsWith("Basic ")) {
+    try {
+      const decoded = atob(auth.slice(6));
+      const password = decoded.slice(decoded.indexOf(":") + 1);
+      if (timingSafeEqual(password, token)) return null;
+    } catch {
+      // fall through
+    }
+  }
+  return new Response("Vintology staging: sign in with the staging access token.", {
+    status: 401,
+    headers: { "www-authenticate": 'Basic realm="Vintology staging", charset="UTF-8"', "x-robots-tag": "noindex, nofollow", "cache-control": "no-store" },
+  });
+}
+
+const worker = {
+  async fetch(request, env, ctx) {
+    const staging = env.VT_ENV === "staging";
+    if (staging) {
+      const denied = stagingDenied(request, env);
+      if (denied) return denied;
+    }
+
+    // Emergency switch (wrangler var VT_CSP_NONCE=off): serve Next.js's own CSP from next.config.ts.
+    if (env.VT_CSP_NONCE === "off") {
+      const plain = await handler.fetch(request, env, ctx);
+      if (!staging) return plain;
+      const marked = new Response(plain.body, plain);
+      marked.headers.set("x-robots-tag", "noindex, nofollow");
+      return marked;
+    }
+
+    const nonce = newNonce();
+    const policy = contentSecurityPolicy(nonce);
+    const headers = new Headers(request.headers);
+    headers.set("content-security-policy", policy); // overwrites anything the client sent
+    headers.delete("content-security-policy-report-only");
+    const response = await handler.fetch(new Request(request, { headers }), env, ctx);
+
+    const isHtml = (response.headers.get("content-type") ?? "").includes("text/html");
+    if (!isHtml && !staging) return response;
+    const out = new Response(response.body, response);
+    if (isHtml) {
+      out.headers.set("content-security-policy", policy);
+      out.headers.set("reporting-endpoints", 'csp="/api/csp-report"');
+    }
+    if (staging) out.headers.set("x-robots-tag", "noindex, nofollow");
+    return out;
+  },
+
+  // Cron trigger (wrangler.jsonc "triggers"): runs the maintenance route
+  // in-process (email outbox, payments, offer expiry, order auto-completion).
+  // The route only accepts a single-use token that exists in this isolate's
+  // memory for the duration of the call, so it cannot be triggered from outside.
+  async scheduled(_controller, env, ctx) {
+    const tokens = (globalThis.__VT_CRON_TOKENS ??= new Set());
+    const token = `${crypto.randomUUID()}${crypto.randomUUID()}`;
+    tokens.add(token);
+    try {
+      const request = new Request(`${env.APP_URL}/api/internal/cron`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      const response = await handler.fetch(request, env, ctx);
+      const body = await response.text();
+      if (!response.ok) console.error(`[cron] ${response.status} ${body.slice(0, 500)}`);
+      else console.log(`[cron] ${body}`);
+    } finally {
+      tokens.delete(token);
+    }
+  },
+};
+
+export default worker;
 export { BucketCachePurge, DOQueueHandler, DOShardedTagCache } from "../.open-next/worker.js";

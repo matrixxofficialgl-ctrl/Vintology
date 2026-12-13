@@ -32,10 +32,10 @@ async function Tree() {
             </span>
             <h2 className="text-2xl font-semibold group-hover:text-gold-ink">{c.name}</h2>
           </Link>
-          <ul className="mt-4 space-y-2 text-sm">
+          <ul className="mt-4 space-y-0.5 text-sm">
             {c.children.map((ch) => (
               <li key={ch.id}>
-                <Link href={`/category/${ch.slug}`} className="font-medium text-ink-2 hover:text-gold-ink">{ch.name}</Link>
+                <Link href={`/category/${ch.slug}`} className="inline-block py-1 font-medium text-ink-2 hover:text-gold-ink">{ch.name}</Link>
                 {ch.children.length > 0 && (
                   <span className="text-ink-4">
                     {" — "}

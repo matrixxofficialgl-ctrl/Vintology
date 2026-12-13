@@ -1,15 +1,25 @@
-import { DashShell, type NavSection } from "@/components/layout/side-nav";
+import { Suspense } from "react";
+import { DashShell, SideNav, type NavSection } from "@/components/layout/side-nav";
+import { ADMIN_NAV } from "@/components/admin/nav";
+import { getActor } from "@/server/auth/session";
+import { can } from "@/server/auth/actor";
 
-const NAV: NavSection[] = [
-  { title: "Overview", items: [{ href: "/admin", label: "Dashboard", exact: true }] },
-  { title: "Marketplace", items: [{ href: "/admin/listings", label: "Listing moderation" }, { href: "/admin/vendors", label: "Vendors" }, { href: "/admin/users", label: "Users" }, { href: "/admin/categories", label: "Categories" }, { href: "/admin/offers", label: "Bargains" }] },
-  { title: "Orders & money", items: [{ href: "/admin/orders", label: "Orders" }, { href: "/admin/disputes", label: "Disputes" }, { href: "/admin/finance", label: "Finance & refunds" }, { href: "/admin/payouts", label: "Payouts" }, { href: "/admin/commissions", label: "Commissions" }] },
-  { title: "Trust & ops", items: [{ href: "/admin/reports", label: "Reports & fraud" }, { href: "/admin/reviews", label: "Reviews" }, { href: "/admin/support", label: "Support" }, { href: "/admin/broadcast", label: "Broadcast" }, { href: "/admin/settings", label: "Settings" }, { href: "/admin/audit", label: "Audit log" }] },
-];
+async function AdminNav() {
+  const actor = await getActor();
+  const sections: NavSection[] = ADMIN_NAV.map((s) => ({ title: s.title, items: s.items.filter((i) => can(actor, i.permission)) })).filter((s) => s.items.length > 0);
+  return <SideNav sections={sections} />;
+}
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <DashShell sections={NAV} heading={<p className="mb-4 inline-flex rounded-full bg-ink px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-gold-2">Admin</p>}>
+    <DashShell
+      nav={
+        <Suspense fallback={null}>
+          <AdminNav />
+        </Suspense>
+      }
+      heading={<p className="mb-4 inline-flex rounded-full bg-ink px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-gold-2">Admin</p>}
+    >
       {children}
     </DashShell>
   );

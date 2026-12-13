@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { Component, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import Link from "@/components/ui/link";
 import { usePathname } from "next/navigation";
 
 type Msg = { role: "user" | "assistant"; content: string };
@@ -50,7 +50,59 @@ function RichText({ text }: { text: string }) {
   );
 }
 
+/**
+ * The widget can never take the page down with it: if it throws, it disappears and the
+ * page keeps working (AUD-02 — a widget render error used to replace the whole page with
+ * "Something went wrong").
+ */
+class AssistantBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.error("[assistant] widget error", error);
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 export function AssistantWidget() {
+  return (
+    <AssistantBoundary>
+      <AssistantWidgetInner />
+    </AssistantBoundary>
+  );
+}
+
+/**
+ * On phones the on-screen keyboard covers the bottom of the layout viewport, where this
+ * fixed panel sits. Track the visual viewport and fit the panel into the part of the screen
+ * that is still visible, so the message box stays above the keyboard.
+ */
+function useKeyboardInset(active: boolean): CSSProperties | undefined {
+  const [style, setStyle] = useState<CSSProperties | undefined>();
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!active || !vv) return;
+    const update = () => {
+      const covered = window.innerHeight - vv.height - vv.offsetTop;
+      // Only phones/tablets with a keyboard up; desktop zoom etc. leaves the layout alone.
+      setStyle(covered > 120 && window.innerWidth < 1024 ? { top: vv.offsetTop + 8, bottom: covered + 8, height: "auto" } : undefined);
+    };
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+    };
+  }, [active]);
+  return active ? style : undefined;
+}
+
+function AssistantWidgetInner() {
   const pathname = usePathname() ?? "/";
   const [open, setOpen] = useState(false);
   const [boot, setBoot] = useState<Boot | null>(null);
@@ -62,6 +114,7 @@ export function AssistantWidget() {
   const abortRef = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const keyboardStyle = useKeyboardInset(open);
 
   useEffect(() => {
     if (!open || boot) return;
@@ -71,7 +124,11 @@ export function AssistantWidget() {
       .catch(() => setBoot({ enabled: false, signedIn: false, suggestions: [] }));
   }, [open, boot]);
 
-  useEffect(() => endRef.current?.scrollIntoView({ block: "end" }), [msgs, busy, handoff]);
+  // Block body on purpose: scrollIntoView() now returns a Promise in Chrome, and an arrow
+  // that returns it hands React a non-function "cleanup" that crashes the page (AUD-02).
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [msgs, busy, handoff]);
   useEffect(() => {
     if (open) inputRef.current?.focus();
   }, [open]);
@@ -102,7 +159,10 @@ export function AssistantWidget() {
         if (!res.ok || !res.body) {
           const t = await res.text().catch(() => "");
           setMsgs(history);
-          setError(t || "Something went wrong. Please try again.");
+          // Plain-text errors come from our API (rate limit, too long…). Anything else — e.g. an
+          // HTML error page from the edge — is replaced by a readable message.
+          const readable = t && !t.trimStart().startsWith("<") && t.length < 400 && (res.headers.get("content-type") ?? "").startsWith("text/plain");
+          setError(readable ? t : "The assistant is busy right now. Please try again in a moment.");
           return;
         }
         const reader = res.body.getReader();
@@ -139,12 +199,13 @@ export function AssistantWidget() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls="vt-assistant"
-        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 flex h-12 items-center gap-2 rounded-full bg-ink px-4 text-sm font-medium text-paper shadow-lg ring-1 ring-gold/60 transition hover:bg-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold lg:bottom-6"
+        className="fixed right-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 flex h-12 min-w-12 items-center justify-center gap-2 rounded-full bg-ink px-3 text-sm sm:right-4 sm:px-4 font-medium text-paper shadow-lg ring-1 ring-gold/60 transition hover:bg-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold lg:bottom-6"
       >
         <span aria-hidden className="grid h-6 w-6 place-items-center rounded-full bg-gold text-ink">
           <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="currentColor"><path d="M10 2l1.8 4.6L16.5 8l-4.7 1.4L10 14l-1.8-4.6L3.5 8l4.7-1.4z" /></svg>
         </span>
-        {open ? "Close" : "Ask Vintology"}
+        {/* Icon-only on phones so it doesn't sit on top of page content; the label stays for screen readers. */}
+        <span className="sr-only sm:not-sr-only">{open ? "Close" : "Ask Vintology"}</span>
       </button>
 
       {open && (
@@ -152,6 +213,7 @@ export function AssistantWidget() {
           id="vt-assistant"
           role="dialog"
           aria-label="Vintology Assistant"
+          style={keyboardStyle}
           className="fixed inset-x-2 bottom-[calc(8.5rem+env(safe-area-inset-bottom))] top-20 z-40 flex flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-2xl sm:inset-x-auto sm:right-4 sm:w-[24rem] lg:bottom-20 lg:top-auto lg:h-[36rem]"
         >
           <header className="flex items-center justify-between gap-3 border-b border-line bg-ink px-4 py-3 text-paper">
@@ -234,7 +296,7 @@ export function AssistantWidget() {
                       send(input);
                     }
                   }}
-                  placeholder="Ask about orders, offers, selling…"
+                  placeholder="Ask about products, orders, offers…"
                   className="max-h-28 min-h-10 flex-1 resize-none rounded-xl border border-line-2 bg-paper px-3 py-2 text-sm outline-none focus:border-gold"
                 />
                 {busy ? (

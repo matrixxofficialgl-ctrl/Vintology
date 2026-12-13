@@ -32,7 +32,7 @@ export const publicListingSelect = {
   publishedAt: true,
   images: { select: { url: true, alt: true }, orderBy: { sortOrder: "asc" }, take: 1 },
   vendor: {
-    select: { id: true, verificationStatus: true, type: true, store: { select: { slug: true, name: true } } },
+    select: { id: true, verificationStatus: true, trustLevel: true, trustBadges: true, type: true, store: { select: { slug: true, name: true } } },
   },
 } satisfies Prisma.ListingSelect;
 

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { TrustBadge } from "@/components/brand/trust-badge";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -51,7 +52,7 @@ async function Content({ params }: Props) {
             </Link>
           )}
           <div className="min-w-0 flex-1">
-            <p className="truncate font-semibold">{other?.name ?? "Conversation"}</p>
+            <p className="flex min-w-0 items-center gap-2"><span className="truncate font-semibold">{other?.name ?? "Conversation"}</span>{other && c.trust[other.id] && <TrustBadge level={c.trust[other.id].level} badges={c.trust[other.id].badges} size="xs" max={2} />}</p>
             {c.listing && (
               <Link href={`/product/${c.listing.slug}`} className="block truncate text-[12px] text-ink-3 hover:underline">
                 {c.listing.title} · {formatMoney(c.listing.salePrice ?? c.listing.price, c.listing.currency)}

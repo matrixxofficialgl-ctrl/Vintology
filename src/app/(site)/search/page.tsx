@@ -1,3 +1,4 @@
+import { trackView } from "@/server/services/analytics";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -19,5 +20,7 @@ export default function Page(props: { searchParams: Promise<RawParams> }) {
 
 async function Results({ searchParams }: { searchParams: Promise<RawParams> }) {
   await connection();
-  return <BrowseResults raw={await searchParams} basePath="/search" preset={{}} hide={[]} />;
+  const raw = await searchParams;
+  await trackView(raw.q ? "search" : "page_view");
+  return <BrowseResults raw={raw} basePath="/search" preset={{}} hide={[]} />;
 }

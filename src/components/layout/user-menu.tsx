@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Bell, ChevronDown, LayoutDashboard, LogOut, Package, Shield, Store, Tag, User } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 
-export function UserMenu({ name, notifications, hasStore, isStaff }: { name: string; notifications: number; hasStore: boolean; isStaff: boolean }) {
+export function UserMenu({ name, notifications, hasStore, adminHref }: { name: string; notifications: number; hasStore: boolean; adminHref: string | null }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -40,7 +40,7 @@ export function UserMenu({ name, notifications, hasStore, isStaff }: { name: str
           ) : (
             <Link href="/sell" className={item}><Store className="h-4 w-4" /> Start selling</Link>
           )}
-          {isStaff && <Link href="/admin" className={item}><Shield className="h-4 w-4" /> Admin panel</Link>}
+          {adminHref && <Link href={adminHref} className={item}><Shield className="h-4 w-4" /> Admin panel</Link>}
           <Link href="/account/security" className={item}><LayoutDashboard className="h-4 w-4" /> Account security</Link>
           <div className="my-1.5 h-px bg-line" />
           <form action={logoutAction}>

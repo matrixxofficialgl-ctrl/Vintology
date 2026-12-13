@@ -7,6 +7,11 @@ import * as admin from "@/server/services/admin";
 import * as orders from "@/server/services/orders";
 import * as payouts from "@/server/services/payouts";
 import * as engagement from "@/server/services/engagement";
+import * as reputation from "@/server/services/reputation";
+import * as assistant from "@/server/services/assistant";
+import * as brands from "@/server/services/brands";
+import * as staff from "@/server/services/staff";
+import * as payments from "@/server/services/payments";
 import { moneyInput } from "@/schemas/listing";
 import { str } from "@/lib/utils";
 import type { CommissionScope, CommissionType, PayoutStatus, VendorStatus, VerificationStatus } from "@/generated/prisma/client";
@@ -125,4 +130,98 @@ export async function broadcastAction(_: Prev, fd: FormData) {
 
 export async function ticketReplyAction(_: Prev, fd: FormData) {
   return runAction(async () => engagement.replyTicket(await actor(), String(fd.get("ticketId")), String(fd.get("body") ?? "")), "Reply sent.");
+}
+
+// ------------------------------------------------------------------ trust & reputation
+
+export async function reputationRecomputeAction() {
+  return runAction(async () => {
+    const n = await reputation.requestRecalculation(await actor());
+    return n;
+  }, "Reputation recalculated for all members.");
+}
+
+export async function reputationAdjustAction(_: Prev, fd: FormData) {
+  return runAction(async () => {
+    const subject = String(fd.get("subject"));
+    if (subject !== "USER" && subject !== "VENDOR") throw invalid("Choose a buyer or a store.");
+    const id = String(fd.get("subjectId") ?? "").trim();
+    if (!id) throw invalid("Enter the user or vendor ID.");
+    await reputation.adjustReputation(await actor(), subject, id, Number(fd.get("points")), str(fd, "reason") ?? "");
+  }, "Adjustment recorded.");
+}
+
+export async function earlyAdopterWindowAction(_: Prev, fd: FormData) {
+  return runAction(async () => {
+    const from = str(fd, "from");
+    const until = str(fd, "until");
+    if (!!from !== !!until) throw invalid("Set both dates, or clear both to turn the badge off.");
+    const toIso = (d: string, end: boolean) => new Date(`${d}T${end ? "23:59:59.999" : "00:00:00.000"}Z`).toISOString();
+    await reputation.setEarlyAdopterWindow(await actor(), from && until ? { from: toIso(from, false), until: toIso(until, true) } : null);
+  }, "Early-adopter period saved; badges recalculated.");
+}
+
+// ------------------------------------------------------------------ assistant
+
+export async function assistantSettingsAction(_: Prev, fd: FormData) {
+  return runAction(async () => assistant.updateAssistantSettings(await actor(), { enabled: fd.get("enabled") === "on", model: String(fd.get("model") ?? "") }), "Assistant settings saved.");
+}
+
+// ------------------------------------------------------------------ brands
+
+export async function brandSaveAction(_: Prev, fd: FormData) {
+  return runAction(async () => {
+    const id = str(fd, "id") ?? null;
+    await brands.saveBrand(await actor(), id, { name: String(fd.get("name") ?? ""), slug: str(fd, "slug"), isActive: id ? fd.get("isActive") === "on" : true });
+  }, "Brand saved.");
+}
+
+export async function brandActiveAction(_: Prev, fd: FormData) {
+  return runAction(async () => brands.setBrandActive(await actor(), String(fd.get("id")), fd.get("active") === "1"), "Brand updated.");
+}
+
+export async function brandDeleteAction(_: Prev, fd: FormData) {
+  return runAction(async () => brands.deleteBrand(await actor(), String(fd.get("id"))), "Brand deleted.");
+}
+
+export async function brandMergeAction(_: Prev, fd: FormData) {
+  return runAction(async () => {
+    const from = String(fd.get("from") ?? "");
+    const into = String(fd.get("into") ?? "");
+    if (!from || !into) throw invalid("Choose both brands.");
+    return brands.mergeBrands(await actor(), from, into);
+  }, "Brands merged.");
+}
+
+// ------------------------------------------------------------------ staff & roles
+
+const roleForm = (fd: FormData) => ({ name: String(fd.get("name") ?? ""), description: str(fd, "description"), permissions: fd.getAll("perm") });
+
+export async function roleCreateAction(_: Prev, fd: FormData) {
+  return runAction(async () => void (await staff.createRole(await actor(), roleForm(fd))), "Role created.");
+}
+
+export async function roleUpdateAction(_: Prev, fd: FormData) {
+  return runAction(async () => staff.updateRole(await actor(), String(fd.get("key")), roleForm(fd)), "Role saved.");
+}
+
+export async function roleResetAction(_: Prev, fd: FormData) {
+  return runAction(async () => staff.resetRole(await actor(), String(fd.get("key"))), "Role reset to its defaults.");
+}
+
+export async function roleDeleteAction(_: Prev, fd: FormData) {
+  return runAction(async () => staff.deleteRole(await actor(), String(fd.get("key"))), "Role deleted.");
+}
+
+export async function staffRoleAction(_: Prev, fd: FormData) {
+  return runAction(async () => {
+    const userId = str(fd, "userId");
+    const email = str(fd, "email");
+    if (!userId && !email) throw invalid("Enter the person's email address.", { email: ["Enter an email address."] });
+    await staff.setStaffRole(await actor(), { userId, email }, String(fd.get("role") ?? ""), fd.get("grant") !== "0");
+  }, "Staff access updated.");
+}
+
+export async function paymentReviewResolveAction(_: Prev, fd: FormData) {
+  return runAction(async () => payments.resolvePaymentReview(await actor(), String(fd.get("paymentId")), str(fd, "note") ?? ""), "Marked as handled.");
 }

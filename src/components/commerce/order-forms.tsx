@@ -17,7 +17,7 @@ export function StarInput({ name = "rating" }: { name?: string }) {
     <div role="radiogroup" aria-label="Rating" className="flex gap-1" onMouseLeave={() => setHover(0)}>
       {[1, 2, 3, 4, 5].map((n) => (
         <label key={n} className="cursor-pointer" onMouseEnter={() => setHover(n)}>
-          <input type="radio" name={name} value={n} required className="sr-only" onChange={() => setV(n)} />
+          <input type="radio" name={name} value={n} required className="sr-only" aria-label={`${n} star${n === 1 ? "" : "s"}`} onChange={() => setV(n)} />
           <Star className={cn("h-8 w-8 transition", (hover || v) >= n ? "fill-gold text-gold" : "text-line-2")} strokeWidth={1.25} />
           <span className="sr-only">{n} star{n > 1 ? "s" : ""}</span>
         </label>

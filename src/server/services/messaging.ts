@@ -159,7 +159,20 @@ export async function getConversation(actor: Actor, conversationId: string) {
   await db.conversationParticipant.update({ where: { conversationId_userId: { conversationId, userId: actor.userId } }, data: { lastReadAt: new Date() } });
   const otherIds = convo.participants.filter((p) => p.userId !== actor.userId).map((p) => p.userId);
   const blocked = await db.userBlock.findMany({ where: { blockerId: actor.userId, blockedId: { in: otherIds } }, select: { blockedId: true } });
-  return { ...convo, blockedIds: blocked.map((b) => b.blockedId) };
+  // Counterparty trust: a vendor-side participant shows the store's seller
+  // reputation; anyone else shows their buyer reputation. Level/badges only.
+  const others = convo.participants.filter((p) => p.userId !== actor.userId);
+  const vendorIds = others.map((p) => p.vendorId).filter((v): v is string => !!v);
+  const [vendors, users] = await Promise.all([
+    db.vendor.findMany({ where: { id: { in: vendorIds } }, select: { id: true, trustLevel: true, trustBadges: true } }),
+    db.user.findMany({ where: { id: { in: others.filter((p) => !p.vendorId).map((p) => p.userId) } }, select: { id: true, trustLevel: true, trustBadges: true } }),
+  ]);
+  const trust: Record<string, { level: string; badges: string[] }> = {};
+  for (const p of others) {
+    const t = p.vendorId ? vendors.find((v) => v.id === p.vendorId) : users.find((u) => u.id === p.userId);
+    if (t) trust[p.userId] = { level: t.trustLevel, badges: t.trustBadges };
+  }
+  return { ...convo, blockedIds: blocked.map((b) => b.blockedId), trust };
 }
 
 export async function setBlocked(actor: Actor, targetUserId: string, blocked: boolean) {

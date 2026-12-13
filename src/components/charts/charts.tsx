@@ -17,6 +17,18 @@ export type Point = { label: string; value: number };
 
 const compact = (n: number) => (Math.abs(n) >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : Math.abs(n) >= 10_000 ? `${+(n / 1000).toFixed(1)}K` : Math.round(n).toLocaleString("en-US"));
 
+/**
+ * Value formats by name. Server pages pass the name: functions can't cross
+ * the server → client boundary.
+ */
+const FORMATS = {
+  compact,
+  count: (n: number) => Math.round(n).toLocaleString("en-US"),
+  rs: (n: number) => `Rs ${Math.round(n).toLocaleString("en-US")}`,
+  rsCompact: (n: number) => `Rs ${compact(n)}`,
+} as const;
+export type ValueFormat = keyof typeof FORMATS;
+
 function niceMax(max: number) {
   if (max <= 0) return 1;
   const pow = 10 ** Math.floor(Math.log10(max));
@@ -50,7 +62,8 @@ const H = 220;
 const PAD = { l: 44, r: 56, t: 14, b: 26 };
 
 /** Line + 10% area wash, crosshair tooltip, end-value label. */
-export function TrendChart({ data, valueLabel, format = compact, ariaLabel }: { data: Point[]; valueLabel: string; format?: (n: number) => string; ariaLabel: string }) {
+export function TrendChart({ data, valueLabel, valueFormat = "compact", ariaLabel }: { data: Point[]; valueLabel: string; valueFormat?: ValueFormat; ariaLabel: string }) {
+  const format = FORMATS[valueFormat];
   const [hover, setHover] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const gid = useId();
@@ -137,7 +150,8 @@ export function TrendChart({ data, valueLabel, format = compact, ariaLabel }: { 
 }
 
 /** Columns from one baseline: ≤24px, 4px rounded tops, 2px surface gap, per-bar hover. */
-export function ColumnChart({ data, valueLabel, format = compact, ariaLabel }: { data: Point[]; valueLabel: string; format?: (n: number) => string; ariaLabel: string }) {
+export function ColumnChart({ data, valueLabel, valueFormat = "compact", ariaLabel }: { data: Point[]; valueLabel: string; valueFormat?: ValueFormat; ariaLabel: string }) {
+  const format = FORMATS[valueFormat];
   const [hover, setHover] = useState<number | null>(null);
   const max = niceMax(Math.max(0, ...data.map((d) => d.value)));
   const iw = W - PAD.l - 16;
@@ -194,7 +208,8 @@ export function ColumnChart({ data, valueLabel, format = compact, ariaLabel }: {
 }
 
 /** Ranked horizontal bars with the value at the tip (one number per bar). */
-export function BarList({ items, format = compact }: { items: { label: string; value: number; href?: string }[]; format?: (n: number) => string }) {
+export function BarList({ items, valueFormat = "compact" }: { items: { label: string; value: number; href?: string }[]; valueFormat?: ValueFormat }) {
+  const format = FORMATS[valueFormat];
   const max = Math.max(1, ...items.map((i) => i.value));
   if (!items.length) return <p className="text-sm text-ink-4">No data yet.</p>;
   return (

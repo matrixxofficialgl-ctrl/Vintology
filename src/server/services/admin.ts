@@ -4,10 +4,11 @@ import { requirePermission, type Actor } from "@/server/auth/actor";
 import { forbidden, invalid, notFound } from "@/server/errors";
 import { fromMinor, toMinor } from "@/lib/money";
 import { slugify } from "@/lib/slug";
-import { ROLES, type RoleKey } from "@/domain/permissions";
+import type { RoleKey } from "@/domain/permissions";
 import { platformTotals } from "./ledger";
 import { notifyUsers, notifyVendor } from "./notifications";
 import { audit } from "./audit";
+import { setStaffRole } from "./staff";
 import { search } from "@/server/search";
 import type { CommissionScope, CommissionType, Prisma, VendorStatus, VerificationStatus } from "@/generated/prisma/client";
 
@@ -63,7 +64,7 @@ export async function adminDashboard(actor: Actor, days = 30) {
 
 // ------------------------------------------------------------------ listing moderation
 
-export async function moderationQueue(actor: Actor, status: "PENDING_REVIEW" | "REJECTED" | "ACTIVE" = "PENDING_REVIEW", kind?: "PRODUCT" | "CLASSIFIED" | "SERVICE") {
+export async function moderationQueue(actor: Actor, status: "PENDING_REVIEW" | "REJECTED" | "ACTIVE" | "SUSPENDED" = "PENDING_REVIEW", kind?: "PRODUCT" | "CLASSIFIED" | "SERVICE") {
   requirePermission(actor, "listing.moderate");
   return db.listing.findMany({
     where: { status, deletedAt: null, ...(kind ? { kind } : {}) },
@@ -80,8 +81,10 @@ export async function moderateListing(actor: Actor, listingId: string, decision:
     const l = await tx.listing.findUnique({ where: { id: listingId }, include: { vendor: true } });
     if (!l || l.deletedAt) throw notFound("Listing");
     if (decision === "APPROVE" && l.vendor.status !== "APPROVED") throw invalid("The seller's account isn't approved, so this listing can't go live.");
-    if (decision === "APPROVE" && l.status !== "PENDING_REVIEW") throw invalid("Only listings pending review can be approved.");
-    const status = decision === "APPROVE" ? "ACTIVE" : decision === "REJECT" ? "REJECTED" : "PAUSED";
+    if (decision === "APPROVE" && l.status !== "PENDING_REVIEW" && l.status !== "SUSPENDED") throw invalid("Only listings pending review or suspended can be approved.");
+    if (decision === "SUSPEND" && l.status === "SUSPENDED") throw invalid("This listing is already suspended.");
+    // SUSPENDED can only be lifted by a moderator (APPROVE); sellers can't change it.
+    const status = decision === "APPROVE" ? "ACTIVE" : decision === "REJECT" ? "REJECTED" : "SUSPENDED";
     await tx.listing.update({ where: { id: listingId }, data: { status, moderationNote: reason ?? null, publishedAt: decision === "APPROVE" ? (l.publishedAt ?? new Date()) : decision === "SUSPEND" ? null : l.publishedAt } });
     await tx.moderationAction.create({ data: { moderatorId: actor.userId, targetType: "listing", targetId: listingId, action: decision, reason } });
     await audit(tx, { actorId: actor.userId, action: `listing.${decision.toLowerCase()}`, entityType: "listing", entityId: listingId, before: { status: l.status }, after: { status, reason } });
@@ -176,16 +179,9 @@ export async function setUserStatus(actor: Actor, userId: string, status: "ACTIV
   });
 }
 
+/** Kept for the Users page; all rules live in services/staff.ts. */
 export async function setUserRole(actor: Actor, userId: string, role: RoleKey, grant: boolean) {
-  requirePermission(actor, "role.manage");
-  if (!ROLES[role]) throw invalid("Unknown role.");
-  if (userId === actor.userId && role === "super_admin" && !grant) throw invalid("You can't remove your own super admin role.");
-  await db.$transaction(async (tx) => {
-    const r = await tx.role.findUniqueOrThrow({ where: { key: role } });
-    if (grant) await tx.userRole.upsert({ where: { userId_roleId: { userId, roleId: r.id } }, create: { userId, roleId: r.id, grantedBy: actor.userId }, update: {} });
-    else await tx.userRole.deleteMany({ where: { userId, roleId: r.id } });
-    await audit(tx, { actorId: actor.userId, action: grant ? "role.grant" : "role.revoke", entityType: "user", entityId: userId, after: { role } });
-  });
+  await setStaffRole(actor, { userId }, role, grant);
 }
 
 // ------------------------------------------------------------------ commission & finance

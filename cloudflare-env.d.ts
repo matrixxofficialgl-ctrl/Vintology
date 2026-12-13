@@ -6,4 +6,15 @@ interface CloudflareEnv {
     put(key: string, value: ArrayBuffer | ArrayBufferView | ReadableStream | string, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
     get(key: string): Promise<{ body: ReadableStream; httpEtag: string; httpMetadata?: { contentType?: string } } | null>;
   };
+  // Cloudflare Email Service (sending domain vintology.shop).
+  AI: { run(model: string, inputs: unknown, options?: { signal?: AbortSignal }): Promise<unknown> };
+  EMAIL: {
+    send(message: {
+      from: string | { email: string; name?: string };
+      to: string | string[];
+      subject: string;
+      text?: string;
+      html?: string;
+    }): Promise<{ messageId: string }>;
+  };
 }

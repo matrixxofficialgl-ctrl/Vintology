@@ -1,3 +1,4 @@
+import { trackView } from "@/server/services/analytics";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -8,7 +9,9 @@ import { ListingRail } from "@/components/listing/listing-card";
 import { CategoryIcon } from "@/components/listing/category-icon";
 import { ButtonLink, GridSkeleton, SectionTitle, Skeleton, Stars } from "@/components/ui/primitives";
 import { VerifiedBadge } from "@/components/ui/status";
+import { TrustBadge } from "@/components/brand/trust-badge";
 import { SearchBar } from "@/components/layout/search-bar";
+import { HeroVideo } from "@/components/brand/hero-video";
 import { CATEGORY_TREE } from "@/domain/categories";
 
 export default function HomePage() {
@@ -24,9 +27,11 @@ export default function HomePage() {
 
 function Hero() {
   return (
-    <section className="relative overflow-hidden bg-ink text-paper">
-      <div className="pointer-events-none absolute inset-0 opacity-[0.12]" style={{ backgroundImage: "radial-gradient(circle at 20% 20%, var(--color-gold) 0, transparent 40%), radial-gradient(circle at 85% 70%, var(--color-gold-2) 0, transparent 35%)" }} />
-      <div className="container-vt relative grid gap-10 py-14 sm:py-20 lg:grid-cols-[1.25fr_1fr] lg:items-center">
+    // Fills the first screen under the sticky header (desktop header ≈ 9rem; phones also lose the
+    // compact search row and the bottom nav), with the video loop behind the copy.
+    <section className="relative flex min-h-[calc(100svh-12rem)] items-center overflow-hidden bg-ink text-paper md:min-h-[calc(100svh-8rem)] lg:min-h-[calc(100svh-9rem)]">
+      <HeroVideo />
+      <div className="container-vt relative grid w-full gap-10 py-14 sm:py-20 lg:grid-cols-[1.25fr_1fr] lg:items-center">
         <div>
           <p className="mb-4 text-xs font-semibold uppercase tracking-[0.3em] text-gold-2">Discover · Bargain · Buy · Sell</p>
           <h1 className="text-balance text-5xl font-semibold leading-[1.02] sm:text-6xl lg:text-7xl">
@@ -103,6 +108,7 @@ function TrustStrip() {
 
 async function HomeSections() {
   await connection();
+  await trackView("page_view");
   const d = await getHomeData();
   return (
     <>
@@ -173,7 +179,7 @@ async function HomeSections() {
                     <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ink font-display text-xl font-semibold text-gold-2">{s.name[0]}</span>
                     <div className="min-w-0">
                       <p className="truncate font-semibold group-hover:text-gold-ink">{s.name}</p>
-                      <VerifiedBadge status={s.vendor.verificationStatus} />
+                      <span className="flex flex-wrap items-center gap-1.5"><VerifiedBadge status={s.vendor.verificationStatus} /><TrustBadge level={s.vendor.trustLevel} badges={s.vendor.trustBadges} size="xs" omit={["VERIFIED"]} /></span>
                     </div>
                   </div>
                   <p className="mt-3 line-clamp-2 text-[13px] text-ink-3">{s.tagline ?? s.description}</p>

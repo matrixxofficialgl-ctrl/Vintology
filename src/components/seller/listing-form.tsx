@@ -186,8 +186,8 @@ export function ListingForm({
               <div className="space-y-2">
                 {v.specs.map((s, i) => (
                   <div key={i} className="flex gap-2">
-                    <input className={input} placeholder="e.g. Material" value={s.name} onChange={(e) => set("specs", v.specs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-                    <input className={input} placeholder="e.g. Stainless steel" value={s.value} onChange={(e) => set("specs", v.specs.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} />
+                    <input className={input} aria-label={`Specification ${i + 1} name`} placeholder="e.g. Material" value={s.name} onChange={(e) => set("specs", v.specs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+                    <input className={input} aria-label={`Specification ${i + 1} value`} placeholder="e.g. Stainless steel" value={s.value} onChange={(e) => set("specs", v.specs.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} />
                     <button type="button" aria-label="Remove spec" onClick={() => set("specs", v.specs.filter((_, j) => j !== i))} className="px-2 text-ink-4 hover:text-danger"><X className="h-4 w-4" /></button>
                   </div>
                 ))}
@@ -391,11 +391,12 @@ export function ListingForm({
 
 function Field({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div>
-      <label className="mb-1 block text-[13px] font-medium">{label}</label>
+    // The whole field is the <label>, so the single control inside is labelled implicitly.
+    <label className="block">
+      <span className="mb-1 block text-[13px] font-medium">{label}</span>
       {children}
-      {hint && !error && <p className="mt-1 text-[12px] text-ink-4">{hint}</p>}
-      {error && <p className="mt-1 text-[13px] text-danger">{error}</p>}
-    </div>
+      {hint && !error && <span className="mt-1 block text-[12px] text-ink-4">{hint}</span>}
+      {error && <span className="mt-1 block text-[13px] text-danger">{error}</span>}
+    </label>
   );
 }

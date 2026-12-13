@@ -14,7 +14,7 @@ import { cn, timeAgo } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Listing moderation", robots: { index: false } };
 
-const TABS = ["PENDING_REVIEW", "REJECTED", "ACTIVE"] as const;
+const TABS = ["PENDING_REVIEW", "REJECTED", "ACTIVE", "SUSPENDED"] as const;
 
 export default function Page({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   return (
@@ -42,8 +42,13 @@ export default function Page({ searchParams }: { searchParams: Promise<{ status?
                       {l.moderationNote && <p className="text-[12px] text-danger">Note: {l.moderationNote}</p>}
                     </div>
                     <div className="flex w-full flex-col gap-2 md:w-72">
-                      {status !== "ACTIVE" && <ActionButton action={moderateListingAction} fields={{ listingId: l.id, decision: "APPROVE" }} variant="primary" size="md" className="w-full">Approve</ActionButton>}
-                      <SimpleForm action={moderateListingAction} hidden={{ listingId: l.id, decision: status === "ACTIVE" ? "SUSPEND" : "REJECT" }} columns={1} submit={status === "ACTIVE" ? "Suspend" : "Reject"} fields={[{ name: "reason", label: "Reason", required: true, options: ["Prohibited item", "Counterfeit / replica", "Misleading information", "Poor photos", "Wrong category", "Pricing issue"], type: "select" }]} />
+                      {(status === "PENDING_REVIEW" || status === "SUSPENDED") && (
+                        <ActionButton action={moderateListingAction} fields={{ listingId: l.id, decision: "APPROVE" }} variant="primary" size="md" className="w-full">{status === "SUSPENDED" ? "Reinstate" : "Approve"}</ActionButton>
+                      )}
+                      {(status === "PENDING_REVIEW" || status === "ACTIVE") && (
+                        <SimpleForm action={moderateListingAction} hidden={{ listingId: l.id, decision: status === "ACTIVE" ? "SUSPEND" : "REJECT" }} columns={1} submit={status === "ACTIVE" ? "Suspend" : "Reject"} fields={[{ name: "reason", label: "Reason", required: true, options: ["Prohibited item", "Counterfeit / replica", "Misleading information", "Poor photos", "Wrong category", "Pricing issue"], type: "select" }]} />
+                      )}
+                      {status === "REJECTED" && <p className="text-[12px] text-ink-4">The seller can edit and resubmit; it then returns to the pending queue.</p>}
                     </div>
                   </Card>
                 ))}

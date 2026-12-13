@@ -3,14 +3,22 @@ import { PERMISSIONS, ROLES, type RoleKey } from "../src/domain/permissions";
 import { CATEGORY_TREE } from "../src/domain/categories";
 export { CATEGORY_TREE };
 
-/** Idempotently syncs roles and permissions from the code-defined matrix. */
-export async function seedRbac(db: PrismaClient) {
+/**
+ * Syncs roles and permissions from the code-defined matrix.
+ * Default: additive only. It creates missing permissions and roles and never
+ * touches an existing role's grants, so changes made in Admin → Staff & roles
+ * survive re-seeding. New default grants for existing roles ship as migrations.
+ * `reset: true` (tests) restores every built-in role to its defaults.
+ */
+export async function seedRbac(db: PrismaClient, opts: { reset?: boolean } = {}) {
   for (const [key, label] of Object.entries(PERMISSIONS)) {
     await db.permission.upsert({ where: { key }, create: { key, label }, update: { label } });
   }
   const perms = await db.permission.findMany();
   for (const [key, def] of Object.entries(ROLES) as [RoleKey, (typeof ROLES)[RoleKey]][]) {
-    const role = await db.role.upsert({ where: { key }, create: { key, name: def.name, isStaff: def.isStaff }, update: { name: def.name, isStaff: def.isStaff } });
+    const existing = await db.role.findUnique({ where: { key } });
+    const role = await db.role.upsert({ where: { key }, create: { key, name: def.name, isStaff: def.isStaff, isSystem: true }, update: { isStaff: def.isStaff, isSystem: true, ...(opts.reset ? { name: def.name } : {}) } });
+    if (existing && !opts.reset) continue;
     await db.rolePermission.deleteMany({ where: { roleId: role.id } });
     await db.rolePermission.createMany({
       data: def.permissions.map((p) => ({ roleId: role.id, permissionId: perms.find((x) => x.key === p)!.id })),

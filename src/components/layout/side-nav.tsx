@@ -54,13 +54,14 @@ function SideNavView({ sections, path }: { sections: NavSection[]; path: string 
   );
 }
 
-export function DashShell({ sections, children, heading }: { sections: NavSection[]; children: React.ReactNode; heading?: React.ReactNode }) {
+export function DashShell({ sections, nav, children, heading }: { sections?: NavSection[]; nav?: React.ReactNode; children: React.ReactNode; heading?: React.ReactNode }) {
   return (
     <div className="container-vt py-8">
       {heading}
-      <div className="grid gap-8 lg:grid-cols-[220px_1fr]">
-        <aside>
-          <SideNav sections={sections} />
+      {/* grid-cols-1 = minmax(0,1fr): without it the phone column grows to the width of the scrolling tab strip */}
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <aside className="min-w-0">
+          {nav ?? <SideNav sections={sections ?? []} />}
         </aside>
         <div className="min-w-0">{children}</div>
       </div>

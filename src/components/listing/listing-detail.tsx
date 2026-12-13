@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import type { Metadata } from "next";
 import { BadgeCheck, Clock, Globe, MapPin, RotateCcw, ShieldCheck, Truck } from "lucide-react";
 import { getListingBySlug, recordView } from "@/server/services/catalog";
 import { getActor } from "@/server/auth/session";
+import { trackView } from "@/server/services/analytics";
 import { db } from "@/server/db";
 import { toMinor } from "@/lib/money";
 import { CONDITION_LABEL } from "@/schemas/listing";
@@ -14,6 +15,7 @@ import { WishlistButton, FollowButton } from "./follow-button";
 import { HelpfulButton } from "./helpful-button";
 import { Badge, Price, Stars } from "@/components/ui/primitives";
 import { VerifiedBadge } from "@/components/ui/status";
+import { TrustBadge } from "@/components/brand/trust-badge";
 import { formatDate, timeAgo } from "@/lib/utils";
 
 const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
@@ -56,7 +58,8 @@ export async function ListingDetail({ params, kind }: { params: Promise<{ slug: 
         db.follow.findUnique({ where: { userId_vendorId: { userId: actor.userId, vendorId: l.vendor.id } } }),
       ])
     : [null, null, null];
-  if (!isOwner) void recordView(l.id, actor?.userId ?? null);
+  if (!isOwner) after(() => recordView(l.id, actor?.userId ?? null)); // runs after the response (waitUntil), not fire-and-forget
+  await trackView("listing_view", { vendorId: l.vendor.id, actor });
 
   const listMinor = toMinor(l.salePrice ?? l.price);
   const variants = l.variants.map((v) => ({
@@ -163,6 +166,7 @@ export async function ListingDetail({ params, kind }: { params: Promise<{ slug: 
                   <p className="truncate font-semibold hover:text-gold-ink">{store.name}</p>
                   <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-4">
                     <VerifiedBadge status={l.vendor.verificationStatus} />
+                    <TrustBadge level={l.vendor.trustLevel} badges={l.vendor.trustBadges} size="sm" max={3} omit={["VERIFIED"]} />
                     {l.vendor.ratingCount > 0 && <span>{l.vendor.ratingAvg.toFixed(1)}★ ({l.vendor.ratingCount})</span>}
                     <span>Member since {formatDate(l.vendor.createdAt)}</span>
                   </div>

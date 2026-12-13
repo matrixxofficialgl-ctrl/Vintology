@@ -56,7 +56,7 @@ export default function OrdersPage({ searchParams }: { searchParams: Promise<{ t
                       </div>
                     ))}
                     <div className="border-t border-line px-5 py-3 text-right">
-                      <Link href={`/account/orders/${o.id}`} className="text-sm font-semibold text-gold-ink hover:underline">View details →</Link>
+                      <Link href={`/account/orders/${o.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-gold-ink hover:underline">View details →</Link>
                     </div>
                   </li>
                 ))}

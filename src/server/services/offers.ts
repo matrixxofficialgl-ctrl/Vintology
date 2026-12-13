@@ -268,8 +268,8 @@ export async function getOfferForParty(actor: Actor, offerId: string) {
     include: {
       listing: { select: { id: true, title: true, slug: true, currency: true, images: { take: 1, orderBy: { sortOrder: "asc" }, select: { url: true } }, bargain: true } },
       variant: { select: { name: true } },
-      buyer: { select: { id: true, name: true } },
-      vendor: { select: { id: true, store: { select: { name: true, slug: true } } } },
+      buyer: { select: { id: true, name: true, trustLevel: true, trustBadges: true } },
+      vendor: { select: { id: true, trustLevel: true, trustBadges: true, store: { select: { name: true, slug: true } } } },
       events: { orderBy: { createdAt: "asc" }, include: { actor: { select: { name: true } } } },
       orderItem: { select: { vendorOrder: { select: { orderId: true } } } },
     },

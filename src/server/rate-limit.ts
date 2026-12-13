@@ -1,12 +1,38 @@
 import "server-only";
 import { AppError } from "./errors";
+import { db, onCloudflare } from "./db";
+import { sha256 } from "./auth/crypto";
 
 /**
- * Fixed-window rate limiter. In-memory store for a single instance; swap
- * `store` for a Redis-backed implementation when running multiple instances.
+ * Fixed-window rate limiter.
+ *
+ * - PostgresStore (production / Cloudflare): counters in `rate_limits`, shared
+ *   by every Worker isolate and server instance. One atomic upsert per hit.
+ * - MemoryStore: single-process fallback for local development and unit tests.
+ *
+ * Select with VT_RATE_LIMIT_STORE=postgres|memory; Cloudflare always uses Postgres.
  */
 export interface RateLimitStore {
   hit(key: string, windowMs: number): Promise<number>;
+}
+
+export class PostgresStore implements RateLimitStore {
+  async hit(key: string, windowMs: number) {
+    // Keys contain emails/IPs: store only a hash.
+    const rows = await db.$queryRaw<{ count: number }[]>`
+      INSERT INTO "rate_limits" ("key", "count", "resetAt")
+      VALUES (${sha256(key)}, 1, now() + make_interval(secs => ${windowMs / 1000}))
+      ON CONFLICT ("key") DO UPDATE SET
+        "count"   = CASE WHEN "rate_limits"."resetAt" <= now() THEN 1 ELSE "rate_limits"."count" + 1 END,
+        "resetAt" = CASE WHEN "rate_limits"."resetAt" <= now() THEN EXCLUDED."resetAt" ELSE "rate_limits"."resetAt" END
+      RETURNING "count"`;
+    return Number(rows[0]?.count ?? 1);
+  }
+}
+
+/** Deletes expired counters (called from the scheduled job). */
+export async function sweepRateLimits() {
+  return db.$executeRaw`DELETE FROM "rate_limits" WHERE "resetAt" < now() - interval '1 minute'`;
 }
 
 class MemoryStore implements RateLimitStore {
@@ -27,8 +53,9 @@ class MemoryStore implements RateLimitStore {
   }
 }
 
+const usePostgres = onCloudflare || process.env.VT_RATE_LIMIT_STORE === "postgres";
 const g = globalThis as unknown as { __vtRate?: RateLimitStore };
-export const store: RateLimitStore = (g.__vtRate ??= new MemoryStore());
+export const store: RateLimitStore = (g.__vtRate ??= usePostgres ? new PostgresStore() : new MemoryStore());
 
 export const LIMITS = {
   login: { limit: 10, windowMs: 15 * 60_000 },
@@ -38,6 +65,8 @@ export const LIMITS = {
   message: { limit: 60, windowMs: 60_000 },
   report: { limit: 20, windowMs: 60 * 60_000 },
   checkout: { limit: 10, windowMs: 10 * 60_000 },
+  assistant: { limit: 20, windowMs: 10 * 60_000 },
+  assistantDaily: { limit: 150, windowMs: 24 * 60 * 60_000 },
 } as const;
 
 export async function rateLimit(bucket: keyof typeof LIMITS, key: string) {

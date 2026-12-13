@@ -22,6 +22,13 @@
   "r2_buckets": [{ "binding": "UPLOADS", "bucket_name": "vintology-uploads" }],
   // next/image optimisation via Cloudflare Images.
   "images": { "binding": "IMAGES" },
+  // Transactional email (password reset, verification, notifications) from
+  // no-reply@vintology.shop via Cloudflare Email Service.
+  "send_email": [{ "name": "EMAIL", "remote": true }],
+  // Workers AI for the VINTOLOGY Assistant (server-side only; no tokens in the browser)
+  "ai": { "binding": "AI", "remote": true },
+  // Every minute: retry the email outbox; expire offers; auto-complete orders.
+  "triggers": { "crons": ["* * * * *"] },
 
   "vars": {
     "APP_URL": "https://vintology.shop",
@@ -30,5 +37,36 @@
   "routes": [
     { "pattern": "vintology.shop", "custom_domain": true },
     { "pattern": "www.vintology.shop", "custom_domain": true }
-  ]
+  ],
+
+  // Staging: `npx wrangler deploy --env staging` (same build as production).
+  // Own Neon branch (schema-only copy, no customer data), own Hyperdrive pool and
+  // R2 bucket. No email binding (nothing is ever sent to real inboxes) and no AI
+  // binding. Never indexed; set the STAGING_ACCESS_TOKEN secret to require a
+  // password (see docs/RUNBOOK.md).
+  "env": {
+    "staging": {
+      "name": "vintology-staging",
+      "workers_dev": true,
+      "routes": [],
+      "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "vintology-staging" }],
+      "hyperdrive": [
+        {
+          "binding": "HYPERDRIVE",
+          "id": "2d71946b63534252ba6cce77b9afb8b0",
+          "localConnectionString": "postgresql://vintology:vintology@localhost:5433/vintology"
+        }
+      ],
+      "r2_buckets": [{ "binding": "UPLOADS", "bucket_name": "vintology-uploads-staging" }],
+      "images": { "binding": "IMAGES" },
+      // Hourly, so the staging database can suspend between runs.
+      "triggers": { "crons": ["0 * * * *"] },
+      "vars": {
+        "APP_URL": "https://vintology-staging.matrixxglobalstaging.workers.dev",
+        "VT_RUNTIME": "cloudflare",
+        "VT_ENV": "staging",
+        "VT_ENABLE_SANDBOX_PAYMENTS": "1"
+      }
+    }
+  }
 }

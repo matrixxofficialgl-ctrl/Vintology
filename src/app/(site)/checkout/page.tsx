@@ -1,3 +1,4 @@
+import { trackView } from "@/server/services/analytics";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -24,6 +25,7 @@ export default function CheckoutPage() {
 
 async function Content() {
   const actor = await requirePageActor("/checkout");
+  await trackView("checkout_view", { actor });
   const [cart, addresses] = await Promise.all([priceCart(db, actor.userId), db.address.findMany({ where: { userId: actor.userId }, orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }] })]);
   const groups = cart.groups.filter((g) => g.lines.length > 0);
   if (groups.length === 0 || cart.hasIssues) redirect("/cart");

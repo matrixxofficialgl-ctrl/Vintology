@@ -4,7 +4,7 @@ import { assertVendorMember, type Actor } from "@/server/auth/actor";
 import { AppError, forbidden, invalid, notFound } from "@/server/errors";
 import { aggregateOrderStatus, canTransition, ORDER_STATUS_LABEL, RESTOCK_ON_CANCEL, type OrderActor, type OrderStatus } from "@/domain/order-state";
 import { fromMinor, toMinor } from "@/lib/money";
-import { paymentProvider } from "@/server/payments";
+import { registeredProvider } from "@/server/payments";
 import { recordRefund, recordSale, releaseEarnings } from "./ledger";
 import { notifyUsers, notifyVendor } from "./notifications";
 import { audit } from "./audit";
@@ -218,8 +218,10 @@ export async function decideRefund(actor: Actor, refundId: string, approve: bool
     }
     const amount = amountMinor ?? max;
     if (!Number.isInteger(amount) || amount <= 0 || amount > max) throw invalid("Refund amount must be between 1 and the amount paid.");
-    const payment = refund.vendorOrder.order.payments[0];
-    const gw = paymentProvider(payment?.provider ?? "cod");
+    // refund against the attempt that actually took the money (hosted orders can have several attempts)
+    const pays = refund.vendorOrder.order.payments;
+    const payment = pays.find((p) => p.status === "CAPTURED" || p.status === "PARTIALLY_REFUNDED") ?? pays[0];
+    const gw = registeredProvider(payment?.provider ?? "cod");
     const res = gw ? await gw.refund(payment?.providerRef ?? null, amount) : { ok: true, ref: null };
     if (!res.ok) throw new AppError("REFUND_FAILED", "The payment provider rejected the refund.", 502);
     const before = { status: refund.status, amount: refund.amount.toString() };

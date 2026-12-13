@@ -79,7 +79,7 @@ export async function getHomeData() {
       where: { vendor: { status: "APPROVED", deletedAt: null, type: { in: ["BUSINESS", "SERVICE"] } } },
       orderBy: [{ isPromoted: "desc" }, { followersCount: "desc" }],
       take: 8,
-      include: { vendor: { select: { verificationStatus: true, ratingAvg: true, ratingCount: true, salesCount: true } } },
+      include: { vendor: { select: { verificationStatus: true, trustLevel: true, trustBadges: true, ratingAvg: true, ratingCount: true, salesCount: true } } },
     }),
     db.vendor.findMany({
       where: { status: "APPROVED", deletedAt: null, ratingCount: { gt: 0 } },
@@ -132,7 +132,7 @@ export async function getListingBySlug(slug: string) {
         select: {
           id: true,
           type: true,
-          verificationStatus: true,
+          verificationStatus: true, trustLevel: true, trustBadges: true,
           ratingAvg: true,
           ratingCount: true,
           salesCount: true,
@@ -194,7 +194,7 @@ export async function listStores(page = 1, q?: string) {
       orderBy: [{ isPromoted: "desc" }, { followersCount: "desc" }, { name: "asc" }],
       skip: (page - 1) * 24,
       take: 24,
-      include: { vendor: { select: { verificationStatus: true, ratingAvg: true, ratingCount: true, salesCount: true, type: true } } },
+      include: { vendor: { select: { verificationStatus: true, trustLevel: true, trustBadges: true, ratingAvg: true, ratingCount: true, salesCount: true, type: true } } },
     }),
     db.store.count({ where }),
   ]);
@@ -209,7 +209,7 @@ export async function getStoreBySlug(slug: string) {
         select: {
           id: true,
           type: true,
-          verificationStatus: true,
+          verificationStatus: true, trustLevel: true, trustBadges: true,
           ratingAvg: true,
           ratingCount: true,
           salesCount: true,

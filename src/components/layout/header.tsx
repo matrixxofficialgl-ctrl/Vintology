@@ -4,6 +4,7 @@ import { Heart, MessageCircle, ShoppingBag } from "lucide-react";
 import { Logo } from "./logo";
 import { SearchBar } from "./search-bar";
 import { UserMenu } from "./user-menu";
+import { adminHomeFor } from "@/components/admin/nav";
 import { MobileMenu } from "./mobile-menu";
 import { getActor } from "@/server/auth/session";
 import { cartCount } from "@/server/services/cart";
@@ -27,6 +28,12 @@ function CountDot({ n }: { n: number }) {
   return <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-ink">{n > 99 ? "99+" : n}</span>;
 }
 
+/** Drawer with the session: guests get Login / Register in it (those buttons are hidden in the phone header). */
+async function MobileMenuWithUser() {
+  const actor = await getActor();
+  return <MobileMenu nav={NAV} user={actor ? { name: actor.name } : null} />;
+}
+
 async function HeaderActions() {
   const actor = await getActor();
   if (!actor) {
@@ -35,9 +42,13 @@ async function HeaderActions() {
         <Link href="/login" className="hidden px-3 text-sm font-medium text-ink-2 hover:text-ink sm:inline">
           Login
         </Link>
-        <Link href="/register" className={buttonClass("primary", "sm", "hidden sm:inline-flex")}>
-          Register
-        </Link>
+        {/* cn() is plain clsx: a "hidden" passed to buttonClass loses to its base inline-flex,
+            so visibility lives on a wrapper. On phones, Account in the bottom nav leads to sign-in/registration. */}
+        <span className="hidden sm:inline-flex">
+          <Link href="/register" className={buttonClass("primary", "sm")}>
+            Register
+          </Link>
+        </span>
         <Link href="/login?next=/cart" aria-label="Cart" className="relative rounded-full p-2.5 text-ink-2 hover:bg-paper-2">
           <ShoppingBag className="h-5 w-5" />
         </Link>
@@ -58,7 +69,7 @@ async function HeaderActions() {
         <ShoppingBag className="h-5 w-5" />
         <CountDot n={cart} />
       </Link>
-      <UserMenu name={actor.name} notifications={unread.notifications} hasStore={!!vendor} isStaff={actor.isStaff} />
+      <UserMenu name={actor.name} notifications={unread.notifications} hasStore={!!vendor} adminHref={adminHomeFor(actor.permissions)} />
     </div>
   );
 }
@@ -78,10 +89,13 @@ export function Header() {
           </div>
         </div>
       </div>
-      <div className="container-vt flex h-16 items-center gap-3 lg:gap-6">
-        <MobileMenu nav={NAV} />
-        <Logo className="shrink-0" withWordmark size={38} />
-        <div className="hidden flex-1 md:block">
+      <div className="container-vt flex h-16 items-center gap-2 sm:gap-3 lg:gap-6">
+        <Suspense fallback={<MobileMenu nav={NAV} />}>
+          <MobileMenuWithUser />
+        </Suspense>
+        <Logo className="shrink-0" withWordmark size={38} responsive />
+        {/* min-w-0: lets the search bar shrink at tablet widths instead of pushing the header past the viewport */}
+        <div className="hidden min-w-0 flex-1 md:block">
           <Suspense fallback={<div className="h-12 w-full rounded-full border border-line bg-white" />}>
             <SearchBar />
           </Suspense>

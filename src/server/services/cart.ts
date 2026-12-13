@@ -5,6 +5,7 @@ import { conflict, forbidden, invalid, notFound } from "@/server/errors";
 import { canCheckoutAtAgreedPrice } from "@/domain/bargain";
 import { computeTotals, DELIVERY_METHODS, FREE_SHIPPING_THRESHOLD_MINOR, resolveUnitPrice, type CouponInput, type DeliveryMethod } from "@/domain/pricing";
 import { toMinor } from "@/lib/money";
+import { recordEvent } from "./analytics";
 
 const MAX_QTY = 20;
 
@@ -27,6 +28,7 @@ export async function addToCart(actor: Actor, variantId: string, quantity = 1) {
   if (newQty > variant.stock) throw invalid(variant.stock === 0 ? "This item is out of stock." : `Only ${variant.stock} left in stock.`);
   if (existing) await db.cartItem.update({ where: { id: existing.id }, data: { quantity: Math.min(newQty, MAX_QTY), savedForLater: false } });
   else await db.cartItem.create({ data: { cartId: cart.id, variantId, quantity } });
+  await recordEvent("add_to_cart", [variant.listing.vendorId]);
 }
 
 /** Adds an accepted bargain to the cart at its locked, buyer-specific price. */

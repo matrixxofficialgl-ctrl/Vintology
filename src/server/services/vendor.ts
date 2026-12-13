@@ -10,7 +10,7 @@ import type { Prisma } from "@/generated/prisma/client";
 export async function vendorDashboard(actor: Actor, vendorId: string, days = 30) {
   assertVendorMember(actor, vendorId);
   const since = new Date(Date.now() - days * 86_400_000);
-  const [vendor, revenue, orders, pending, products, lowStock, pendingOffers, acceptedBargains, refunds, balances, views, series, topProducts] = await Promise.all([
+  const [vendor, revenue, orders, pending, products, lowStock, pendingOffers, acceptedBargains, refunds, balances, series, topProducts] = await Promise.all([
     db.vendor.findUniqueOrThrow({ where: { id: vendorId }, include: { store: true } }),
     db.vendorOrder.aggregate({ where: { vendorId, status: { notIn: ["CANCELLED", "PENDING_PAYMENT"] } }, _sum: { total: true } }),
     db.vendorOrder.count({ where: { vendorId } }),
@@ -24,7 +24,6 @@ export async function vendorDashboard(actor: Actor, vendorId: string, days = 30)
     db.offer.count({ where: { vendorId, status: { in: ["ACCEPTED", "CONVERTED"] } } }),
     db.refund.count({ where: { vendorOrder: { vendorId } } }),
     vendorBalances(vendorId),
-    db.listing.aggregate({ where: { vendorId }, _sum: { viewCount: true } }),
     db.$queryRaw<{ d: string; revenue: string; orders: bigint }[]>`
       SELECT to_char(date_trunc('day', "createdAt"), 'YYYY-MM-DD') AS d, COALESCE(SUM(total),0)::text AS revenue, COUNT(*)::bigint AS orders
       FROM vendor_orders WHERE "vendorId" = ${vendorId} AND "createdAt" >= ${since} AND status NOT IN ('CANCELLED')
@@ -38,15 +37,12 @@ export async function vendorDashboard(actor: Actor, vendorId: string, days = 30)
   const byDay = new Map(series.map((r) => [r.d, r]));
   const dates: string[] = [];
   for (let i = days - 1; i >= 0; i--) dates.push(new Date(Date.now() - i * 86_400_000).toISOString().slice(0, 10));
-  const visitors = views._sum.viewCount ?? 0;
   return {
     vendor,
     revenueMinor: toMinor(revenue._sum.total ?? 0),
     orders,
     pendingOrders: pending,
     products,
-    visitors,
-    conversionRate: visitors > 0 ? orders / visitors : null,
     lowStock,
     pendingOffers,
     acceptedBargains,

@@ -1,0 +1,159 @@
+# Vintology: repository audit and roadmap
+
+Audit date: 2026-12-12. Scope: the whole repository at branch `feature/email-sending` (based on `main` @ 80b6e64), checked against the *Master Production Build & Development Instruction* (parts 1–44). Findings come from the source, the Prisma schema, the migration and the test suite, not from the README.
+
+## 1. Stack (as built)
+
+| Layer | What is actually used |
+|---|---|
+| Web framework | Next.js 16.5.1 (App Router, server actions, React 19.3) — Cache Components on locally, off in the Cloudflare build |
+| Language | TypeScript (strict), Zod 4 for every input |
+| Database | PostgreSQL. Local: embedded Postgres 18 on :5433. Production: Neon (Singapore) via Cloudflare Hyperdrive |
+| ORM | Prisma 7.10 (`prisma-client` generator, `@prisma/adapter-pg`), one migration `20261211233429_init` |
+| Auth | Own session system: scrypt (node:crypto) passwords, random session tokens stored as SHA-256, httpOnly cookies, DB-backed RBAC |
+| Hosting | Cloudflare Workers via `@opennextjs/cloudflare` — worker `vintology`, domains vintology.shop + www |
+| Bindings | `HYPERDRIVE`, `UPLOADS` (R2 `vintology-uploads`), `IMAGES`, `EMAIL` (Email Service), `AI` (Workers AI), `WORKER_SELF_REFERENCE`, cron `* * * * *` |
+| Styling | Tailwind CSS 4, Newsreader / IBM Plex Sans / IBM Plex Mono, ink #0f0e0c · paper #faf7f2 · gold #b8924a |
+| Tests | Vitest — 3 files, 40 tests (unit domain + integration against a throw-away Postgres) |
+| Package manager | npm (lockfile), `allowScripts` for esbuild/workerd |
+
+Note for Part 32: the database is PostgreSQL, not D1/SQLite, so array columns and `FOR UPDATE SKIP LOCKED` are available. Money is `Decimal(14,2)` in the database and integer paisa in domain code (`src/domain/pricing.ts`); no floating-point money.
+
+## 2. Architecture
+
+```mermaid
+flowchart LR
+  B[Browser] -->|HTTPS| W[Cloudflare Worker<br/>cf/worker.mjs]
+  W --> N[OpenNext / Next.js 16<br/>RSC pages + server actions]
+  N --> S[src/server/services/*<br/>business logic + RBAC]
+  S --> D[(Neon PostgreSQL<br/>via Hyperdrive)]
+  S --> R2[(R2 uploads)]
+  S --> O[outbound_messages] --> E[Email Service]
+  C[Cron every minute] --> W
+  N --> I[Cloudflare Images]
+```
+
+Request path: page/action → `getActor()` (session → user, roles, permissions, vendor memberships) → service function, which checks permission **and** ownership → Prisma inside a transaction where state changes. Pages never query the DB directly for protected data; they call services.
+
+### Core data relationships
+
+```mermaid
+erDiagram
+  User ||--o{ UserRole : has
+  Role ||--o{ RolePermission : grants
+  User ||--o{ VendorMember : "member of"
+  Vendor ||--o{ VendorMember : has
+  Vendor ||--|| Store : owns
+  Vendor ||--o{ Listing : sells
+  Listing ||--o| BargainSettings : "private thresholds"
+  Listing ||--o{ ListingVariant : has
+  Listing ||--o{ Offer : receives
+  Offer ||--o{ OfferEvent : "immutable history"
+  User ||--o{ Order : places
+  Order ||--o{ VendorOrder : "split per vendor"
+  VendorOrder ||--o{ OrderItem : contains
+  VendorOrder ||--o{ OrderStatusHistory : timeline
+  OrderItem |o--o| Offer : "negotiated price"
+  Order ||--o{ Payment : paid_by
+  VendorOrder ||--o{ Commission : charges
+  Vendor ||--o{ LedgerEntry : balances
+  Vendor ||--o{ Payout : withdraws
+  Conversation ||--o{ ConversationParticipant : has
+  Conversation ||--o{ Message : contains
+```
+
+## 3. Module classification
+
+Legend: ✅ Working · 🟡 Partial · 🔴 Missing · 🔒 Security-critical (all listed security-critical modules have tests unless noted).
+
+| Spec part | Module | State | Evidence / gap |
+|---|---|---|---|
+| 5 | RBAC, granular permissions | ✅🔒 | Defaults in `src/domain/permissions.ts` (30 permissions, 8 built-in roles incl. `support`); runtime permissions read from `role_permissions` (editable at `/admin/staff`, Super Admin always all); enforced in services; admin nav filtered by permission |
+| 6 | Register / login / logout / reset / verify / sessions / lockout | ✅🔒 | `services/auth.ts`; scrypt; generic errors; session list & revoke. Reset email now sent (this branch) |
+| 6 | 2FA, social login, phone OTP | 🟡 | Schema only (`twoFactorSecret`, `OAuthAccount`, `phoneVerifiedAt`) |
+| 6 | Account deletion request | 🔴 | `deletedAt` exists, no flow |
+| 7 | Homepage | ✅ | 15 of 20 sections backed by DB; missing: location-based "Local listings", "Recommended" (no signal yet), explicit buyer-protection block on home |
+| 7 | Header location selector | 🔴 | City filter exists on search, not in header |
+| 8 | Listings (product/classified/service, condition, variants, bargaining config, images) | ✅ | `ListingKind`, `ListingCondition` match spec; video = architecture only |
+| 9 | Categories (3 levels, admin CRUD, reorder) / Brands | ✅ / ✅ | `/admin/brands`: create, rename, (de)activate, merge duplicates, delete when unused; listings accept active brands only |
+| 10 | Bargaining engine | ✅🔒 | `domain/bargain.ts`, `services/offers.ts`; thresholds never leave the server (tested). Status `CONVERTED` = spec `CONVERTED_TO_ORDER` |
+| 11 | Messaging | ✅🔒 | Participant checks, offer/product cards, SSE stream, block/report. SSE bus is in-process (see §5) |
+| 12 | Multi-vendor cart / checkout / coupons / guest checkout | ✅🔒 | Server-priced; idempotent; guest checkout not enabled |
+| 12 | Payment adapters | ✅🔒 | Safepay hosted checkout (cards and wallets) plus COD, bank transfer and dev sandbox card. Signed, idempotent webhooks; server-side reconciliation; 60-min expiry with restock; review queue. Refund auth unverified until sandbox testing |
+| 13 | Buyer dashboard | ✅ | 13 pages; payment-method page architecture only |
+| 14 | Vendor dashboard | ✅ | Orders, offers, inventory, coupons, payouts, reviews, customers, verification, charts from DB; visitors per day and 30-day conversion from cookieless aggregate analytics (`analytics_daily`) |
+| 15 | Sell-something flow | ✅ | `/sell/new` with moderation |
+| 16 | Services + service requests lifecycle | ✅ | Separate `ServiceRequestStatus`; no calendar availability |
+| 17 | Storefronts + follow | ✅ | `/store/[slug]` with trust level and badges |
+| 18 | Order state machine + history | ✅🔒 | `domain/order-state.ts`, actor + reason stored |
+| 19–20 | Commission, ledger, payouts | ✅🔒 | Precedence vendor > category > service > global; double-entry `LedgerEntry`; payout state machine |
+| 21 | **Trust & reputation** | ✅🔒 | `src/domain/reputation.ts` (policy v1), `services/reputation.ts`; append-only `reputation_events` (DB trigger), separate USER/VENDOR scopes, 6 badges, cron sync + daily recompute, `/trust`, `/admin/trust`, `components/brand/trust-badge.tsx` |
+| 22 | **AI support assistant** | ✅🔒 | `src/domain/assistant.ts`, `services/assistant.ts`, `/api/assistant` (+`/escalate`), `components/assistant/assistant-widget.tsx`, `/admin/assistant`; server-side role resolution, own-records-only context, model allowlist, Postgres rate limits, timeouts + fallbacks, metadata-only `ai_usage_events` (90-day retention), consented hand-off to support |
+| 23 | Reviews | ✅ | Verified-purchase, votes, seller reply, moderation |
+| 24 | Search | ✅ | `src/server/search` abstraction over Postgres |
+| 25 | Wishlist / follow / saved searches | ✅ | Price-drop alerts 🟡 (no job) |
+| 26 | Notifications + email | ✅ | In-app + email via outbox (this branch); SMS/push adapters 🔴 |
+| 27 | Moderation | ✅ | Listing status `SUSPENDED`, liftable only by a moderator |
+| 28 | Admin panel | ✅ | 21 pages incl. Trust & reputation, AI assistant, Brands, Staff & roles (custom staff roles, grant by email, audited) |
+| 29 | Seller verification | ✅🔒 | Private R2 documents; audited decisions |
+| 30–31 | Reports, fraud flags, disputes | ✅ | |
+| 35 | Media | ✅🔒 | Magic-byte sniffing, size limits, random keys, private prefix. Malware scan / thumbnails 🔴 |
+| 36 | SEO | ✅ | Metadata, sitemap, robots, product JSON-LD |
+| 38 | Tests | ✅ | 110 tests; scenarios 1–20 covered (11 via a fake Safepay API; live sandbox run still needed) |
+| 40 | Deployment docs | ✅ | [RUNBOOK.md](RUNBOOK.md): environments, secrets, release checklist (incl. responsive gate), verified backups, restore, rollback, incidents. Scripts: `smoke`, `check:browser` (`--viewports`), `db:backup` |
+| 41 | Responsive & mobile | 🟡 | Standard in [RESPONSIVE.md](RESPONSIVE.md) (2026-12-13), release-blocking. **Verified 2026-12-13** with `check:browser --viewports`: all public pages at 320/375/768/1280/1920/2560 px, admin, seller and account areas at 375/1280 px — no horizontal overflow, no crowded targets under 24 px (fixed: header Register button, logo, listing-card meta row, dashboard grid, table sr-only leak, filter pills, small links). Footer links enlarged to 26 px targets (were 18 px, failed at 768 px on /stores in production check). Header search bar fixed at 768 px (was 22 px too wide). Mobile menu drawer rebuilt: rendered into <body> (the header's backdrop blur used to clip it to the header height), focus trap, Esc closes and returns focus, current page highlighted, every row ≥ 44 px, Login/Register or signed-in account card, Help/Buyer Protection/Trust links that the phone header hides; checked at 320/375/768 px as guest and signed in. Homepage hero has a looping background video (desktop and phone files, still-image fallback for reduced motion / data saver). **Not done yet — phase F:** native 9:16 hero render (phones use a crop for now), assistant button overlapping hero chips on phones, sticky buy bar, keyboard-aware assistant, 14-workflow device testing, measured Core Web Vitals |
+
+## 4. Acceptance scenarios (Part 38) today
+
+| # | Scenario | Status |
+|---|---|---|
+| 1–3 | Vendor/buyer/message isolation | ✅ tested |
+| 4–6 | Exact negotiated amount, immutable, no post-purchase increase | ✅ tested |
+| 7–8 | Server commission, refunds update ledger | ✅ tested |
+| 9–10 | Suspended sellers / moderation bypass | ✅ tested |
+| 11 | Duplicate payment webhooks | ✅ tested (`tests/integration/payments.test.ts`, 16 tests) |
+| 12–15 | Reputation idempotency, scope separation, VERIFIED, FAST_RESPONDER | ✅ tested (`tests/integration/reputation.test.ts`) |
+| 16 | Thresholds never exposed | ✅ tested |
+| 17–18, 20 | AI isolation, admin-only guidance, AI failure | ✅ tested (`tests/integration/assistant.test.ts`) |
+| 19 | Rate limits across instances | ✅ tested (Postgres-backed store) |
+
+## 5. Security findings
+
+| Severity | Finding | Fix |
+|---|---|---|
+| ~~High~~ fixed | Rate limiting was per Worker isolate | Shared `rate_limits` table (atomic upsert, hashed keys), swept by cron |
+| ~~High~~ fixed | `clientIp()` trusted the first `X-Forwarded-For` value, which the client controls, so per-IP limits could be bypassed by sending a new value each time | Use `cf-connecting-ip` on Cloudflare; right-most XFF entry self-hosted (`src/server/auth/client-ip.ts`) |
+| ~~Medium~~ fixed | With auto-approval on, a seller could re-publish a moderator-suspended listing by editing it (or escape via a draft save) | `SUSPENDED` status; edits only return it to review |
+| Medium | Live messaging bus is in-process; on Workers, SSE pings only reach users on the same isolate (messages still persist; UI falls back to refresh) | Durable Object per conversation |
+| ~~Medium~~ fixed | No SUPPORT role | `support` role with `support.handle` only; moderators no longer handle tickets |
+| Low | Demo accounts share a published password — only seeded in development (seed refuses production) | Keep; documented |
+| ~~Low~~ fixed | No CSP header | Per-request nonce CSP set by the Worker (`cf/worker.mjs`), `script-src 'self' 'nonce-…'`, `frame-ancestors 'none'`, violations reported to `/api/csp-report`. Emergency switch `VT_CSP_NONCE=off` (RUNBOOK §5) |
+
+No secrets are committed (`.env`, `.data`, `.dev.vars*` ignored). Verification documents are never public.
+
+## 6. Technical debt register
+
+1. Cache Components disabled on Workers (OpenNext limitation) — pages render per request.
+2. Prisma workerd client is patched at build time (`scripts/cf-build.mjs`) — re-check on Prisma upgrades.
+3. `OfferStatus.CONVERTED` naming differs from spec `CONVERTED_TO_ORDER` — leave the enum (renaming is a breaking migration); map in API docs.
+4. `pg` "client already executing a query" deprecation warning from the Prisma adapter.
+5. ~~No staging environment~~ — `vintology-staging` Worker + Neon `staging` branch (schema-only, no customer data). Staging runs on Workers Free, whose 10 ms CPU limit causes intermittent 503s there; production currently fits but has little headroom (24–68 ms observed CPU per page is tolerated today). Workers Paid recommended.
+6. ~~Analytics had no event source~~ — cookieless, aggregate-only counters (daily salted visitor hashes, deleted by cron). Bot filtering is user-agent based, so counts are approximate.
+7. Test suite: on a heavily loaded machine an integration test occasionally hits the 120 s hook timeout (seen once in `resetDb`, not reproducible; 89/89 on rerun). Revisit if it recurs: per-test pool timeouts, or TRUNCATE with `lock_timeout`. Recurred 2026-12-13 as a 5 s interactive-transaction timeout in `marketplace.test.ts` under load (passes 18/18 alone).
+8. Default RBAC grants for built-in roles live in code (`ROLES`) and in the DB; `seedRbac` is additive, so changes to defaults ship as migrations.
+9. Dispute-resolution refunds (`resolveDispute`) post to the ledger but do not call the payment gateway, and `decideRefund` calls the gateway inside a DB transaction. For gateway-paid orders, finance refunds in the Safepay dashboard until dispute refunds go through `PaymentProvider.refund` outside the transaction.
+
+## 7. Roadmap (next phases)
+
+Phases 1–7, 10 and 11 of Part 41 are substantially done (see §3). Remaining work, in order:
+
+| Order | Phase | Scope | Exit check |
+|---|---|---|---|
+| A ✅ | Hardening (from 1) | SUPPORT role; shared rate limiting; `SUSPENDED` listing status; client-IP spoofing fix — migration `20261212133508`, 8 tests | Done 2026-12-12 |
+| B ✅ | **8 — Trust & Reputation** | `reputation_events` (append-only, idempotency key, policy version), scoped scores (account / buyer / vendor / provider), `trust_levels` config, `badge_assignments`, deterministic recompute in cron, admin pages, `components/brand/TrustBadge` on cards, product, store, offers, messages | Done 2026-12-12 — migrations `20261212135226`, `20261212135657`; 10 tests |
+| C ✅ | **9 — AI Support** | `AI` binding, configurable model, `/api/assistant` with server-side role resolution, ownership-checked tools (own orders/offers only), streaming, limits, `ai_usage_events`, escalation → support ticket, floating widget | Done 2026-12-12 — migration `20261212143726`; 19 tests |
+| D1 ✅ | 10 gaps | Admin Brands; Staff & Roles editor (DB-backed permissions) | Done 2026-12-12 — migrations `20261212154350`, `20261212154423`; 12 tests |
+| D2 ✅ | 11 | Live payment gateway + authenticated idempotent webhooks | Done 2026-12-12 — Safepay; migration `20261212173447`; 16 tests. Needs merchant secrets to go live |
+| E | 12 — Production hardening ✅ | Staging worker + Neon branch, backup/rollback runbook, CSP, a11y pass, analytics events | Release checklist **passed 2026-12-13**: backup `backup-pre-hardening-20261212-2037` (counts verified); 110/110 tests; staging deployed + rollback drill (≈10 s each way); analytics migration applied to production (additive, user/vendor counts unchanged); production e9e5091f (previous good: f18d6755); production smoke all ✓; viewport check 320–2560 px all ✓ (17 pages × 6 widths); hero video plays with zero CSP violations; log tail 846 requests, 0 × 5xx — 2 abandoned RSC prefetches right after cutover (one at 353 ms CPU: see tech debt 5) and the known email plan restriction |
+
+All schema changes are additive migrations, applied to a Neon branch first, then production after review.

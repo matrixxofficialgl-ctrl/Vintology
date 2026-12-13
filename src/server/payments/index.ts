@@ -1,5 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { safepay } from "./safepay";
 
 /**
  * Payment gateway abstraction. Checkout talks only to this interface; concrete
@@ -14,6 +15,29 @@ export interface PaymentIntentInput {
   currency: string;
   /** opaque token from the provider's hosted fields; never a PAN */
   paymentToken?: string;
+  /** hosted gateways: our payment row id, and where the provider sends the buyer back */
+  attemptId?: string;
+  returnUrl?: string;
+  cancelUrl?: string;
+}
+
+/** What the gateway itself says about a payment (server-to-server, never the browser). */
+export interface GatewayPaymentState {
+  state: "CAPTURED" | "PENDING" | "FAILED" | "REFUNDED";
+  amountMinor: number | null;
+  currency: string | null;
+}
+
+/** An authenticated webhook, reduced to what payment processing needs. */
+export interface WebhookEvent {
+  eventId: string;
+  type: string;
+  providerRef: string | null;
+  outcome: "succeeded" | "failed" | "refunded" | "other";
+  amountMinor: number | null;
+  currency: string | null;
+  /** minimal, non-sensitive fields kept in the inbox for support */
+  summary: Record<string, unknown>;
 }
 
 export interface PaymentIntentResult {
@@ -33,6 +57,16 @@ export interface PaymentProvider {
   deferred: boolean;
   createPayment(input: PaymentIntentInput): Promise<PaymentIntentResult>;
   refund(providerRef: string | null, amountMinor: number): Promise<{ ok: boolean; ref: string | null }>;
+  /** hosted gateways: the buyer is redirected to the provider to pay */
+  hosted?: boolean;
+  /** hosts we may redirect buyers to (open-redirect guard) */
+  checkoutHosts?: string[];
+  /** false when credentials are missing: the method is hidden and refuses payments */
+  isAvailable?: () => boolean;
+  /** returns null unless the request is authentically from the provider */
+  verifyWebhook?(rawBody: string, headers: Headers): Promise<WebhookEvent | null>;
+  /** authoritative status check used for reconciliation */
+  fetchPayment?(providerRef: string): Promise<GatewayPaymentState>;
 }
 
 const cod: PaymentProvider = {
@@ -84,15 +118,30 @@ const registry = new Map<string, PaymentProvider>();
 export function registerPaymentProvider(p: PaymentProvider) {
   registry.set(p.key, p);
 }
+registerPaymentProvider(safepay);
 registerPaymentProvider(cod);
 registerPaymentProvider(bankTransfer);
 if (process.env.NODE_ENV !== "production" || process.env.VT_ENABLE_SANDBOX_PAYMENTS === "1") registerPaymentProvider(sandboxCard);
-// Digital wallets / third-party gateways: implement PaymentProvider and register here.
+// Other wallets / gateways: implement PaymentProvider and register here.
 
+const usable = (p: PaymentProvider) => p.isAvailable?.() ?? true;
+
+/** A provider buyers may pay with now (configured, enabled). */
 export function paymentProvider(key: string): PaymentProvider | undefined {
+  const p = registry.get(key);
+  return p && usable(p) ? p : undefined;
+}
+
+/** Any registered provider, even if unconfigured: webhooks, reconciliation and refunds of existing payments. */
+export function registeredProvider(key: string): PaymentProvider | undefined {
   return registry.get(key);
 }
 
+/** Keys of redirect gateways (configured or not), for expiry and reconciliation. */
+export function hostedProviderKeys() {
+  return [...registry.values()].filter((p) => p.hosted).map((p) => p.key);
+}
+
 export function availablePaymentMethods() {
-  return [...registry.values()].map(({ key, label, description }) => ({ key, label, description }));
+  return [...registry.values()].filter(usable).map(({ key, label, description, hosted }) => ({ key, label, description, hosted: !!hosted }));
 }

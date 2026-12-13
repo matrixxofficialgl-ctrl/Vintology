@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { ActionForm, FieldError, SubmitButton } from "./action-form";
 import type { ActionResult } from "@/server/errors";
 import { cn } from "@/lib/utils";
@@ -25,13 +25,14 @@ const base = "w-full rounded-xl border border-line bg-white px-3 text-sm focus:b
 
 /** Declarative form for admin/seller/account settings. Server validates everything. */
 export function SimpleForm({ action, fields, hidden = {}, submit = "Save", resetOnSuccess, className, columns = 2, footer }: { action: Action; fields: FieldSpec[]; hidden?: Record<string, string>; submit?: string; resetOnSuccess?: boolean; className?: string; columns?: 1 | 2; footer?: ReactNode }) {
+  const uid = useId(); // unique per form, so several forms on one page don't share field ids
   return (
     <ActionForm action={action} resetOnSuccess={resetOnSuccess} className={cn("grid gap-4", columns === 2 && "sm:grid-cols-2", className)}>
       {Object.entries(hidden).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}
       {fields.map((f) => {
-        const id = `f-${f.name}`;
+        const id = `${uid}-${f.name}`;
         const dv = f.defaultValue === null || f.defaultValue === undefined ? undefined : String(f.defaultValue);
         if (f.type === "checkbox")
           return (

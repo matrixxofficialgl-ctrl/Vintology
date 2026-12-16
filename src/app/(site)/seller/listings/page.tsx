@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Package } from "lucide-react";
 import { SellerGate, VendorStatusBanner } from "@/components/seller/seller-gate";
 import { listVendorListings } from "@/server/services/listings";

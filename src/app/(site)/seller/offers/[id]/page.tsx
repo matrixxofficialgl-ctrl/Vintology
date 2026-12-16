@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { SellerGate } from "@/components/seller/seller-gate";
 import { OfferView } from "@/components/offers/offer-view";
 import { PageHeader } from "@/components/ui/primitives";

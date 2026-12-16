@@ -16,7 +16,7 @@ const generated = "src/generated/prisma/internal";
 const wasmStash = "prisma/.query_compiler_fast_bg.wasm";
 
 const src = readFileSync(schema, "utf8");
-const patched = src.replace(/provider = "prisma-client"\n(\s*)output\s*=\s*"..\/src\/generated\/prisma"/, (m, ws) => `${m}\n${ws}runtime  = "workerd"`);
+const patched = src.replace(/provider = "prisma-client"\r?\n(\s*)output\s*=\s*"..\/src\/generated\/prisma"/, (m, ws) => `${m}\n${ws}runtime  = "workerd"`);
 if (patched === src) throw new Error("Could not find the prisma-client generator block to patch");
 writeFileSync(workerdSchema, patched);
 

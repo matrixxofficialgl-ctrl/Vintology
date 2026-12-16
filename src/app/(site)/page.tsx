@@ -1,5 +1,5 @@
 import { trackView } from "@/server/services/analytics";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { BadgeCheck, Handshake, MessageCircle, ShieldCheck } from "lucide-react";

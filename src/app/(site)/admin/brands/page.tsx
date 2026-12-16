@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Gate } from "@/components/layout/gate";
 import { adminBrands } from "@/server/services/brands";
 import { brandActiveAction, brandDeleteAction, brandMergeAction, brandSaveAction } from "@/app/actions/admin";

@@ -19,7 +19,11 @@ export function LiveRefresh({ conversationId }: { conversationId: string }) {
 
 export function ScrollToBottom({ dep }: { dep: number }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => ref.current?.scrollIntoView({ block: "end" }), [dep]);
+  // Block body: scrollIntoView() returns a Promise in current Chrome; returning it from the
+  // effect would make React call it as a cleanup function and crash the page.
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: "end" });
+  }, [dep]);
   return <div ref={ref} />;
 }
 

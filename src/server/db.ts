@@ -13,15 +13,21 @@ function createClient(connectionString: string, perRequest: boolean) {
   return new PrismaClient({ adapter });
 }
 
-// ---- Cloudflare Workers: one client per request, keyed by the request's ExecutionContext.
-const perRequest = new WeakMap<object, PrismaClient>();
+// ---- Cloudflare Workers: one client per isolate (AUD-04).
+// Building a PrismaClient instantiates Prisma's ~3.4 MB WebAssembly query compiler. Doing
+// that on every request cost hundreds of ms of CPU per page and, on the Workers CPU limit,
+// produced Error 1102. The client is now reused for the life of the isolate. Sockets are
+// still never shared between requests: the pool closes each connection after one query
+// (maxUses: 1), so every query opens its own connection inside the request that runs it,
+// and Hyperdrive does the real pooling.
+const isolateClients = new Map<string, PrismaClient>();
 
 function requestClient(): PrismaClient {
-  const { env, ctx } = getCloudflareContext();
-  let client = perRequest.get(ctx);
+  const { connectionString } = getCloudflareContext().env.HYPERDRIVE;
+  let client = isolateClients.get(connectionString);
   if (!client) {
-    client = createClient(env.HYPERDRIVE.connectionString, true);
-    perRequest.set(ctx, client);
+    client = createClient(connectionString, true);
+    isolateClients.set(connectionString, client);
   }
   return client;
 }

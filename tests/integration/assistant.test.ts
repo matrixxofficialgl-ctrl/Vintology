@@ -5,6 +5,7 @@ import { loadActor } from "@/server/auth/actor";
 import {
   _test,
   buildAccountContext,
+  catalogueContext,
   escalateToHuman,
   FALLBACK,
   handleAssistantRequest,
@@ -270,5 +271,39 @@ describe("helpers", () => {
   it("loadActor stays the single source of roles", async () => {
     const u = await makeUser(["support"]);
     expect((await loadActor(u.userId))!.roles).toContain("support");
+  });
+});
+
+describe("catalogue context (AUD-02: product help without invented items)", () => {
+  it("returns live public listings that match the question, with exact prices and paths", async () => {
+    const seller = await makeVendor();
+    const { listing } = await makeListing(seller.vendor.id, { price: "12000.00", salePrice: "10500.00", bargain: { min: "9876.54", autoAccept: "11234.56" } });
+    const ctx = await catalogueContext("Can you recommend a leather jacket?");
+    expect(ctx.searchedFor).toEqual(expect.arrayContaining(["leather", "jacket"]));
+    expect(ctx.matches).toHaveLength(1);
+    expect(ctx.matches[0]).toMatchObject({ title: "Vintage Leather Jacket", path: `/product/${listing.slug}`, acceptsOffers: true });
+    expect(ctx.matches[0].price).toContain("10,500");
+    const json = JSON.stringify(ctx);
+    for (const secret of ["9876", "9,876", "11234", "11,234", "minAcceptable", "autoAccept"]) expect(json).not.toContain(secret);
+  });
+
+  it("never offers drafts, listings under review or stop-word-only questions", async () => {
+    const seller = await makeVendor();
+    await makeListing(seller.vendor.id, { status: "DRAFT" });
+    await makeListing(seller.vendor.id, { status: "PENDING_REVIEW" });
+    expect((await catalogueContext("leather jacket")).matches).toHaveLength(0);
+    expect(await catalogueContext("can you show me what you have?")).toEqual({ searchedFor: [], matches: [] });
+  });
+
+  it("puts the matches into the system prompt the model receives", async () => {
+    const seller = await makeVendor();
+    await makeListing(seller.vendor.id);
+    const { runner, calls } = fakeRunner();
+    const res = await ask(userMsg("any leather jackets?"), null, runner);
+    await res.text();
+    const system = calls[0].messages[0].content;
+    expect(system).toContain("CATALOGUE_MATCHES");
+    expect(system).toContain("Vintage Leather Jacket");
+    expect(system).toMatch(/only name, price or link specific items that appear in CATALOGUE_MATCHES/);
   });
 });

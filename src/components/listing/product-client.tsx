@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { Flag, Handshake, MessageCircle, Minus, Plus, Share2, ShoppingBag, X, Zap } from "lucide-react";
 import { toast } from "sonner";

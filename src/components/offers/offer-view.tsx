@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { TrustBadge } from "@/components/brand/trust-badge";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Clock, Handshake, Lock } from "lucide-react";
 import type { Actor } from "@/server/auth/actor";
 import { getOfferForParty } from "@/server/services/offers";

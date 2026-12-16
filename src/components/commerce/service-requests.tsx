@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Wrench } from "lucide-react";
 import type { Actor } from "@/server/auth/actor";
 import { listServiceRequests } from "@/server/services/engagement";

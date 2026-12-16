@@ -15,6 +15,9 @@ export const metadata: Metadata = {
   title: { default: "Vintology — Discover. Bargain. Buy. Sell.", template: "%s · Vintology" },
   description: "Vintology is a premium marketplace to discover, bargain, buy and sell — new and pre-loved products, classifieds, trusted stores and local services.",
   applicationName: "Vintology",
+  // Static file in /public (served by the CDN without running the Worker). As
+  // app/icon.png it was a Worker route costing ~170 ms CPU per request (AUD-04).
+  icons: { icon: [{ url: "/icon.png", type: "image/png" }], apple: "/icon.png" },
   openGraph: { type: "website", siteName: "Vintology", images: ["/brand/vintology-logo.png"] },
   twitter: { card: "summary_large_image" },
   alternates: { canonical: "/" },

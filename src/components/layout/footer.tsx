@@ -1,5 +1,6 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Logo } from "./logo";
+import { BUSINESS, BUSINESS_ADDRESS } from "@/domain/business";
 
 const COLS = [
   { title: "Marketplace", links: [["Shop all", "/search"], ["Categories", "/categories"], ["Classifieds", "/classifieds"], ["Services", "/services"], ["Deals", "/deals"], ["Bargain zone", "/bargain"], ["Stores", "/stores"]] },
@@ -36,6 +37,11 @@ export function Footer() {
         <div className="container-vt flex flex-col gap-2 py-5 text-xs sm:flex-row sm:justify-between">
           <p>© Vintology. All rights reserved.</p>
           <p>Payments protected · Verified sellers · Buyer protection on every order</p>
+        </div>
+        <div className="container-vt pb-5 text-xs">
+          <p>
+            <span className="text-gold-2">FBR registered</span> · Registration No. {BUSINESS.fbrRegistrationNo} ({BUSINESS.fbrStatus}) · {BUSINESS_ADDRESS}
+          </p>
         </div>
       </div>
     </footer>

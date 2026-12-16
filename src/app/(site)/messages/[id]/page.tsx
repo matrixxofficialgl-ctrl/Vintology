@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { TrustBadge } from "@/components/brand/trust-badge";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Suspense } from "react";
 import { ArrowLeft, Handshake, Package, ShieldAlert } from "lucide-react";
 import { requirePageActor } from "@/server/auth/session";

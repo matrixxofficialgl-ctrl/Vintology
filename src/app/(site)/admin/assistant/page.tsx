@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Gate } from "@/components/layout/gate";
 import { assistantUsage } from "@/server/services/assistant";
 import { assistantSettingsAction } from "@/app/actions/admin";

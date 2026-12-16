@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { SellerGate } from "@/components/seller/seller-gate";
 import { db } from "@/server/db";
 import { stockAction } from "@/app/actions/seller";

@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { SearchX } from "lucide-react";
+import Link from "@/components/ui/link";
+import { PackageOpen, SearchX } from "lucide-react";
 import { search } from "@/server/search";
 import { searchQuery, CONDITIONS, CONDITION_LABEL, type SearchQuery } from "@/schemas/listing";
 import { getActor } from "@/server/auth/session";
@@ -199,10 +199,28 @@ export async function BrowseResults({
           </div>
         )}
         <h2 className="sr-only">Results</h2>
-        {result.items.length === 0 ? (
+        {result.items.length === 0 && activeChips.length === 0 && !q.q ? (
+          // Nothing listed here at all (not a filter problem): say so plainly — AUD-03 asks
+          // for empty collections to be clearly marked, never padded with placeholder items.
+          <EmptyState
+            icon={<PackageOpen className="h-8 w-8" />}
+            title="No listings in this collection yet"
+            description="Sellers haven't listed anything here so far. Browse the wider marketplace, or be the first to sell in this category."
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Link href="/search" className={buttonClass("outline", "sm")}>
+                  Browse all listings
+                </Link>
+                <Link href="/sell" className={buttonClass("primary", "sm")}>
+                  Sell an item
+                </Link>
+              </div>
+            }
+          />
+        ) : result.items.length === 0 ? (
           <EmptyState
             icon={<SearchX className="h-8 w-8" />}
-            title="Nothing matches those filters"
+            title={q.q ? `No results for “${q.q}”` : "Nothing matches those filters"}
             description="Try removing a filter, widening the price range or searching a different term."
             action={
               <Link href={basePath} className={buttonClass("outline", "sm")}>

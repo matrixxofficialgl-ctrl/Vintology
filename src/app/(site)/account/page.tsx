@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Handshake, Heart, Package, Bell } from "lucide-react";
 import { Gate } from "@/components/layout/gate";
 import { db } from "@/server/db";

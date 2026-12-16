@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Gate } from "@/components/layout/gate";
 import { adminDashboard } from "@/server/services/admin";
 import { platformAnalytics } from "@/server/services/analytics";

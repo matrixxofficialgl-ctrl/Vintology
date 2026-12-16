@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ArrowRight, BadgeCheck, Handshake, Quote, ShieldCheck, Sparkles, Store, Users } from "lucide-react";
 import { ButtonLink } from "@/components/ui/primitives";
 import { Logo } from "@/components/layout/logo";
+import { BUSINESS_LOCATION } from "@/domain/business";
 
 export const metadata: Metadata = {
   title: "About Vintology — our story, mission and leadership",
@@ -122,7 +123,7 @@ export default function AboutPage() {
                   </div>
                 </div>
               </div>
-              <p className="mt-4 text-center text-xs text-ink-3">Karachi, Pakistan</p>
+              <p className="mt-4 text-center text-xs text-ink-3">{BUSINESS_LOCATION}</p>
             </div>
 
             <div>
@@ -159,7 +160,7 @@ export default function AboutPage() {
               <div className="mt-8 border-t border-line pt-6">
                 <p className="font-display text-2xl font-semibold">Syed Ali Hashim</p>
                 <p className="text-sm text-ink-3">Founder &amp; Chief Executive Officer, Vintology</p>
-                <p className="mt-1 text-xs text-ink-3">Karachi, Pakistan</p>
+                <p className="mt-1 text-xs text-ink-3">{BUSINESS_LOCATION}</p>
               </div>
             </div>
           </div>

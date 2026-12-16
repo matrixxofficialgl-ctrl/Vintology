@@ -1,4 +1,6 @@
 /** Static content pages. Legal pages are templates and must be reviewed by counsel before launch. */
+import { BUSINESS, BUSINESS_ADDRESS } from "@/domain/business";
+
 export type ContentPage = { title: string; eyebrow: string; description: string; legal?: boolean; sections: { h: string; p: string[] }[] };
 
 export const PAGES: Record<string, ContentPage> = {
@@ -20,6 +22,7 @@ export const PAGES: Record<string, ContentPage> = {
       { h: "Signed-in customers", p: ["The fastest way to reach us is a support request from your account (Account → Support). It keeps your order details attached so we can help quickly."] },
       { h: "Problems with an order", p: ["Open the order from Account → Orders. From there you can message the seller, request a return or open a dispute. Disputes are reviewed by our team within two business days."] },
       { h: "Business & partnerships", p: ["For partnership, press or bulk-seller enquiries, send a support request with the topic “Other” and our partnerships team will follow up."] },
+      { h: "Registered business", p: [`${BUSINESS.name} is registered with the Federal Board of Revenue (FBR), Pakistan. Registration No. ${BUSINESS.fbrRegistrationNo} (${BUSINESS.fbrStatus}).`, `Business address: ${BUSINESS_ADDRESS}.`] },
     ],
   },
   help: {

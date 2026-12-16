@@ -75,7 +75,7 @@ function SearchForm({ compact = false, className, initial }: Props & { initial: 
           list={listId}
           enterKeyHint="search"
           autoComplete="off"
-          className="h-full w-full min-w-0 bg-transparent text-[15px] text-ink caret-ink outline-none placeholder:text-ink-4 [&::-webkit-calendar-picker-indicator]:hidden"
+          className="h-full w-full min-w-0 bg-transparent text-[15px] text-ink caret-ink outline-none placeholder:text-ink-4 [&::-webkit-calendar-picker-indicator]:m-0 [&::-webkit-calendar-picker-indicator]:w-0 [&::-webkit-calendar-picker-indicator]:p-0 [&::-webkit-calendar-picker-indicator]:opacity-0"
         />
         <datalist id={listId}>
           {SUGGESTIONS.map((s) => (

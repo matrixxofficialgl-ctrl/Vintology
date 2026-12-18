@@ -54,6 +54,20 @@ Variables (not secret) are in `wrangler.jsonc`:
 
 ---
 
+### Google sign-in (Firebase)
+
+"Continue with Google" on /login and /register appears only when all four variables are set: FIREBASE_API_KEY, FIREBASE_AUTH_DOMAIN, FIREBASE_PROJECT_ID, FIREBASE_APP_ID. They are public web-app settings, not secrets, so they go in wrangler.jsonc "vars" (production and, separately, staging), never in source code. Setting FIREBASE_AUTH_DOMAIN also adds the Google sign-in sources to the Content Security Policy (cf/worker.mjs).
+
+One-time setup, done by the owner signed in to the Google account that will own the project:
+1. Firebase console: create a project, then Authentication > Sign-in method > enable Google.
+2. Authentication > Settings > Authorized domains: add vintology.shop and www.vintology.shop (and the staging workers.dev host for staging).
+3. Project settings > Your apps > add a Web app; copy apiKey, authDomain, projectId and appId into the four variables.
+4. Build, deploy, then sign in with a test Google account at 375 px and 1280 px and confirm a new shopper account is created.
+
+How it behaves: the server verifies each Firebase ID token itself (Google's keys, issuer, audience, expiry, Google provider, verified email, sign-in no older than 10 minutes) and then starts a normal Vintology session; Firebase keeps no session (in-memory only). A new Google user becomes a shopper with no password (they can set one with "Forgot password"). An existing account with the same email is linked. Staff accounts and accounts with two-step sign-in are refused and must use their password. Every link and Google sign-up is written to the audit log.
+
+To switch it off: clear FIREBASE_AUTH_DOMAIN (or any of the four) and redeploy.
+
 ## 2. Release checklist
 
 This is the Phase 12 exit gate. Copy it into the PR or release note and tick every line.

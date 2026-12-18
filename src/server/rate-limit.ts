@@ -59,6 +59,7 @@ export const store: RateLimitStore = (g.__vtRate ??= usePostgres ? new PostgresS
 
 export const LIMITS = {
   login: { limit: 10, windowMs: 15 * 60_000 },
+  googleSignIn: { limit: 10, windowMs: 15 * 60_000 },
   signup: { limit: 5, windowMs: 60 * 60_000 },
   passwordReset: { limit: 5, windowMs: 60 * 60_000 },
   offer: { limit: 20, windowMs: 60 * 60_000 },

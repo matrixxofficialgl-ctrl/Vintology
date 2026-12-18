@@ -9,18 +9,21 @@ const cloudflareBuild = process.env.VT_RUNTIME === "cloudflare";
 // On Cloudflare, cf/worker.mjs replaces it on every HTML response with a
 // stricter per-request nonce policy (no 'unsafe-inline' for scripts).
 // Keep the two in step.
+// Google sign-in (Firebase Auth popup), only when configured. Mirrors cf/worker.mjs.
+const firebaseAuthDomain = (process.env.FIREBASE_AUTH_DOMAIN ?? "").trim();
+const google = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(firebaseAuthDomain);
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}${google ? " https://apis.google.com" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self'" + (isDev ? " ws:" : ""),
+  "connect-src 'self'" + (isDev ? " ws:" : "") + (google ? " https://identitytoolkit.googleapis.com https://securetoken.googleapis.com" : ""),
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self' https://getsafepay.com https://sandbox.api.getsafepay.com",
   "object-src 'none'",
-  "frame-src 'none'",
+  google ? `frame-src https://${firebaseAuthDomain}` : "frame-src 'none'",
 ].join("; ");
 
 const securityHeaders = [

@@ -5,7 +5,8 @@ import { clientIp, createSession, destroySession, getActor, getSession } from "@
 import { requireActor } from "@/server/auth/actor";
 import * as auth from "@/server/services/auth";
 import { rateLimit } from "@/server/rate-limit";
-import { invalid, runAction, type ActionResult } from "@/server/errors";
+import { AppError, invalid, runAction, type ActionResult } from "@/server/errors";
+import { firebaseWebConfig, verifyFirebaseGoogleToken } from "@/server/auth/firebase";
 import { changePasswordSchema, forgotSchema, loginSchema, resetSchema, signupSchema } from "@/schemas/auth";
 import { bool, safeNext, str } from "@/lib/utils";
 
@@ -34,6 +35,20 @@ export async function loginAction(_: ActionResult<unknown> | null, fd: FormData)
     const userId = await auth.authenticate(input.email, input.password);
     await createSession(userId, input.remember);
     redirect(safeNext(str(fd, "next"), "/account"));
+  });
+}
+
+/** Google sign-in: verifies the Firebase ID token from the popup, then starts a normal Vintology session. */
+export async function googleSignInAction(idToken: string, next?: string) {
+  return runAction(async () => {
+    const config = firebaseWebConfig();
+    if (!config) throw new AppError("NOT_AVAILABLE", "Google sign-in is not available.", 404);
+    await rateLimit("googleSignIn", await clientIp());
+    if (typeof idToken !== "string" || !idToken) throw invalid("Google sign-in failed. Please try again.");
+    const identity = await verifyFirebaseGoogleToken(idToken, config.projectId);
+    const userId = await auth.signInWithGoogle(identity);
+    await createSession(userId, false);
+    redirect(safeNext(typeof next === "string" ? next : undefined, "/account"));
   });
 }
 

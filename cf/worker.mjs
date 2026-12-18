@@ -14,17 +14,31 @@ globalThis.__VT_PRISMA_QC_WASM = queryCompiler;
 // Pages must render per request for this (no prerendered HTML: see not-found.tsx).
 const FORM_TARGETS = "https://getsafepay.com https://sandbox.api.getsafepay.com"; // hosted checkout redirects
 
-function contentSecurityPolicy(nonce) {
+// Google sign-in (Firebase Auth popup): only when FIREBASE_AUTH_DOMAIN is set.
+// The popup helper loads Google's gapi script, frames the Firebase auth
+// domain and calls the Firebase Auth APIs. Allowed site-wide because client-side
+// navigation keeps the CSP of the first page a visitor loaded.
+function googleSignInSources(env) {
+  const domain = String(env.FIREBASE_AUTH_DOMAIN ?? "").trim();
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(domain)) return null;
+  return {
+    script: " https://apis.google.com",
+    connect: " https://identitytoolkit.googleapis.com https://securetoken.googleapis.com",
+    frame: ` https://${domain}`,
+  };
+}
+
+function contentSecurityPolicy(nonce, google) {
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}'`,
+    `script-src 'self' 'nonce-${nonce}'${google?.script ?? ""}`,
     "style-src 'self' 'unsafe-inline'", // React style attributes
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    "connect-src 'self'",
+    `connect-src 'self'${google?.connect ?? ""}`,
     "manifest-src 'self'",
     "worker-src 'self' blob:",
-    "frame-src 'none'",
+    google ? `frame-src${google.frame}` : "frame-src 'none'",
     "frame-ancestors 'none'",
     "object-src 'none'",
     "base-uri 'self'",
@@ -91,7 +105,7 @@ const worker = {
     }
 
     const nonce = newNonce();
-    const policy = contentSecurityPolicy(nonce);
+    const policy = contentSecurityPolicy(nonce, googleSignInSources(env));
     const headers = new Headers(request.headers);
     headers.set("content-security-policy", policy); // overwrites anything the client sent
     headers.delete("content-security-policy-report-only");

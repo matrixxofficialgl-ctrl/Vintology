@@ -3,6 +3,8 @@ import Link from "@/components/ui/link";
 import { Suspense } from "react";
 import { RegisterForm } from "@/components/auth/forms";
 import { safeNext } from "@/lib/utils";
+import { GoogleSignIn } from "@/components/auth/google-sign-in";
+import { firebaseWebConfig } from "@/server/auth/firebase";
 
 export const metadata: Metadata = { title: "Create your account", robots: { index: false } };
 
@@ -25,5 +27,12 @@ export default function RegisterPage(props: Props) {
 
 async function Body({ searchParams }: Props) {
   const sp = await searchParams;
-  return <RegisterForm initialIntent={sp.intent ?? "shopper"} next={sp.next ? safeNext(sp.next, "/account") : undefined} />;
+  const next = sp.next ? safeNext(sp.next, "/account") : undefined;
+  const google = firebaseWebConfig();
+  return (
+    <>
+      {google && <GoogleSignIn config={google} next={next} label="Sign up with Google" />}
+      <RegisterForm initialIntent={sp.intent ?? "shopper"} next={next} />
+    </>
+  );
 }

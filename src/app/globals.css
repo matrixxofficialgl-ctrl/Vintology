@@ -54,6 +54,16 @@
     from { background-position: -200% 0; }
     to { background-position: 200% 0; }
   }
+  --animate-loader-bar: loader-bar 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  @keyframes loader-bar {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(250%); }
+  }
+  --animate-loader-mark: loader-mark 1.8s ease-in-out infinite;
+  @keyframes loader-mark {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(0.94); opacity: 0.85; }
+  }
 }
 
 @layer base {

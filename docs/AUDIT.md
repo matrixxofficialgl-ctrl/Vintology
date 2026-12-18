@@ -116,6 +116,8 @@ Status: OPEN → IN PROGRESS → FIXED (code done, tested locally) → VERIFIED 
 
 **Release 2026-12-16 (owner-approved):** backup `backup-pre-phase-f-20261216-1611` (row counts verified); migration `20261213120000_fashion_categories` applied to production (20 rows, additive); 114/114 tests; production f7c5842d, then fe518265 (search-field arrow fix); rollback target e9e5091f; smoke all ✓ after each deploy (the first run right after cutover hit 15 CPU-limit 503s, re-run clean); FBR registration and Lahore business address shown in the footer, Contact and About pages. RELEASE STATUS: NOT READY while AUD-04 depends on the Workers Free CPU limit.
 
+**Release 2026-12-19 (owner-requested):** PR #4 (merge fc2324f). FBR registration number moved to the Contact page only; the footer shows the Lahore address and links to Contact (verified on live `/` and `/contact`). Branded loading screen (logo, wordmark, gold bar) for the site and sign-in areas; checked at 320/375/768/1280/1920/2560 with the production stylesheet, no overflow, motion respects reduced-motion. No database changes. Production a6565e37; rollback target fe518265. Smoke: first run after cutover 10 failures, re-run all ✓; production served Error 1102 again during follow-up checks on 2026-12-19. RELEASE STATUS: NOT READY while AUD-04 depends on the Workers Free CPU limit.
+
 ## 4. Acceptance scenarios (Part 38) today
 
 | # | Scenario | Status |

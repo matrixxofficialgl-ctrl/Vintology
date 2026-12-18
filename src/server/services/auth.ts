@@ -3,6 +3,7 @@ import { db, type Tx } from "@/server/db";
 import { AppError, conflict, invalid } from "@/server/errors";
 import { hashPassword, newToken, sha256, verifyPassword } from "@/server/auth/crypto";
 import type { Actor } from "@/server/auth/actor";
+import type { GoogleIdentity } from "@/server/auth/firebase";
 import { notifyUsers } from "./notifications";
 import { audit } from "./audit";
 import { kickOutbox } from "./outbox";
@@ -137,6 +138,72 @@ export async function authenticate(email: string, password: string) {
   if (user.status !== "ACTIVE" || user.deletedAt) throw new AppError("SUSPENDED", "This account is not active. Contact support.", 403);
   await db.user.update({ where: { id: user.id }, data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date() } });
   return user.id;
+}
+
+/**
+ * Google sign-in (verified Firebase ID token, see server/auth/firebase.ts).
+ * Returns the user id to start a session for.
+ *  - A Google account already linked to a user signs that user in.
+ *  - Otherwise, an existing account with the same (Google-verified) email is
+ *    linked, except staff accounts and accounts with two-step sign-in, which
+ *    keep signing in with their password.
+ *  - Otherwise a new shopper account is created (no password; the owner can set
+ *    one later with "Forgot password").
+ */
+export async function signInWithGoogle(g: GoogleIdentity) {
+  const linked = await db.oAuthAccount.findUnique({
+    where: { provider_providerAccountId: { provider: "google", providerAccountId: g.googleId } },
+    select: { userId: true },
+  });
+  const user = linked
+    ? await db.user.findUnique({ where: { id: linked.userId } })
+    : await db.user.findUnique({ where: { email: g.email } });
+
+  if (user) {
+    if (user.status !== "ACTIVE" || user.deletedAt) throw new AppError("SUSPENDED", "This account is not active. Contact support.", 403);
+    if (user.lockedUntil && user.lockedUntil > new Date()) {
+      throw new AppError("LOCKED", "Too many failed attempts. Try again in a few minutes or reset your password.", 423);
+    }
+    const staff = await db.userRole.findFirst({ where: { userId: user.id, role: { isStaff: true } }, select: { userId: true } });
+    if (staff || user.twoFactorEnabled) {
+      throw new AppError("PASSWORD_REQUIRED", "This account signs in with its email and password. Google sign-in is not available for it.", 403);
+    }
+    await db.$transaction(async (tx) => {
+      if (!linked) {
+        await tx.oAuthAccount.create({ data: { userId: user.id, provider: "google", providerAccountId: g.googleId } });
+        await audit(tx, { actorId: user.id, action: "auth.google_link", entityType: "user", entityId: user.id });
+      }
+      await tx.user.update({
+        where: { id: user.id },
+        data: { lastLoginAt: new Date(), failedLoginCount: 0, ...(user.emailVerifiedAt ? {} : { emailVerifiedAt: new Date() }) },
+      });
+    });
+    return user.id;
+  }
+
+  try {
+    const created = await db.$transaction(async (tx) => {
+      const u = await tx.user.create({
+        data: {
+          name: g.name,
+          email: g.email,
+          passwordHash: null,
+          emailVerifiedAt: new Date(),
+          lastLoginAt: new Date(),
+          profile: { create: { displayName: g.name } },
+          oauthAccounts: { create: { provider: "google", providerAccountId: g.googleId } },
+        },
+      });
+      await grantRole(tx, u.id, "shopper");
+      await audit(tx, { actorId: u.id, action: "auth.google_signup", entityType: "user", entityId: u.id });
+      return u;
+    });
+    return created.id;
+  } catch (e) {
+    // two first sign-ins racing on the same email/Google account
+    if (e && typeof e === "object" && "code" in e && (e as { code: unknown }).code === "P2002") throw conflict("Please try signing in with Google again.");
+    throw e;
+  }
 }
 
 export async function requestPasswordReset(email: string) {

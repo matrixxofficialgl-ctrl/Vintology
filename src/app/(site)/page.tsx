@@ -46,7 +46,7 @@ function Hero() {
               <SearchBar />
             </Suspense>
           </div>
-          <div className="mt-5 flex flex-wrap gap-2">
+          <div className="mt-5 flex flex-wrap gap-2 pb-20 sm:pb-0">
             {CATEGORY_TREE.slice(0, 6).map((c) => (
               <Link key={c.slug} href={`/category/${c.slug}`} className="rounded-full border border-white/15 px-3.5 py-1.5 text-sm text-paper/80 transition hover:border-gold hover:text-gold-2">
                 {c.name}

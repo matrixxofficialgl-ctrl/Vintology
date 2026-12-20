@@ -92,7 +92,7 @@ export async function ListingDetail({ params, kind }: { params: Promise<{ slug: 
   };
 
   return (
-    <div className="container-vt py-6">
+    <div className="container-vt py-6 pb-24 lg:pb-6">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <nav aria-label="Breadcrumb" className="mb-5 text-[13px] text-ink-4">
         <Link href="/" className="hover:text-ink">Home</Link>

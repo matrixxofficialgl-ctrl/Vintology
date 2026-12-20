@@ -11,7 +11,7 @@ export type Email = { to: string; subject: string; text: string };
 
 export const MAIL_FROM = { email: "no-reply@vintology.shop", name: "Vintology" };
 
-export const mailTransportAvailable = () => onCloudflare;
+export const mailTransportAvailable = () => onCloudflare || process.env.VT_RUNTIME === "aws";
 
 export async function sendEmail(mail: Email) {
   const { env } = getCloudflareContext();

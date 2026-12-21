@@ -58,4 +58,28 @@ class R2Storage implements Storage {
   }
 }
 
-export const storage: Storage = onCloudflare ? new R2Storage() : new LocalStorage();
+// AWS runtime: use S3 adapter when VT_RUNTIME=aws
+// Import is dynamic so the AWS SDK is never bundled into the Cloudflare Worker build.
+let _storage: Storage | null = null;
+
+async function resolveStorage(): Promise<Storage> {
+  if (_storage) return _storage;
+  if (onCloudflare) {
+    _storage = new R2Storage();
+  } else if (process.env.VT_RUNTIME === "aws") {
+    const { S3Storage } = await import("./aws/s3-storage");
+    _storage = new S3Storage();
+  } else {
+    _storage = new LocalStorage();
+  }
+  return _storage;
+}
+
+export const storage: Storage = new Proxy({} as Storage, {
+  get(_t, prop) {
+    return async (...args: unknown[]) => {
+      const s = await resolveStorage();
+      return (s[prop as keyof Storage] as Function)(...args);
+    };
+  },
+});

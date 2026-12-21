@@ -1,4 +1,5 @@
 "use server";
+import { verifyTurnstile } from "@/server/turnstile";
 
 import { redirect } from "next/navigation";
 import { clientIp, createSession, destroySession, getActor, getSession } from "@/server/auth/session";
@@ -13,6 +14,8 @@ import { bool, safeNext, str } from "@/lib/utils";
 export async function signupAction(_: ActionResult<unknown> | null, fd: FormData) {
   return runAction(async () => {
     await rateLimit("signup", await clientIp());
+    const turnstileToken = str(fd, "cf-turnstile-response");
+    if (!(await verifyTurnstile(turnstileToken, await clientIp()))) throw invalid("Please complete the security check.");
     const input = signupSchema.parse({
       name: str(fd, "name"),
       email: str(fd, "email"),
@@ -32,6 +35,8 @@ export async function loginAction(_: ActionResult<unknown> | null, fd: FormData)
   return runAction(async () => {
     const input = loginSchema.parse({ email: str(fd, "email"), password: fd.get("password"), remember: bool(fd, "remember") });
     await rateLimit("login", `${await clientIp()}:${input.email}`);
+    const loginTurnstile = str(fd, "cf-turnstile-response");
+    if (!(await verifyTurnstile(loginTurnstile, await clientIp()))) throw invalid("Please complete the security check.");
     const userId = await auth.authenticate(input.email, input.password);
     await createSession(userId, input.remember);
     redirect(safeNext(str(fd, "next"), "/account"));

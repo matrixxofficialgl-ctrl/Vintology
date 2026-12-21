@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "infra/aws-staging", "feature/**", "fix/**"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  ci:
+    name: Lint, typecheck, build, audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Security audit (production deps)
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true   # report but do not fail CI on advisory-only issues
+
+      - name: Production build (Node runtime, no Cloudflare bindings)
+        run: npm run build
+        env:
+          NODE_ENV: production
+          VT_RUNTIME: node
+          DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci"
+          APP_URL: "http://localhost:3000"
+          # Public env vars required at build time (safe placeholder values for CI)
+          # These are checked with optional chaining / fallbacks in the code, so
+          # the build succeeds without real values and no features are exposed.
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ""
+          NEXT_PUBLIC_CF_ANALYTICS_TOKEN: ""
+          FIREBASE_API_KEY: ""
+          FIREBASE_AUTH_DOMAIN: ""
+          FIREBASE_PROJECT_ID: ""
+          FIREBASE_APP_ID: ""

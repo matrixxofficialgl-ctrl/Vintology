@@ -225,3 +225,91 @@ export async function staffRoleAction(_: Prev, fd: FormData) {
 export async function paymentReviewResolveAction(_: Prev, fd: FormData) {
   return runAction(async () => payments.resolvePaymentReview(await actor(), String(fd.get("paymentId")), str(fd, "note") ?? ""), "Marked as handled.");
 }
+
+// ------------------------------------------------------------------ tags (admin server actions)
+
+import * as tags from "@/server/services/tags";
+import * as labels from "@/server/services/customer-labels";
+
+export async function createTagAction(_: Prev, fd: FormData) {
+  return runAction(async () => {
+    return tags.createTag(await actor(), {
+      name: String(fd.get("name")),
+      slug: String(fd.get("slug")),
+      color: str(fd, "color") ?? null,
+      description: str(fd, "description") ?? null,
+      sortOrder: Number(fd.get("sortOrder") ?? 0),
+    });
+  }, "Tag created.");
+}
+
+export async function updateTagAction(_: Prev, fd: FormData) {
+  return runAction(async () => {
+    return tags.updateTag(await actor(), String(fd.get("tagId")), {
+      name: str(fd, "name") ?? undefined,
+      slug: str(fd, "slug") ?? undefined,
+      color: str(fd, "color") ?? null,
+      description: str(fd, "description") ?? null,
+      sortOrder: fd.get("sortOrder") != null ? Number(fd.get("sortOrder")) : undefined,
+      isActive: fd.get("isActive") === "true",
+    });
+  }, "Tag updated.");
+}
+
+export async function deleteTagAction(_: Prev, fd: FormData) {
+  return runAction(async () => {
+    await tags.deleteTag(await actor(), String(fd.get("tagId")), fd.get("force") === "true");
+  }, "Tag deleted.");
+}
+
+export async function setListingTagsAction(_: Prev, fd: FormData) {
+  return runAction(async () => {
+    const tagIds = fd.getAll("tagIds").map(String).filter(Boolean);
+    await tags.setListingTags(await actor(), String(fd.get("listingId")), tagIds);
+  }, "Tags updated.");
+}
+
+export async function customerAccountStatsAction() {
+  return runAction(async () => admin.customerAccountStats(await actor()));
+}
+
+export async function taggedProductStatsAction() {
+  return runAction(async () => admin.taggedProductStats(await actor()));
+}
+
+// ------------------------------------------------------------------ customer labels (admin server actions)
+
+export async function createLabelAction(_: Prev, fd: FormData) {
+  return runAction(async () => {
+    return labels.createLabel(await actor(), {
+      name: String(fd.get("name")),
+      slug: String(fd.get("slug")),
+      color: str(fd, "color") ?? null,
+      description: str(fd, "description") ?? null,
+    });
+  }, "Label created.");
+}
+
+export async function updateLabelAction(_: Prev, fd: FormData) {
+  return runAction(async () => {
+    return labels.updateLabel(await actor(), String(fd.get("labelId")), {
+      name: str(fd, "name") ?? undefined,
+      slug: str(fd, "slug") ?? undefined,
+      color: str(fd, "color") ?? null,
+      description: str(fd, "description") ?? null,
+      isActive: fd.get("isActive") === "true",
+    });
+  }, "Label updated.");
+}
+
+export async function assignLabelAction(_: Prev, fd: FormData) {
+  return runAction(async () => {
+    await labels.assignLabel(await actor(), String(fd.get("userId")), String(fd.get("labelId")), str(fd, "note") ?? undefined);
+  }, "Label assigned.");
+}
+
+export async function removeLabelAction(_: Prev, fd: FormData) {
+  return runAction(async () => {
+    await labels.removeLabel(await actor(), String(fd.get("userId")), String(fd.get("labelId")));
+  }, "Label removed.");
+}

@@ -64,8 +64,7 @@
       "vars": {
         "APP_URL": "https://vintology-staging.matrixxglobalstaging.workers.dev",
         "VT_RUNTIME": "cloudflare",
-        "VT_ENV": "staging",
-        "VT_ENABLE_SANDBOX_PAYMENTS": "1"
+        "VT_ENV": "staging"
       }
     }
   }

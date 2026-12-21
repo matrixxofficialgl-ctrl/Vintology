@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Briefcase, Eye, EyeOff, ShoppingBag, Store, Wrench } from "lucide-react";
 import { ActionForm, FieldError, SubmitButton } from "@/components/ui/action-form";
 import { forgotPasswordAction, loginAction, resetPasswordAction, signupAction, verifyEmailAction } from "@/app/actions/auth";
+import { TurnstileWidget } from "@/components/security/turnstile-widget";
 import { cn } from "@/lib/utils";
 
 const input = "h-12 w-full rounded-xl border border-line bg-white px-4 text-[15px] focus:border-gold focus:outline-none";
@@ -36,6 +37,17 @@ function PasswordField({ name = "password", label = "Password", autoComplete = "
   );
 }
 
+/** Turnstile challenge plus the hidden field the server action verifies. */
+function TurnstileField({ action }: { action: string }) {
+  const [token, setToken] = useState("");
+  return (
+    <div>
+      <TurnstileWidget action={action} onSuccess={setToken} onError={() => setToken("")} onExpire={() => setToken("")} />
+      <input type="hidden" name="cf-turnstile-response" value={token} />
+    </div>
+  );
+}
+
 export function LoginForm({ next }: { next?: string }) {
   return (
     <ActionForm action={loginAction} successToast={false} className="space-y-4">
@@ -48,6 +60,7 @@ export function LoginForm({ next }: { next?: string }) {
         </label>
         <Link href="/forgot-password" className="text-gold-ink hover:underline">Forgot password?</Link>
       </div>
+      <TurnstileField action="login" />
       <SubmitButton size="lg" className="w-full" pendingText="Signing in…">Sign in</SubmitButton>
     </ActionForm>
   );
@@ -93,6 +106,7 @@ export function RegisterForm({ initialIntent, next }: { initialIntent: string; n
       </label>
       <FieldError name="acceptTerms" />
       {needsStore && <p className="rounded-xl bg-info-wash p-3 text-[13px] text-info">Business and service accounts are reviewed before going live. You can prepare listings in the meantime.</p>}
+      <TurnstileField action="signup" />
       <SubmitButton size="lg" className="w-full" pendingText="Creating account…">Create account</SubmitButton>
     </ActionForm>
   );
@@ -104,6 +118,7 @@ export function ForgotForm() {
   return (
     <ActionForm action={forgotPasswordAction} onSuccess={() => setSent(true)} successToast={false} className="space-y-4">
       <Text name="email" label="Email" type="email" autoComplete="email" required autoFocus />
+      <TurnstileField action="forgot-password" />
       <SubmitButton size="lg" className="w-full">Send reset link</SubmitButton>
     </ActionForm>
   );

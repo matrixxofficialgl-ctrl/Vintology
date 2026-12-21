@@ -79,6 +79,13 @@ export default $config({
         FIREBASE_PROJECT_ID: new sst.Secret("FirebaseProjectId").value,
         FIREBASE_APP_ID: new sst.Secret("FirebaseAppId").value,
 
+        // Cloudflare Turnstile (Phase 6D)
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: new sst.Secret("TurnstileSiteKey").value,
+        TURNSTILE_SECRET_KEY: new sst.Secret("TurnstileSecretKey").value,
+
+        // Cloudflare Web Analytics (Phase 6E — public token)
+        NEXT_PUBLIC_CF_ANALYTICS_TOKEN: new sst.Secret("CfAnalyticsToken").value,
+
         // Safepay sandbox
         SAFEPAY_ENV: "sandbox",
         SAFEPAY_API_KEY: new sst.Secret("SafepayApiKey").value,

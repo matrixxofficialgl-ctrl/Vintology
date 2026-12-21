@@ -1,6 +1,6 @@
 import { db } from "@/server/db";
 import { loadActor, type Actor } from "@/server/auth/actor";
-import { seedCategories, seedPlatformDefaults, seedRbac } from "../../prisma/seed-lib";
+import { seedCategories, seedPlatformDefaults, seedRbac, seedTagsAndLabels } from "../../prisma/seed-lib";
 import type { RoleKey } from "@/domain/permissions";
 import type { ListingKind, VendorStatus, VendorType, VerificationStatus } from "@/generated/prisma/client";
 import { randomUUID } from "node:crypto";
@@ -13,6 +13,7 @@ export async function resetDb() {
   await seedRbac(db, { reset: true });
   categoryIds = await seedCategories(db);
   await seedPlatformDefaults(db);
+  await seedTagsAndLabels(db);
 }
 
 export const cat = (slug: string) => categoryIds[slug];

@@ -58,3 +58,36 @@ export async function seedPlatformDefaults(db: PrismaClient) {
   await db.vendorPlan.upsert({ where: { key: "starter" }, create: { key: "starter", name: "Starter", monthlyPrice: "0", features: { listings: 50 } }, update: {} });
   await db.vendorPlan.upsert({ where: { key: "pro" }, create: { key: "pro", name: "Pro Seller", monthlyPrice: "2999", features: { listings: 1000, promotedStore: true } }, update: {} });
 }
+
+const STANDARD_TAGS = [
+  { slug: "new-arrival", name: "New Arrival", color: "#22c55e", sortOrder: 1 },
+  { slug: "best-seller", name: "Best Seller", color: "#f59e0b", sortOrder: 2 },
+  { slug: "trending", name: "Trending", color: "#8b5cf6", sortOrder: 3 },
+  { slug: "featured", name: "Featured", color: "#b8924a", sortOrder: 4 },
+  { slug: "sale", name: "Sale", color: "#ef4444", sortOrder: 5 },
+  { slug: "premium", name: "Premium", color: "#0f0e0c", sortOrder: 6 },
+  { slug: "seasonal", name: "Seasonal", color: "#06b6d4", sortOrder: 7 },
+  { slug: "organic", name: "Organic", color: "#84cc16", sortOrder: 8 },
+] as const;
+
+const STANDARD_LABELS = [
+  { slug: "vip", name: "VIP", color: "#b8924a" },
+  { slug: "regular", name: "Regular", color: "#6b7280" },
+  { slug: "new-customer", name: "New Customer", color: "#22c55e" },
+  { slug: "wholesale", name: "Wholesale", color: "#3b82f6" },
+  { slug: "restricted", name: "Restricted", color: "#ef4444" },
+] as const;
+
+/**
+ * Standard tags and customer labels. The migration seeds them once, but test
+ * resets truncate every table, so the seed must be repeatable from code too.
+ * Additive only: existing rows (and admin edits) are left untouched.
+ */
+export async function seedTagsAndLabels(db: PrismaClient) {
+  for (const tag of STANDARD_TAGS) {
+    await db.tag.upsert({ where: { slug: tag.slug }, create: { ...tag }, update: {} });
+  }
+  for (const label of STANDARD_LABELS) {
+    await db.customerLabel.upsert({ where: { slug: label.slug }, create: { ...label }, update: {} });
+  }
+}

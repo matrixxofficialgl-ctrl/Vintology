@@ -17,7 +17,7 @@ The rule throughout: **back up first, change staging before production, and veri
 | Uploads | R2 `vintology-uploads` | R2 `vintology-uploads-staging` | `public/uploads` |
 | Email | Cloudflare Email Service | **none** (nothing is ever sent) | `/dev/mailbox` |
 | AI assistant | Workers AI | none (assistant shows as unavailable) | Workers AI (remote) |
-| Cards | Safepay once its secrets are set | sandbox test card (`VT_ENABLE_SANDBOX_PAYMENTS=1`) | sandbox test card |
+| Cards | Safepay once its secrets are set | sandbox test card (`VT_ENV=staging`) | sandbox test card |
 | Cron | every minute | hourly | `npm run jobs` |
 | Indexing | indexable | `X-Robots-Tag: noindex`; optional password (below) | n/a |
 

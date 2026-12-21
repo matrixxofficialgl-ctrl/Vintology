@@ -78,7 +78,7 @@ npx wrangler secret put SAFEPAY_SECRET_KEY --env staging
 npx wrangler secret put SAFEPAY_WEBHOOK_SECRET --env staging
 ```
 
-The staging wrangler.jsonc already has VT_ENABLE_SANDBOX_PAYMENTS=1 set, which
+The staging wrangler.jsonc already has VT_ENV=staging set, which
 makes the dev sandbox card available even without Safepay keys.
 
 ## Status

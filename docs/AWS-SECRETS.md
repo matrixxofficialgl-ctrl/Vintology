@@ -3,69 +3,65 @@
 ## How SST manages secrets
 
 SST v3 stores secrets in AWS SSM Parameter Store under `/sst/vintology/aws-staging/<name>`.
-They are injected as environment variables at Lambda runtime — never committed to git.
+They are injected as environment variables at Lambda runtime -- never committed to git.
 
-## Set secrets before first deploy
+## Set all 11 secrets before first deploy
 
-Run these once (replace `...` with real values):
+See docs/AWS-SETUP-RUNBOOK.md for the full sequence including OIDC and Neon setup.
+
+Quick reference -- run these once from C:\Users\Lenovo\Vintology:
 
 ```bash
-npx sst secret set DatabaseUrl "postgresql://..." --stage aws-staging
-npx sst secret set FirebaseApiKey "..." --stage aws-staging
-npx sst secret set FirebaseAuthDomain "..." --stage aws-staging
-npx sst secret set FirebaseProjectId "..." --stage aws-staging
-npx sst secret set FirebaseAppId "..." --stage aws-staging
-npx sst secret set SafepayApiKey "..." --stage aws-staging
-npx sst secret set SafepaySecretKey "..." --stage aws-staging
-npx sst secret set SafepayWebhookSecret "..." --stage aws-staging
+npx sst secret set DatabaseUrl      "postgresql://..."  --stage aws-staging
+npx sst secret set FirebaseApiKey   "AIza..."           --stage aws-staging
+npx sst secret set FirebaseAuthDomain "x.firebaseapp.com" --stage aws-staging
+npx sst secret set FirebaseProjectId "your-project-id" --stage aws-staging
+npx sst secret set FirebaseAppId    "1:...:web:..."     --stage aws-staging
+npx sst secret set TurnstileSiteKey "1x000...AA"        --stage aws-staging
+npx sst secret set TurnstileSecretKey "1x000...AA"      --stage aws-staging
+npx sst secret set CfAnalyticsToken ""                  --stage aws-staging
+npx sst secret set SafepayApiKey    "sec_..."           --stage aws-staging
+npx sst secret set SafepaySecretKey "..."               --stage aws-staging
+npx sst secret set SafepayWebhookSecret "..."           --stage aws-staging
 ```
+
+Use Cloudflare Turnstile test keys for staging:
+- sitekey:  1x00000000000000000000AA
+- secret:   1x0000000000000000000000000000000AA
+
+Use Safepay sandbox keys -- never production merchant keys on staging.
 
 ## Get the Neon staging connection string
 
 ```bash
-npx neonctl connection-string staging --project-id ancient-pond-22925736
+npx neonctl connection-string staging --project-id ancient-pond-22925736 --pooled
 ```
 
 If the staging branch does not exist yet:
 ```bash
 npx neonctl branches create --name staging --project-id ancient-pond-22925736
+```
+
+Apply migrations to staging (never to production):
+```bash
 DATABASE_URL="$STAGING_URL" npx prisma migrate deploy
 ```
+
+## SES sandbox
+
+SES is in sandbox mode. Verify at least one recipient address before testing email:
+
+```bash
+aws sesv2 create-email-identity \
+  --email-address your@email.com \
+  --profile vintology --region ap-southeast-2
+```
+
+Verify vintology.shop as a sending identity and add the CNAME DKIM records to Cloudflare DNS.
 
 ## Verify no secrets in git
 
 ```bash
-git log --all --full-history -- .env* "**/*.env"
-git grep -r "sk_" --  # should return nothing
+git log --all --full-history -- .env*
+# Should show nothing -- .env files are git-ignored
 ```
-
-## Rotate a secret
-
-```bash
-npx sst secret set DatabaseUrl "new-connection-string" --stage aws-staging
-npx sst deploy --stage aws-staging   # redeploys with new value
-```
-
-## SES sandbox note
-
-SES is in sandbox mode. Before email sends work, verify an address:
-
-```bash
-aws sesv2 create-email-identity --email-address your@email.com \
-  --profile vintology --region ap-southeast-2
-```
-
-Then click the verification link in the email AWS sends.
-Request production SES access via AWS Console → SES → Account dashboard when ready.
-
-## IAM permissions used by SST bootstrap
-
-SST creates an SST bootstrap stack with minimal IAM. It uses:
-- S3: GetObject, PutObject, ListBucket (on the SST state bucket only)
-- CloudFormation: Create/Update/Delete stacks
-- Lambda: Create/Update functions
-- CloudFront: Create/Update distributions
-- SSM: GetParameter, PutParameter (under /sst/vintology/ prefix only)
-- IAM: PassRole (to Lambda execution role)
-
-No VPC, no NAT Gateway, no RDS, no Elastic IP are created.

@@ -1,10 +1,11 @@
-import { allowedTransitions, ORDER_STATUS_LABEL, type OrderStatus, type OrderActor } from "@/domain/order-state";
+import { paymentAwareTransitions, ORDER_STATUS_LABEL, type OrderStatus, type OrderActor } from "@/domain/order-state";
 import { vendorOrderAction } from "@/app/actions/seller";
 import { adminOrderAction } from "@/app/actions/admin";
 import { ActionButton } from "@/components/ui/action-button";
 import { SimpleForm } from "@/components/ui/simple-form";
 
 const VERB: Partial<Record<OrderStatus, string>> = {
+  PAID: "Mark bank payment received",
   CONFIRMED: "Confirm order",
   PROCESSING: "Start processing",
   READY_TO_SHIP: "Ready to ship",
@@ -17,9 +18,9 @@ const VERB: Partial<Record<OrderStatus, string>> = {
 };
 
 /** Transition buttons for a vendor order, driven by the shared state machine. */
-export function VendorOrderActions({ id, status, deliveryMethod, as = "SELLER" }: { id: string; status: OrderStatus; deliveryMethod: string; as?: OrderActor }) {
+export function VendorOrderActions({ id, status, deliveryMethod, paymentMethod, as = "SELLER" }: { id: string; status: OrderStatus; deliveryMethod: string; paymentMethod: string; as?: OrderActor }) {
   const action = as === "ADMIN" ? adminOrderAction : vendorOrderAction;
-  const next = allowedTransitions(status, as).filter((s) => s !== "DISPUTED");
+  const next = paymentAwareTransitions(status, as, paymentMethod).filter((s) => s !== "DISPUTED");
   if (!next.length) return <p className="text-sm text-ink-4">No actions available.</p>;
   return (
     <div className="space-y-3">

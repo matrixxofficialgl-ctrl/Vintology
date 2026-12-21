@@ -90,6 +90,7 @@ model User {
   refundsDecided     Refund[]
   orderStatusChanges OrderStatusHistory[]
   couponRedemptions  CouponRedemption[]
+  labelAssignments   CustomerLabelAssignment[]
 
   @@index([status])
   @@map("users")
@@ -512,6 +513,7 @@ model Listing {
   views             RecentlyViewed[]
   conversations     Conversation[]
   promotions        Promotion[]
+  tags              ListingTag[]
   serviceRequests   ServiceRequest[]
 
   @@index([status, kind, createdAt])
@@ -1774,4 +1776,81 @@ model AnalyticsSalt {
   createdAt DateTime @default(now())
 
   @@map("analytics_salts")
+}
+
+// ---------------------------------------------------------------------
+// Product Tag System  (Phase: tags & customer labels)
+// Tags are admin-managed labels attached to listings (New Arrival, Sale, etc.)
+// A listing can have many tags; a tag can be on many listings.
+// ---------------------------------------------------------------------
+
+model Tag {
+  id          String       @id @default(cuid())
+  slug        String       @unique   // url-safe, e.g. "new-arrival"
+  name        String                 // display name, e.g. "New Arrival"
+  color       String?                // optional hex badge colour, e.g. "#b8924a"
+  description String?
+  sortOrder   Int          @default(0)
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  createdById String?
+  listings    ListingTag[]
+
+  @@index([isActive, sortOrder])
+  @@map("tags")
+}
+
+/// Explicit join table so we can index and query efficiently.
+model ListingTag {
+  listingId   String
+  tagId       String
+  assignedAt  DateTime @default(now())
+  assignedById String?
+  listing     Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  tag         Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([listingId, tagId])
+  @@index([tagId])
+  @@map("listing_tags")
+}
+
+// ---------------------------------------------------------------------
+// Customer Classification / Labels
+// Separate from auth roles and verification status.
+// Only admins can assign labels; every change is audited.
+// ---------------------------------------------------------------------
+
+/// The label definitions (created/edited by admins).
+model CustomerLabel {
+  id          String                @id @default(cuid())
+  slug        String                @unique   // e.g. "vip", "wholesale"
+  name        String                           // display name, e.g. "VIP"
+  color       String?
+  description String?
+  isActive    Boolean               @default(true)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  assignments CustomerLabelAssignment[]
+
+  @@index([isActive])
+  @@map("customer_labels")
+}
+
+/// Assignment of a label to a user. Only admins can write this table.
+model CustomerLabelAssignment {
+  userId      String
+  labelId     String
+  assignedAt  DateTime @default(now())
+  assignedById String                   // actor who assigned it (always a staff user)
+  removedAt   DateTime?
+  removedById String?
+  note        String?
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label       CustomerLabel @relation(fields: [labelId], references: [id], onDelete: Cascade)
+
+  @@id([userId, labelId])
+  @@index([labelId])
+  @@index([userId])
+  @@map("customer_label_assignments")
 }

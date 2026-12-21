@@ -34,6 +34,7 @@ export const publicListingSelect = {
   vendor: {
     select: { id: true, verificationStatus: true, trustLevel: true, trustBadges: true, type: true, store: { select: { slug: true, name: true } } },
   },
+  tags: { select: { tag: { select: { id: true, slug: true, name: true, color: true } } }, orderBy: { tag: { sortOrder: "asc" } } },
 } satisfies Prisma.ListingSelect;
 
 export type PublicListingCard = Prisma.ListingGetPayload<{ select: typeof publicListingSelect }>;

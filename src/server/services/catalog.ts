@@ -244,3 +244,56 @@ export async function listBrands() {
 export async function allCategoriesFlat() {
   return db.category.findMany({ where: { isActive: true }, orderBy: [{ depth: "asc" }, { sortOrder: "asc" }], select: { id: true, name: true, parentId: true, depth: true, slug: true } });
 }
+
+// ------------------------------------------------------------------ tag-filtered catalog
+
+/**
+ * Paginated listings filtered by one or more tag slugs (AND logic by default).
+ * Used by the /tag/[slug] page and admin tag stats.
+ */
+export async function listingsByTags(
+  tagSlugs: string[],
+  opts: { page?: number; perPage?: number; logic?: "AND" | "OR" } = {},
+) {
+  const { page = 1, perPage = 24, logic = "OR" } = opts;
+  if (tagSlugs.length === 0) return { listings: [], total: 0, page, perPage, pages: 0 };
+
+  const tags = await db.tag.findMany({ where: { slug: { in: tagSlugs }, isActive: true }, select: { id: true, name: true, slug: true, color: true } });
+  if (tags.length === 0) return { listings: [], total: 0, page, perPage, pages: 0 };
+
+  const tagIds = tags.map((t) => t.id);
+
+  // Build filter: OR = any tag matches, AND = all tags match
+  const tagFilter =
+    logic === "AND"
+      ? tagIds.map((id) => ({ tags: { some: { tagId: id } } }))
+      : [{ tags: { some: { tagId: { in: tagIds } } } }];
+
+  const where: import("@/generated/prisma/client").Prisma.ListingWhereInput = {
+    AND: [PUBLIC_LISTING_WHERE, { AND: tagFilter }],
+  };
+
+  const [total, listings] = await Promise.all([
+    db.listing.count({ where }),
+    db.listing.findMany({
+      where,
+      orderBy: [{ publishedAt: "desc" }],
+      skip: (page - 1) * perPage,
+      take: perPage,
+      select: publicListingSelect,
+    }),
+  ]);
+
+  return { tags, listings, total, page, perPage, pages: Math.ceil(total / perPage) };
+}
+
+/**
+ * Include tags in a listing detail fetch (used by getListingBySlug to surface badge data).
+ */
+export async function getListingTags(listingId: string) {
+  return db.listingTag.findMany({
+    where: { listingId },
+    orderBy: { tag: { sortOrder: "asc" } },
+    select: { tag: { select: { id: true, slug: true, name: true, color: true } } },
+  });
+}

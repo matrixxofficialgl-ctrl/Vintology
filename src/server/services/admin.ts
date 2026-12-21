@@ -355,3 +355,60 @@ export async function broadcast(actor: Actor, title: string, body: string) {
   return users.length;
 }
 
+
+// ------------------------------------------------------------------ customer account stats (Requirement 9: verified/pending breakdown)
+
+/**
+ * Verification and status breakdown for the admin dashboard.
+ * Returns actual DB counts, never mock data.
+ */
+export async function customerAccountStats(actor: Actor) {
+  requirePermission(actor, "admin.dashboard");
+  const [
+    total,
+    emailVerified,
+    emailUnverified,
+    suspended,
+    deactivated,
+    lastDay,
+    lastWeek,
+  ] = await Promise.all([
+    db.user.count({ where: { deletedAt: null } }),
+    db.user.count({ where: { deletedAt: null, emailVerifiedAt: { not: null } } }),
+    db.user.count({ where: { deletedAt: null, emailVerifiedAt: null } }),
+    db.user.count({ where: { deletedAt: null, status: "SUSPENDED" } }),
+    db.user.count({ where: { deletedAt: null, status: "DEACTIVATED" } }),
+    db.user.count({ where: { deletedAt: null, createdAt: { gt: new Date(Date.now() - 86_400_000) } } }),
+    db.user.count({ where: { deletedAt: null, createdAt: { gt: new Date(Date.now() - 7 * 86_400_000) } } }),
+  ]);
+  return {
+    total,
+    emailVerified,
+    emailUnverified,
+    pendingVerification: emailUnverified, // alias used in dashboard UI
+    suspended,
+    deactivated,
+    active: total - suspended - deactivated,
+    newLastDay: lastDay,
+    newLastWeek: lastWeek,
+  };
+}
+
+// ------------------------------------------------------------------ tagged product stats
+
+export async function taggedProductStats(actor: Actor) {
+  requirePermission(actor, "admin.dashboard");
+  const tags = await db.tag.findMany({
+    where: { isActive: true },
+    orderBy: { sortOrder: "asc" },
+    select: {
+      id: true, name: true, slug: true, color: true,
+      _count: { select: { listings: { where: { listing: { status: "ACTIVE", deletedAt: null } } } } },
+    },
+  });
+  const taggedListings = await db.listing.count({
+    where: { status: "ACTIVE", deletedAt: null, tags: { some: {} } },
+  });
+  const totalActive = await db.listing.count({ where: { status: "ACTIVE", deletedAt: null } });
+  return { tags: tags.map((t) => ({ ...t, activeListings: t._count.listings })), taggedListings, totalActive };
+}

@@ -28,17 +28,19 @@ function googleSignInSources(env) {
   };
 }
 
-function contentSecurityPolicy(nonce, google) {
+function contentSecurityPolicy(nonce, google, turnstile) {
+  const ts = turnstile ? " https://challenges.cloudflare.com" : "";
+  const frameSources = `${google?.frame ?? ""}${ts}`;
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}'${google?.script ?? ""}`,
+    `script-src 'self' 'nonce-${nonce}'${google?.script ?? ""}${ts}`,
     "style-src 'self' 'unsafe-inline'", // React style attributes
-    "img-src 'self' data: blob:",
+    `img-src 'self' data: blob:${ts}`,
     "font-src 'self' data:",
-    `connect-src 'self'${google?.connect ?? ""}`,
+    `connect-src 'self'${google?.connect ?? ""}${ts}`,
     "manifest-src 'self'",
     "worker-src 'self' blob:",
-    google ? `frame-src${google.frame}` : "frame-src 'none'",
+    frameSources ? `frame-src${frameSources}` : "frame-src 'none'",
     "frame-ancestors 'none'",
     "object-src 'none'",
     "base-uri 'self'",
@@ -105,7 +107,7 @@ const worker = {
     }
 
     const nonce = newNonce();
-    const policy = contentSecurityPolicy(nonce, googleSignInSources(env));
+    const policy = contentSecurityPolicy(nonce, googleSignInSources(env), Boolean(env.NEXT_PUBLIC_TURNSTILE_SITE_KEY));
     const headers = new Headers(request.headers);
     headers.set("content-security-policy", policy); // overwrites anything the client sent
     headers.delete("content-security-policy-report-only");

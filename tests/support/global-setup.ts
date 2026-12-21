@@ -22,7 +22,9 @@ export async function setup() {
     url = `postgresql://test:test@localhost:${PORT}/vintology_test`;
   }
   process.env.TEST_DATABASE_URL = url;
-  execSync("npx prisma migrate deploy", { env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
+  // Local binary directly: no npx/npm round-trip (faster, and avoids npm
+  // cache/log writes in restricted CI/sandbox filesystems).
+  execSync("./node_modules/.bin/prisma migrate deploy", { env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
 }
 
 export async function teardown() {

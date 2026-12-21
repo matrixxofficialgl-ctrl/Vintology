@@ -10,7 +10,6 @@ import { addToCartAction, makeOfferAction, reportAction, requestServiceAction, s
 import { buttonClass } from "@/components/ui/primitives";
 import { formatMoney, fromMinor } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { StickyBuyBar } from "./sticky-buy-bar";
 
 // ---------------------------------------------------------------- gallery
 

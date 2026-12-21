@@ -2,7 +2,7 @@ import "server-only";
 import { db, type Tx } from "@/server/db";
 import { assertVendorMember, type Actor } from "@/server/auth/actor";
 import { AppError, forbidden, invalid, notFound } from "@/server/errors";
-import { aggregateOrderStatus, canTransition, ORDER_STATUS_LABEL, RESTOCK_ON_CANCEL, type OrderActor, type OrderStatus } from "@/domain/order-state";
+import { aggregateOrderStatus, canTransition, canTransitionWithPayment, ORDER_STATUS_LABEL, RESTOCK_ON_CANCEL, type OrderActor, type OrderStatus } from "@/domain/order-state";
 import { fromMinor, toMinor } from "@/lib/money";
 import { registeredProvider } from "@/server/payments";
 import { recordRefund, recordSale, releaseEarnings } from "./ledger";
@@ -26,6 +26,13 @@ export async function transitionInternal(tx: Tx, vendorOrderId: string, to: Orde
   const from = vo.status as OrderStatus;
   if (!canTransition(from, to, meta.actorRole)) {
     throw invalid(`An order that is “${ORDER_STATUS_LABEL[from]}” can't be moved to “${ORDER_STATUS_LABEL[to]}”.`);
+  }
+  if (!canTransitionWithPayment(from, to, meta.actorRole, vo.order.paymentMethod)) {
+    throw invalid(
+      to === "PAID"
+        ? "Only a verified bank transfer can be marked as paid manually. Card and wallet payments are confirmed by the payment provider."
+        : "This order can't be confirmed until payment is received.",
+    );
   }
   // optimistic guard against concurrent transitions
   const r = await tx.vendorOrder.updateMany({

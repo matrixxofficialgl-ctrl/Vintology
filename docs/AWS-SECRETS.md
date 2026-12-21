@@ -54,7 +54,7 @@ SES is in sandbox mode. Verify at least one recipient address before testing ema
 ```bash
 aws sesv2 create-email-identity \
   --email-address your@email.com \
-  --profile vintology --region ap-southeast-2
+  --profile vintology --region ap-southeast-1
 ```
 
 Verify vintology.shop as a sending identity and add the CNAME DKIM records to Cloudflare DNS.

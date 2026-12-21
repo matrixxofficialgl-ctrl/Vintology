@@ -43,7 +43,7 @@ export default function SellerOrder({ params }: { params: Promise<{ id: string }
               <div className="space-y-6">
                 <Card className="p-5">
                   <h2 className="mb-3 text-xl font-semibold">Next step</h2>
-                  <VendorOrderActions id={vo.id} status={vo.status as OrderStatus} deliveryMethod={vo.deliveryMethod} />
+                  <VendorOrderActions id={vo.id} status={vo.status as OrderStatus} deliveryMethod={vo.deliveryMethod} paymentMethod={vo.order.paymentMethod} />
                   {vo.trackingNumber && <p className="mt-3 text-sm text-ink-3">Tracking: {vo.carrier} #{vo.trackingNumber}</p>}
                 </Card>
                 <Card className="p-5 text-sm">

@@ -66,6 +66,7 @@ export async function forgotPasswordAction(_: ActionResult<unknown> | null, fd: 
   return runAction(async () => {
     const { email } = forgotSchema.parse({ email: str(fd, "email") });
     await rateLimit("passwordReset", `${await clientIp()}:${email}`);
+    if (!(await verifyTurnstile(str(fd, "cf-turnstile-response"), await clientIp()))) throw invalid("Please complete the security check.");
     await auth.requestPasswordReset(email);
   }, "If an account exists for that email, we've sent a reset link.");
 }

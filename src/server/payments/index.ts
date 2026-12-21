@@ -82,16 +82,28 @@ const cod: PaymentProvider = {
   },
 };
 
+/**
+ * Bank-transfer receiving details shown to buyers (account title, bank, IBAN).
+ * The method stays hidden until the owner configures BANK_TRANSFER_DETAILS —
+ * never offer a transfer with nowhere to send the money, and never call the
+ * account "escrow" unless it legally is one.
+ */
+export function bankTransferDetails(): string | null {
+  const details = process.env.BANK_TRANSFER_DETAILS?.trim();
+  return details ? details : null;
+}
+
 const bankTransfer: PaymentProvider = {
   key: "bank_transfer",
   label: "Bank transfer",
-  description: "Transfer to Vintology's escrow account; we confirm within 1 business day.",
+  description: "Transfer to Vintology's bank account; we confirm within 1 business day.",
   deferred: true,
+  isAvailable: () => bankTransferDetails() !== null,
   async createPayment(i) {
     return {
       status: "PENDING",
       providerRef: null,
-      instructions: `Use reference ${i.orderNumber} when transferring. Your order is confirmed once payment is received.`,
+      instructions: `Transfer to:\n${bankTransferDetails() ?? ""}\nUse reference ${i.orderNumber}. Your order is confirmed once payment is received.`,
     };
   },
   async refund() {
@@ -121,7 +133,21 @@ export function registerPaymentProvider(p: PaymentProvider) {
 registerPaymentProvider(safepay);
 registerPaymentProvider(cod);
 registerPaymentProvider(bankTransfer);
-if (process.env.NODE_ENV !== "production" || process.env.VT_ENABLE_SANDBOX_PAYMENTS === "1") registerPaymentProvider(sandboxCard);
+// Sandbox card: local development and explicitly-marked staging only. There is
+// deliberately no generic env flag that can switch it on for a live deploy,
+// and it is never registered when APP_URL points at the live domain.
+const appHostname = (() => {
+  try {
+    return new URL(process.env.APP_URL ?? "").hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+})();
+const sandboxAllowed =
+  (process.env.NODE_ENV !== "production" || process.env.VT_ENV === "staging") &&
+  appHostname !== "vintology.shop" &&
+  appHostname !== "www.vintology.shop";
+if (sandboxAllowed) registerPaymentProvider(sandboxCard);
 // Other wallets / gateways: implement PaymentProvider and register here.
 
 const usable = (p: PaymentProvider) => p.isAvailable?.() ?? true;

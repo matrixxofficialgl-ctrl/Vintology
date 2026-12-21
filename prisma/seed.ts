@@ -26,7 +26,7 @@ import { vendorBalances } from "@/server/services/ledger";
 import { slugify } from "@/lib/slug";
 import type { RoleKey } from "@/domain/permissions";
 import type { ListingCondition, ListingKind, OrderStatus, VendorType } from "@/generated/prisma/client";
-import { seedCategories, seedPlatformDefaults, seedRbac } from "./seed-lib";
+import { seedCategories, seedPlatformDefaults, seedRbac, seedTagsAndLabels } from "./seed-lib";
 import { writeListingImages, writeStoreImages } from "./demo-images";
 
 const DEMO_PASSWORD = "Vintology#2026";
@@ -37,6 +37,7 @@ async function main() {
   await seedRbac(db);
   const cats = await seedCategories(db);
   await seedPlatformDefaults(db);
+  await seedTagsAndLabels(db);
   console.log("✓ roles, categories and platform defaults");
 
   if (process.env.NODE_ENV === "production" && process.env.VT_ALLOW_DEMO_SEED !== "1") {

@@ -7,7 +7,6 @@ import { addToCartAction } from "@/app/actions/shop";
 import { formatMoney, fromMinor } from "@/lib/money";
 import Link from "@/components/ui/link";
 import { buttonClass } from "@/components/ui/primitives";
-import type { VariantVM } from "./product-client";
 
 /**
  * Sticky bottom bar shown on phones/small tablets (hidden lg:hidden).

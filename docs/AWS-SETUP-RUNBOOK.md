@@ -97,13 +97,13 @@ aws sesv2 create-email-identity \
   --email-address vintology.shop \
   --dkim-signing-attributes '{"NextSigningKeyLength":"RSA_2048_BIT"}' \
   --profile vintology \
-  --region ap-southeast-2
+  --region ap-southeast-1
 
 # Check verification status
 aws sesv2 get-email-identity \
   --email-identity vintology.shop \
   --profile vintology \
-  --region ap-southeast-2
+  --region ap-southeast-1
 ```
 
 Add the three DKIM CNAME records AWS returns to Cloudflare DNS.
@@ -115,7 +115,7 @@ For staging, verify one recipient address manually:
 aws sesv2 create-email-identity \
   --email-address your@email.com \
   --profile vintology \
-  --region ap-southeast-2
+  --region ap-southeast-1
 ```
 
 ## 4. Set all 11 SST secrets
@@ -177,7 +177,7 @@ Estimated monthly cost: $0 (within Free Tier at staging traffic levels).
 After deploy, confirm:
 - [ ] Lambda env var `DATABASE_URL` points to staging Neon branch, not production
 - [ ] `SAFEPAY_ENV=sandbox` in Lambda environment
-- [ ] `VT_ENABLE_SANDBOX_PAYMENTS=1` in Lambda environment
+- [ ] `VT_ENV=staging` in Lambda environment (enables the sandbox test card on staging only)
 - [ ] No production Cloudflare Workers were modified
 - [ ] vintology.shop DNS unchanged in Cloudflare
 

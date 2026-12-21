@@ -3,18 +3,18 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Cloudflare Turnstile widget (invisible or managed mode).
+ * Cloudflare Turnstile widget.
  * Renders a challenge and returns a token the server must verify.
  *
  * Usage:
- *   <TurnstileWidget onSuccess={(token) => setToken(token)} />
+ *   <TurnstileWidget action="login" onSuccess={(token) => setToken(token)} />
  *   Then include <input type="hidden" name="cf-turnstile-response" value={token} />
  *   in the form, and call verifyTurnstile(token) in the server action.
  *
- * The sitekey comes from NEXT_PUBLIC_TURNSTILE_SITE_KEY (public, safe to expose).
- * The secret key lives server-side only in TURNSTILE_SECRET_KEY.
- *
- * Phase 6D: Cloudflare Turnstile on registration, login, password reset, contact.
+ * The sitekey comes from NEXT_PUBLIC_TURNSTILE_SITE_KEY (public, safe to expose,
+ * inlined at build time). The secret key lives server-side only in
+ * TURNSTILE_SECRET_KEY. In production a missing site key renders an error
+ * instead of silently falling back to the always-pass test key.
  */
 
 declare global {
@@ -24,7 +24,6 @@ declare global {
       reset: (widgetId: string) => void;
       remove: (widgetId: string) => void;
     };
-    onloadTurnstileCallback?: () => void;
   }
 }
 
@@ -32,58 +31,80 @@ interface TurnstileWidgetProps {
   onSuccess: (token: string) => void;
   onError?: () => void;
   onExpire?: () => void;
-  /** "managed" (shows challenge when needed) or "invisible" (silent). Default: "managed" */
-  appearance?: "managed" | "invisible";
-  /** Cloudflare Turnstile site key — falls back to test key when not configured */
+  /** Named action reported to Turnstile (e.g. "login", "signup"). */
+  action?: string;
+  /** Cloudflare Turnstile site key — defaults to NEXT_PUBLIC_TURNSTILE_SITE_KEY */
   siteKey?: string;
 }
 
-const TEST_SITE_KEY = "1x00000000000000000000AA"; // always passes, for dev/test
+const TEST_SITE_KEY = "1x00000000000000000000AA"; // always passes, local development only
+const SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
-export function TurnstileWidget({
-  onSuccess,
-  onError,
-  onExpire,
-  appearance = "managed",
-  siteKey,
-}: TurnstileWidgetProps) {
+let scriptPromise: Promise<void> | null = null;
+
+function loadTurnstileScript(): Promise<void> {
+  if (window.turnstile) return Promise.resolve();
+  scriptPromise ??= new Promise<void>((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = SCRIPT_SRC;
+    script.async = true;
+    script.defer = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      scriptPromise = null;
+      reject(new Error("Turnstile script failed to load"));
+    };
+    document.head.appendChild(script);
+  });
+  return scriptPromise;
+}
+
+export function TurnstileWidget({ onSuccess, onError, onExpire, action, siteKey }: TurnstileWidgetProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const widgetRef = useRef<string | null>(null);
-  const key = siteKey ?? process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? TEST_SITE_KEY;
+  const callbacksRef = useRef({ onSuccess, onError, onExpire });
 
   useEffect(() => {
-    const render = () => {
-      if (!containerRef.current || !window.turnstile) return;
-      widgetRef.current = window.turnstile.render(containerRef.current, {
-        sitekey: key,
-        appearance,
-        callback: onSuccess,
-        "error-callback": onError,
-        "expired-callback": onExpire,
-      });
-    };
+    callbacksRef.current = { onSuccess, onError, onExpire };
+  }, [onSuccess, onError, onExpire]);
 
-    if (window.turnstile) {
-      render();
-    } else {
-      window.onloadTurnstileCallback = render;
-      if (!document.getElementById("cf-turnstile-script")) {
-        const script = document.createElement("script");
-        script.id = "cf-turnstile-script";
-        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onloadTurnstileCallback";
-        script.async = true;
-        script.defer = true;
-        document.head.appendChild(script);
-      }
-    }
+  const key =
+    siteKey?.trim() ||
+    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ||
+    (process.env.NODE_ENV === "production" ? "" : TEST_SITE_KEY);
+
+  useEffect(() => {
+    if (!key) return;
+    let cancelled = false;
+    let widgetId: string | null = null;
+
+    loadTurnstileScript()
+      .then(() => {
+        if (cancelled || !containerRef.current || !window.turnstile) return;
+        widgetId = window.turnstile.render(containerRef.current, {
+          sitekey: key,
+          action,
+          size: "flexible",
+          theme: "auto",
+          callback: (token: string) => callbacksRef.current.onSuccess(token),
+          "error-callback": () => callbacksRef.current.onError?.(),
+          "expired-callback": () => callbacksRef.current.onExpire?.(),
+        });
+      })
+      .catch(() => callbacksRef.current.onError?.());
 
     return () => {
-      if (widgetRef.current && window.turnstile) {
-        window.turnstile.remove(widgetRef.current);
-        widgetRef.current = null;
-      }
+      cancelled = true;
+      if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
     };
-  }, [key, appearance, onSuccess, onError, onExpire]);
+  }, [key, action]);
 
-  return <div ref={containerRef} className="mt-3" />;
+  if (!key) {
+    return (
+      <p role="alert" className="rounded-xl bg-warning-wash p-3 text-[13px] text-warning">
+        The security check is not configured yet. Please try again later or contact support.
+      </p>
+    );
+  }
+
+  return <div ref={containerRef} className="min-h-[65px]" />;
 }

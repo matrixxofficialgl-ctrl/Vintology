@@ -38,7 +38,7 @@ export default function Page({ searchParams }: { searchParams: Promise<{ status?
                     <Td><OrderStatusBadge status={vo.status} /></Td>
                     <Td className="text-right tabular-nums">{formatMoney(vo.total)}</Td>
                     <Td className="text-right tabular-nums">{formatMoney(vo.commissionAmount)}</Td>
-                    <Td><details><summary className="cursor-pointer text-[13px] text-gold-ink">Manage</summary><div className="mt-2 w-64"><VendorOrderActions id={vo.id} status={vo.status as OrderStatus} deliveryMethod={vo.deliveryMethod} as="ADMIN" /></div></details></Td>
+                    <Td><details><summary className="cursor-pointer text-[13px] text-gold-ink">Manage</summary><div className="mt-2 w-64"><VendorOrderActions id={vo.id} status={vo.status as OrderStatus} deliveryMethod={vo.deliveryMethod} paymentMethod={vo.order.paymentMethod} as="ADMIN" /></div></details></Td>
                   </tr>
                 ))}
               </tbody>

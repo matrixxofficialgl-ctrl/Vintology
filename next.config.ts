@@ -37,10 +37,8 @@ const csp = [
   "base-uri 'self'",
   "form-action 'self' https://getsafepay.com https://sandbox.api.getsafepay.com",
   "object-src 'none'",
-  [
-    google ? `frame-src https://${firebaseAuthDomain}` : "frame-src 'none'",
-    turnstile ? " https://challenges.cloudflare.com" : "",
-  ].join(""),
+  // 'none' must stand alone; combining it with sources can block the frames.
+  `frame-src ${[google ? `https://${firebaseAuthDomain}` : "", turnstile ? "https://challenges.cloudflare.com" : ""].filter(Boolean).join(" ") || "'none'"}`,
 ].join("; ");
 
 const securityHeaders = [
@@ -65,6 +63,12 @@ const nextConfig: NextConfig = {
   images: {
     formats: ["image/avif", "image/webp"],
     deviceSizes: [360, 640, 828, 1080, 1280, 1920],
+    // Public uploads on AWS are served from S3 (or CloudFront in front of it);
+    // without these patterns next/image rejects listing photos on that runtime.
+    remotePatterns: [
+      { protocol: "https", hostname: "*.s3.*.amazonaws.com", pathname: "/uploads/**" },
+      { protocol: "https", hostname: "*.cloudfront.net", pathname: "/uploads/**" },
+    ],
   },
   turbopack: {
     rules: {

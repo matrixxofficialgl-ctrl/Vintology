@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import Link from "@/components/ui/link";
@@ -15,9 +15,20 @@ import { cn } from "@/lib/utils";
  * Leaving the menu with focus or clicking elsewhere closes it.
  */
 export function FashionMenu() {
+  return (
+    <Suspense fallback={<FashionMenuView pathname={null} />}>
+      <FashionMenuLive />
+    </Suspense>
+  );
+}
+
+function FashionMenuLive() {
+  return <FashionMenuView pathname={usePathname()} />;
+}
+
+function FashionMenuView({ pathname }: { pathname: string | null }) {
   const [open, setOpen] = useState(false);
   const [openedOn, setOpenedOn] = useState<string | null>(null);
-  const pathname = usePathname();
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);

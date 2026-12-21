@@ -8,7 +8,7 @@ import { ButtonLink, PageSkeleton } from "@/components/ui/primitives";
 import { OrderStatusBadge } from "@/components/ui/status";
 import { formatMoney } from "@/lib/money";
 import { DELIVERY_METHODS, type DeliveryMethod } from "@/domain/pricing";
-import { hostedProviderKeys } from "@/server/payments";
+import { bankTransferDetails, hostedProviderKeys } from "@/server/payments";
 
 export const metadata: Metadata = { title: "Order placed", robots: { index: false } };
 
@@ -44,9 +44,16 @@ async function Content({ params }: Props) {
           </p>
         )}
         {order.paymentMethod === "bank_transfer" && (
-          <p className="mx-auto mt-4 max-w-md rounded-2xl bg-info-wash p-4 text-sm text-info">
-            Please transfer {formatMoney(order.grandTotal)} using reference <b>{order.number}</b>. Your sellers will start processing once we confirm payment.
-          </p>
+          <div className="mx-auto mt-4 max-w-md rounded-2xl bg-info-wash p-4 text-left text-sm text-info">
+            <p>
+              Please transfer {formatMoney(order.grandTotal)} using reference <b>{order.number}</b>. Your sellers will start processing once we confirm payment.
+            </p>
+            {bankTransferDetails() ? (
+              <p className="mt-2 whitespace-pre-line font-medium">{bankTransferDetails()}</p>
+            ) : (
+              <p className="mt-2">Please contact support for the bank account details before transferring.</p>
+            )}
+          </div>
         )}
       </div>
       <div className="card divide-y divide-line">

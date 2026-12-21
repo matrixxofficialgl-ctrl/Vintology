@@ -75,11 +75,8 @@ async function resolveStorage(): Promise<Storage> {
   return _storage;
 }
 
-export const storage: Storage = new Proxy({} as Storage, {
-  get(_t, prop) {
-    return async (...args: unknown[]) => {
-      const s = await resolveStorage();
-      return (s[prop as keyof Storage] as Function)(...args);
-    };
+export const storage: Storage = {
+  async put(kind, bytes, ext) {
+    return (await resolveStorage()).put(kind, bytes, ext);
   },
-});
+};

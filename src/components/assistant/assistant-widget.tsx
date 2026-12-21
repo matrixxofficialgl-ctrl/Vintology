@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Component, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "@/components/ui/link";
 import { usePathname } from "next/navigation";
 
@@ -71,7 +71,9 @@ class AssistantBoundary extends Component<{ children: ReactNode }, { failed: boo
 export function AssistantWidget() {
   return (
     <AssistantBoundary>
-      <AssistantWidgetInner />
+      <Suspense fallback={null}>
+        <AssistantWidgetInner />
+      </Suspense>
     </AssistantBoundary>
   );
 }

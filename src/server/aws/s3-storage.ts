@@ -6,8 +6,13 @@ import path from "node:path";
 import type { Storage } from "../storage";
 import { mimeFor } from "../storage";
 
-const s3 = new S3Client({ region: process.env.UPLOADS_REGION ?? "ap-southeast-2" });
-const BUCKET = process.env.UPLOADS_BUCKET ?? "";
+const REGION = process.env.UPLOADS_REGION ?? "ap-southeast-1";
+const s3 = new S3Client({ region: REGION });
+const PUBLIC_BUCKET = process.env.UPLOADS_BUCKET ?? "";
+// Verification documents live in a separate, private bucket. Falling back to
+// the public bucket would expose them to anyone with the object URL, so the
+// fallback exists only for pre-split staging data and must not be relied on.
+const PRIVATE_BUCKET = process.env.PRIVATE_UPLOADS_BUCKET ?? PUBLIC_BUCKET;
 
 function relativeKey(ext: string) {
   const d = new Date();
@@ -24,23 +29,26 @@ export class S3Storage implements Storage {
     const key = kind === "public" ? `uploads/${rel}` : `private/${rel}`;
     await s3.send(
       new PutObjectCommand({
-        Bucket: BUCKET,
+        Bucket: kind === "public" ? PUBLIC_BUCKET : PRIVATE_BUCKET,
         Key: key,
         Body: bytes,
         ContentType: mimeFor(key),
-        // Public uploads are readable; private ones are not
-        ...(kind === "public" ? { ACL: "public-read" } : {}),
+        // Public media is immutable (random key per upload); private documents
+        // get no ACL and are only reachable through presigned URLs.
+        ...(kind === "public"
+          ? { ACL: "public-read" as const, CacheControl: "public, max-age=31536000, immutable" }
+          : { CacheControl: "private, no-store" }),
       }),
     );
-    // Public URL served via CloudFront (or S3 public URL); private = presigned URL on demand
-    const publicUrl = kind === "public"
-      ? `${process.env.UPLOADS_CDN_URL ?? `https://${BUCKET}.s3.ap-southeast-2.amazonaws.com`}/${key}`
-      : null;
+    const publicUrl =
+      kind === "public"
+        ? `${process.env.UPLOADS_CDN_URL ?? `https://${PUBLIC_BUCKET}.s3.${REGION}.amazonaws.com`}/${key}`
+        : null;
     return { key, url: publicUrl };
   }
 
   /** Generate a presigned URL for private documents (admin/seller verification). */
   async presign(key: string, expiresIn = 3600): Promise<string> {
-    return getSignedUrl(s3, new GetObjectCommand({ Bucket: BUCKET, Key: key }), { expiresIn });
+    return getSignedUrl(s3, new GetObjectCommand({ Bucket: PRIVATE_BUCKET, Key: key }), { expiresIn });
   }
 }

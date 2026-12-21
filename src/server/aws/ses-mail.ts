@@ -2,7 +2,7 @@ import "server-only";
 import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
 import { renderHtml, type Email } from "../mail";
 
-const ses = new SESv2Client({ region: process.env.SES_REGION ?? "ap-southeast-2" });
+const ses = new SESv2Client({ region: process.env.SES_REGION ?? "ap-southeast-1" });
 const FROM_EMAIL = process.env.SES_FROM ?? "no-reply@vintology.shop";
 
 /**

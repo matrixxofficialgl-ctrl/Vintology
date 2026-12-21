@@ -80,6 +80,26 @@ export function canTransition(from: OrderStatus, to: OrderStatus, actor: OrderAc
   return allowedTransitions(from, actor).includes(to);
 }
 
+/**
+ * Payment-aware transitions. An unpaid order may only be confirmed when the
+ * buyer pays on delivery (COD); card/wallet and bank-transfer orders must be
+ * PAID first. Marking PAID by hand is reserved for bank transfers an admin
+ * has verified in the bank account — hosted gateways confirm via webhook /
+ * server-to-server reconciliation, never by a button.
+ */
+export function paymentAwareTransitions(from: OrderStatus, actor: OrderActor, paymentMethod: string): OrderStatus[] {
+  return allowedTransitions(from, actor).filter((to) => {
+    if (from !== "PENDING_PAYMENT") return true;
+    if (to === "CONFIRMED") return paymentMethod === "cod";
+    if (to === "PAID" && actor === "ADMIN") return paymentMethod === "bank_transfer";
+    return true;
+  });
+}
+
+export function canTransitionWithPayment(from: OrderStatus, to: OrderStatus, actor: OrderActor, paymentMethod: string): boolean {
+  return paymentAwareTransitions(from, actor, paymentMethod).includes(to);
+}
+
 /** Statuses in which stock has been committed and should be returned on cancellation. */
 export const RESTOCK_ON_CANCEL: OrderStatus[] = [
   "PENDING_PAYMENT",

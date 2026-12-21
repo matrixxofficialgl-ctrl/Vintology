@@ -38,3 +38,12 @@ jobs:
           VT_RUNTIME: node
           DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci"
           APP_URL: "http://localhost:3000"
+          # Public env vars required at build time (safe placeholder values for CI)
+          # These are checked with optional chaining / fallbacks in the code, so
+          # the build succeeds without real values and no features are exposed.
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ""
+          NEXT_PUBLIC_CF_ANALYTICS_TOKEN: ""
+          FIREBASE_API_KEY: ""
+          FIREBASE_AUTH_DOMAIN: ""
+          FIREBASE_PROJECT_ID: ""
+          FIREBASE_APP_ID: ""

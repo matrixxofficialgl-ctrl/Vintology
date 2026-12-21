@@ -12,18 +12,35 @@ const cloudflareBuild = process.env.VT_RUNTIME === "cloudflare";
 // Google sign-in (Firebase Auth popup), only when configured. Mirrors cf/worker.mjs.
 const firebaseAuthDomain = (process.env.FIREBASE_AUTH_DOMAIN ?? "").trim();
 const google = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(firebaseAuthDomain);
+
+// Turnstile widget is loaded only when NEXT_PUBLIC_TURNSTILE_SITE_KEY is set.
+const turnstile = !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}${google ? " https://apis.google.com" : ""}`,
+  [
+    "script-src 'self' 'unsafe-inline'",
+    isDev ? " 'unsafe-eval'" : "",
+    google ? " https://apis.google.com" : "",
+    turnstile ? " https://challenges.cloudflare.com" : "",
+  ].join(""),
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  "img-src 'self' data: blob: https://challenges.cloudflare.com",
   "font-src 'self' data:",
-  "connect-src 'self'" + (isDev ? " ws:" : "") + (google ? " https://identitytoolkit.googleapis.com https://securetoken.googleapis.com" : ""),
+  [
+    "connect-src 'self'",
+    isDev ? " ws:" : "",
+    google ? " https://identitytoolkit.googleapis.com https://securetoken.googleapis.com" : "",
+    turnstile ? " https://challenges.cloudflare.com" : "",
+  ].join(""),
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self' https://getsafepay.com https://sandbox.api.getsafepay.com",
   "object-src 'none'",
-  google ? `frame-src https://${firebaseAuthDomain}` : "frame-src 'none'",
+  [
+    google ? `frame-src https://${firebaseAuthDomain}` : "frame-src 'none'",
+    turnstile ? " https://challenges.cloudflare.com" : "",
+  ].join(""),
 ].join("; ");
 
 const securityHeaders = [

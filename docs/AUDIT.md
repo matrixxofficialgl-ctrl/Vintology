@@ -120,6 +120,8 @@ Status: OPEN → IN PROGRESS → FIXED (code done, tested locally) → VERIFIED 
 
 **Google sign-in (Firebase), 2026-12-19, owner-requested:** "Continue with Google" on /login and /register, alongside email/password (unchanged). Server-side Firebase ID-token verification (no new server dependency; WebCrypto), existing `oauth_accounts` table (no migration), staff and two-step accounts refused, audit-logged, rate-limited (`googleSignIn`). Ships switched off until the owner creates the Firebase project and sets the four FIREBASE_* variables (docs/RUNBOOK.md). Tests: 135/135 (21 new). /login and /register checked at 320/375/768/1280/1920/2560 with placeholder config: no overflow, a11y clean, button 48 px tall. A real Google sign-in has NOT been tested yet (needs the real Firebase project).
 
+**Code cleanup for AWS, 2026-12-21, owner-approved (branch `clean-aws-deploy`, not deployed):** lockfile resynced so `npm ci` works; Turnstile widget wired into login/signup/forgot-password with fail-closed production verification; unpaid non-COD orders can no longer be confirmed and admins can mark only verified bank transfers paid; bank transfer hidden until receiving details are configured; sandbox card restricted to dev/`VT_ENV=staging`; AWS staging config refuses the production stage, splits private documents into a private S3 bucket and moves staging to Singapore; CI now runs tests. Plan and remaining Phase 2 money/legal items: [AWS-CLEANUP.md](AWS-CLEANUP.md). RELEASE STATUS unchanged: NOT READY for real money until Phase 2 and the AUD-04 hosting decision.
+
 ## 4. Acceptance scenarios (Part 38) today
 
 | # | Scenario | Status |

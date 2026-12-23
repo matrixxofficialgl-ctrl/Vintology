@@ -154,10 +154,16 @@ const appHostname = (() => {
     return "";
   }
 })();
+const liveKeysPresent =
+  (process.env.STRIPE_SECRET_KEY ?? "").startsWith("sk_live_") || process.env.SAFEPAY_ENV === "production";
 const sandboxAllowed =
   (process.env.NODE_ENV !== "production" || process.env.VT_ENV === "staging") &&
+  !liveKeysPresent &&
   appHostname !== "vintology.shop" &&
   appHostname !== "www.vintology.shop";
+if (process.env.VT_ENV === "staging" && liveKeysPresent) {
+  console.error("[payments] VT_ENV=staging with live gateway keys: sandbox card disabled; check deploy config");
+}
 if (sandboxAllowed) registerPaymentProvider(sandboxCard);
 // Other wallets / gateways: implement PaymentProvider and register here.
 

@@ -24,7 +24,8 @@
         "cf:deploy:staging": "node scripts/cf-build.mjs && wrangler deploy --env staging",
         "smoke": "node scripts/smoke.mjs",
         "check:browser": "node scripts/browser-check.mjs",
-        "db:backup": "node scripts/db-backup.mjs"
+        "db:backup": "node scripts/db-backup.mjs",
+        "test:unit": "vitest run --config vitest.unit.config.ts"
     },
     "dependencies": {
         "@opennextjs/cloudflare": "^1.21.0",

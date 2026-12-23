@@ -41,7 +41,7 @@ export default function OrderDetail({ params }: { params: Promise<{ id: string }
                 <section key={vo.id} className="card overflow-hidden">
                   <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-paper-2/60 px-5 py-3">
                     <div>
-                      <Link href={vo.vendor.store ? `/store/${vo.vendor.store.slug}` : "#"} className="font-semibold hover:text-gold-ink">{vo.vendor.store?.name}</Link>
+                      {vo.vendor.store ? <Link href={`/store/${vo.vendor.store.slug}`} className="font-semibold hover:text-gold-ink">{vo.vendor.store.name}</Link> : <span className="font-semibold">Seller</span>}
                       <p className="text-[12px] text-ink-4">{DELIVERY_METHODS[vo.deliveryMethod as DeliveryMethod]?.label}{vo.trackingNumber ? ` · ${vo.carrier ?? "Courier"} #${vo.trackingNumber}` : ""}</p>
                     </div>
                     <OrderStatusBadge status={vo.status} />

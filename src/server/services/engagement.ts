@@ -133,9 +133,13 @@ export async function fileReport(actor: Actor | null, input: { targetType: Repor
   await rateLimit("report", a.userId);
   if (!input.reason.trim()) throw invalid("Choose a reason.");
   await db.report.create({ data: { reporterId: a.userId, targetType: input.targetType, targetId: input.targetId, reason: input.reason.slice(0, 80), details: input.details?.slice(0, 2000) } });
-  // A reported review is flagged for moderation immediately (only from
-  // PUBLISHED, so a moderator's HIDDEN decision is never overridden).
-  if (input.targetType === "REVIEW") {
+  // A review is hidden only after 3 distinct reporters — one competitor
+  // account must not be able to suppress a review. Below that it stays
+  // public and the report waits in the moderation queue.
+  const distinctReporters = input.targetType === "REVIEW"
+    ? (await db.report.findMany({ where: { targetType: "REVIEW", targetId: input.targetId, status: "OPEN" }, select: { reporterId: true }, distinct: ["reporterId"] })).length
+    : 0;
+  if (input.targetType === "REVIEW" && distinctReporters >= 3) {
     const flagged = await db.review.updateMany({ where: { id: input.targetId, status: "PUBLISHED" }, data: { status: "FLAGGED" } });
     if (flagged.count) {
       const r = await db.review.findUnique({ where: { id: input.targetId }, select: { listingId: true, vendorId: true } });

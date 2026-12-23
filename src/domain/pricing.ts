@@ -73,11 +73,32 @@ export function computeTotals(groups: VendorGroupInput[], coupons: CouponInput[]
   };
 }
 
-/** Delivery fee table (minor units). Platform setting can override. */
+/** Delivery methods. Fees are currency-keyed minor units — a USD cart must
+ * never be charged the PKR fee number as dollars. */
 export const DELIVERY_METHODS = {
-  STANDARD: { label: "Standard delivery (3–5 days)", feeMinor: 25000, days: [3, 5] },
-  EXPRESS: { label: "Express delivery (1–2 days)", feeMinor: 60000, days: [1, 2] },
-  COLLECTION: { label: "Collect from seller", feeMinor: 0, days: [0, 0] },
+  STANDARD: { label: "Standard delivery (3–5 days)", days: [3, 5] },
+  EXPRESS: { label: "Express delivery (1–2 days)", days: [1, 2] },
+  COLLECTION: { label: "Collect from seller", days: [0, 0] },
 } as const;
 export type DeliveryMethod = keyof typeof DELIVERY_METHODS;
-export const FREE_SHIPPING_THRESHOLD_MINOR = 1_000_000; // Rs 10,000 per vendor
+
+const DELIVERY_FEES_MINOR: Record<string, Record<DeliveryMethod, number>> = {
+  PKR: { STANDARD: 25_000, EXPRESS: 60_000, COLLECTION: 0 }, // Rs 250 / Rs 600
+  USD: { STANDARD: 500, EXPRESS: 1_200, COLLECTION: 0 }, // $5 / $12
+  CAD: { STANDARD: 700, EXPRESS: 1_600, COLLECTION: 0 }, // C$7 / C$16
+  GBP: { STANDARD: 400, EXPRESS: 1_000, COLLECTION: 0 }, // £4 / £10
+};
+const FREE_SHIPPING_THRESHOLDS_MINOR: Record<string, number> = {
+  PKR: 1_000_000, // Rs 10,000 per vendor
+  USD: 5_000, // $50
+  CAD: 7_000, // C$70
+  GBP: 4_000, // £40
+};
+export function deliveryFeeMinor(method: DeliveryMethod, currency: string): number {
+  return (DELIVERY_FEES_MINOR[currency] ?? DELIVERY_FEES_MINOR.PKR)[method];
+}
+export function freeShippingThresholdMinor(currency: string): number {
+  return FREE_SHIPPING_THRESHOLDS_MINOR[currency] ?? FREE_SHIPPING_THRESHOLDS_MINOR.PKR;
+}
+/** @deprecated PKR-only; use freeShippingThresholdMinor(currency). */
+export const FREE_SHIPPING_THRESHOLD_MINOR = FREE_SHIPPING_THRESHOLDS_MINOR.PKR;

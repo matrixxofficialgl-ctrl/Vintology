@@ -299,7 +299,7 @@ export function ListingForm({
               {DELIVERY.filter(([k]) => (isService ? k === "ONLINE" || k === "ON_SITE" : k === "DELIVERY" || k === "COLLECTION")).map(([k, label]) => {
                 const on = v.deliveryOptions.includes(k);
                 return (
-                  <label key={k} className={cn("cursor-pointer rounded-full border px-4 py-2 text-sm", on ? "border-ink bg-ink text-paper" : "border-line bg-white")}>
+                  <label key={k} className={cn("cursor-pointer rounded-full border px-4 py-2 text-sm focus-within:ring-2 focus-within:ring-gold-ink focus-within:ring-offset-2", on ? "border-ink bg-ink text-paper" : "border-line bg-white")}>
                     <input
                       type="checkbox"
                       className="sr-only"

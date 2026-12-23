@@ -1,4 +1,5 @@
 import { handlePaymentWebhook } from "@/server/services/payments";
+import { readBodyCapped } from "@/server/body";
 
 /**
  * Gateway webhooks (e.g. POST /api/payments/webhook/safepay).
@@ -8,9 +9,8 @@ import { handlePaymentWebhook } from "@/server/services/payments";
  */
 export async function POST(req: Request, { params }: { params: Promise<{ provider: string }> }) {
   const { provider } = await params;
-  const len = Number(req.headers.get("content-length") ?? 0);
-  if (len > 64 * 1024) return Response.json({ error: "payload_too_large" }, { status: 413 });
-  const raw = await req.text();
+  const raw = await readBodyCapped(req, 64 * 1024);
+  if (raw === null) return Response.json({ error: "payload_too_large" }, { status: 413 });
   const r = await handlePaymentWebhook(provider, raw, req.headers);
   return new Response(r.body, { status: r.status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 }

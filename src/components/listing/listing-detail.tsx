@@ -1,3 +1,4 @@
+import { appUrl } from "@/lib/app-url";
 import Link from "@/components/ui/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { after, connection } from "next/server";
@@ -20,7 +21,7 @@ import { formatDate, timeAgo } from "@/lib/utils";
 import { JsonLd } from "@/components/seo/json-ld";
 import { breadcrumbJsonLd, listingMetaDescription } from "@/domain/seo";
 
-const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
+const APP_URL = appUrl();
 
 export async function listingMetadata(slug: string): Promise<Metadata> {
   await connection();

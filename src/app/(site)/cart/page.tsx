@@ -6,7 +6,7 @@ import { AlertTriangle, Handshake, ShoppingBag } from "lucide-react";
 import { requirePageActor } from "@/server/auth/session";
 import { priceCart } from "@/server/services/cart";
 import { db } from "@/server/db";
-import { FREE_SHIPPING_THRESHOLD_MINOR } from "@/domain/pricing";
+import { freeShippingThresholdMinor } from "@/domain/pricing";
 import { CouponForm, LineActions, QuantitySelect, VariantSelect } from "@/components/commerce/cart-controls";
 import { SummaryRow } from "@/components/commerce/summary";
 import { listingHref } from "@/components/listing/listing-card";
@@ -44,15 +44,15 @@ async function Cart() {
         {cart.groups.map((g) => (
           <section key={g.vendorId} className="card overflow-hidden">
             <header className="flex items-center justify-between border-b border-line bg-paper-2/60 px-5 py-3">
-              <Link href={g.store ? `/store/${g.store.slug}` : "#"} className="font-semibold hover:text-gold-ink">{g.store?.name ?? "Seller"}</Link>
-              {g.subtotalMinor > 0 && g.subtotalMinor < FREE_SHIPPING_THRESHOLD_MINOR && (
-                <span className="text-[12px] text-ink-3">Add {formatMoney(fromMinor(FREE_SHIPPING_THRESHOLD_MINOR - g.subtotalMinor))} for free standard delivery</span>
+              {g.store ? <Link href={`/store/${g.store.slug}`} className="font-semibold hover:text-gold-ink">{g.store.name}</Link> : <span className="font-semibold">Seller</span>}
+              {g.subtotalMinor > 0 && g.subtotalMinor < freeShippingThresholdMinor(cart.currency) && (
+                <span className="text-[12px] text-ink-3">Add {formatMoney(fromMinor(freeShippingThresholdMinor(cart.currency) - g.subtotalMinor), cart.currency)} for free standard delivery</span>
               )}
             </header>
             <ul className="divide-y divide-line">
               {g.lines.map((l) => (
                 <li key={l.itemId} className="flex gap-4 p-5">
-                  <Link href={listingHref(l)} className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-paper-2">
+                  <Link href={listingHref(l)} aria-label={l.title} className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-paper-2">
                     {l.imageUrl && <Image src={l.imageUrl} alt="" fill sizes="96px" className="object-cover" />}
                   </Link>
                   <div className="min-w-0 flex-1 space-y-2">
@@ -67,8 +67,8 @@ async function Cart() {
                         )}
                       </div>
                       <div className="text-right">
-                        <p className="font-semibold tabular-nums">{formatMoney(fromMinor(l.lineMinor))}</p>
-                        {l.unitMinor < l.listUnitMinor && <p className="text-[12px] text-ink-4 line-through">{formatMoney(fromMinor(l.listUnitMinor * l.quantity))}</p>}
+                        <p className="font-semibold tabular-nums">{formatMoney(fromMinor(l.lineMinor), cart.currency)}</p>
+                        {l.unitMinor < l.listUnitMinor && <p className="text-[12px] text-ink-4 line-through">{formatMoney(fromMinor(l.listUnitMinor * l.quantity), cart.currency)}</p>}
                       </div>
                     </div>
                     {l.issue && (
@@ -99,7 +99,7 @@ async function Cart() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <Link href={listingHref(l)} className="line-clamp-1 font-medium">{l.title}</Link>
-                    <p className="text-sm tabular-nums text-ink-3">{formatMoney(fromMinor(l.unitMinor))}</p>
+                    <p className="text-sm tabular-nums text-ink-3">{formatMoney(fromMinor(l.unitMinor), cart.currency)}</p>
                   </div>
                   <LineActions itemId={l.itemId} saved />
                 </li>

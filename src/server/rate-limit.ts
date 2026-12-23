@@ -82,6 +82,7 @@ export const LIMITS = {
   assistantGlobalDaily: { limit: 3000, windowMs: 24 * 60 * 60_000 },
   // Automated first answers on support tickets, per ticket owner per day.
   supportAiDaily: { limit: 5, windowMs: 24 * 60 * 60_000 },
+  coupon: { limit: 20, windowMs: 60 * 60_000 }, // coupon-code guessing
 } as const;
 
 export async function rateLimit(bucket: keyof typeof LIMITS, key: string) {

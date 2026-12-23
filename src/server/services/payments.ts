@@ -1,3 +1,4 @@
+import { appUrl } from "@/lib/app-url";
 import "server-only";
 import { db, type Tx } from "@/server/db";
 import { requirePermission, type Actor } from "@/server/auth/actor";
@@ -26,7 +27,7 @@ import { audit } from "./audit";
  */
 
 export const HOSTED_PAYMENT_WINDOW_MIN = 60;
-const appUrl = () => (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+
 
 // ------------------------------------------------------------------ starting a payment
 

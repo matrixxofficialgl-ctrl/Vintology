@@ -683,6 +683,7 @@ model Coupon {
   scope        CouponScope
   vendorId     String?
   type         DiscountType
+  currency     String             @default("PKR") // FIXED/min/max amounts are in this currency
   value        Decimal            @db.Decimal(14, 2)
   minSubtotal  Decimal?           @db.Decimal(14, 2)
   maxDiscount  Decimal?           @db.Decimal(14, 2)
@@ -1360,6 +1361,7 @@ model Dispute {
   reason          String
   description     String
   status          DisputeStatus    @default(OPENED)
+  previousStatus  String? // vendor-order status when dispute opened; release returns here
   assignedAdminId String?
   resolution      String?
   refundAmount    Decimal?         @db.Decimal(14, 2)

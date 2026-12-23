@@ -92,9 +92,10 @@ const PHONE_RE = /(?:\+?92|0)?[\s-]?3\d{2}[\s-]?\d{7}\b|\+\d{1,3}[\s-]?\d{4,}[\s
 const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
 
 function hasPhrase(normalised: string, phrase: string): boolean {
-  // Word-boundary match so "gun" inside another word never fires; phrases
-  // are stored pre-normalised (plain a-z0-9 spaces, plus literal +).
-  const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Word-boundary match so "gun" inside another word never fires. Phrases
+  // go through the same normalisation as input, so digit phrases like
+  // "7a quality" / "18+ content" match their leetspeak-normalised form.
+  const escaped = normaliseForScreening(phrase).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`(^| )${escaped}( |$)`).test(normalised);
 }
 

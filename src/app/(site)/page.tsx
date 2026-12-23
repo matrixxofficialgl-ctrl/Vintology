@@ -239,7 +239,7 @@ async function HomeSections() {
             <SectionTitle title="Top-rated sellers" href="/stores" />
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               {d.topSellers.map((v) => (
-                <Link key={v.id} href={v.store ? `/store/${v.store.slug}` : "#"} className="card flex flex-col items-center p-4 text-center transition hover:shadow-[var(--shadow-lift)]">
+                <Link key={v.id} href={v.store ? `/store/${v.store.slug}` : "/stores"} className="card flex flex-col items-center p-4 text-center transition hover:shadow-[var(--shadow-lift)]">
                   <span className="mb-2 flex h-14 w-14 items-center justify-center rounded-full border-2 border-gold bg-ink font-display text-2xl font-semibold text-gold-2">{v.store?.name[0]}</span>
                   <p className="line-clamp-1 text-sm font-semibold">{v.store?.name}</p>
                   <Stars value={v.ratingAvg} count={v.ratingCount} size={11} />

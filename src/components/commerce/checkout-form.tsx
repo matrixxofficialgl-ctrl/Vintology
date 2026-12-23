@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Lock } from "lucide-react";
 import { ActionForm, FieldError, SubmitButton } from "@/components/ui/action-form";
 import { checkoutAction } from "@/app/actions/shop";
-import { DELIVERY_METHODS, FREE_SHIPPING_THRESHOLD_MINOR, type DeliveryMethod } from "@/domain/pricing";
+import { DELIVERY_METHODS, deliveryFeeMinor, freeShippingThresholdMinor, type DeliveryMethod } from "@/domain/pricing";
 import { formatMoney, fromMinor } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -12,9 +12,10 @@ type Group = { vendorId: string; storeName: string; subtotalMinor: number; lines
 type Address = { id: string; label: string; fullName: string; phone: string; line1: string; city: string; isDefault: boolean };
 type Method = { key: string; label: string; description: string; hosted?: boolean };
 
-const money = (m: number) => formatMoney(fromMinor(m));
 
-export function CheckoutForm({ groups, addresses, methods, subtotalMinor, discountMinor, cities }: { groups: Group[]; addresses: Address[]; methods: Method[]; subtotalMinor: number; discountMinor: number; cities: string[] }) {
+
+export function CheckoutForm({ groups, addresses, methods, subtotalMinor, discountMinor, cities, currency = "PKR" }: { groups: Group[]; addresses: Address[]; methods: Method[]; subtotalMinor: number; discountMinor: number; cities: string[]; currency?: string }) {
+  const money = (m: number) => formatMoney(fromMinor(m), currency);
   const [idem] = useState(() => crypto.randomUUID());
   const [addressId, setAddressId] = useState(addresses.find((a) => a.isDefault)?.id ?? addresses[0]?.id ?? "new");
   const [delivery, setDelivery] = useState<Record<string, DeliveryMethod>>(() => Object.fromEntries(groups.map((g) => [g.vendorId, "STANDARD"])));
@@ -22,7 +23,7 @@ export function CheckoutForm({ groups, addresses, methods, subtotalMinor, discou
 
   const shippingFor = (g: Group) => {
     const m = delivery[g.vendorId] ?? "STANDARD";
-    return m === "STANDARD" && g.subtotalMinor >= FREE_SHIPPING_THRESHOLD_MINOR ? 0 : DELIVERY_METHODS[m].feeMinor;
+    return m === "STANDARD" && g.subtotalMinor >= freeShippingThresholdMinor(currency) ? 0 : deliveryFeeMinor(m, currency);
   };
   const shipping = useMemo(() => groups.reduce((s, g) => s + shippingFor(g), 0), [groups, delivery]); // eslint-disable-line react-hooks/exhaustive-deps
   const total = subtotalMinor + shipping - discountMinor;
@@ -35,14 +36,14 @@ export function CheckoutForm({ groups, addresses, methods, subtotalMinor, discou
           <h2 className="mb-4 text-2xl font-semibold">1. Delivery address</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {addresses.map((a) => (
-              <label key={a.id} className={cn("cursor-pointer rounded-2xl border p-4 text-sm transition", addressId === a.id ? "border-ink bg-paper-2" : "border-line hover:border-ink-4")}>
+              <label key={a.id} className={cn("cursor-pointer rounded-2xl border p-4 text-sm transition focus-within:ring-2 focus-within:ring-gold-ink focus-within:ring-offset-2", addressId === a.id ? "border-ink bg-paper-2" : "border-line hover:border-ink-4")}>
                 <input type="radio" name="addressId" value={a.id} checked={addressId === a.id} onChange={() => setAddressId(a.id)} className="sr-only" />
                 <p className="font-semibold">{a.label} · {a.fullName}</p>
                 <p className="text-ink-3">{a.line1}, {a.city}</p>
                 <p className="text-ink-3">{a.phone}</p>
               </label>
             ))}
-            <label className={cn("flex cursor-pointer items-center justify-center rounded-2xl border border-dashed p-4 text-sm font-medium", addressId === "new" ? "border-ink bg-paper-2" : "border-line")}>
+            <label className={cn("flex cursor-pointer items-center justify-center rounded-2xl border border-dashed p-4 text-sm font-medium focus-within:ring-2 focus-within:ring-gold-ink focus-within:ring-offset-2", addressId === "new" ? "border-ink bg-paper-2" : "border-line")}>
               <input type="radio" name="addressId" value="new" checked={addressId === "new"} onChange={() => setAddressId("new")} className="sr-only" />+ New address
             </label>
           </div>
@@ -82,10 +83,10 @@ export function CheckoutForm({ groups, addresses, methods, subtotalMinor, discou
                 </ul>
                 <div className="grid gap-2 sm:grid-cols-3">
                   {(Object.keys(DELIVERY_METHODS) as DeliveryMethod[]).map((m) => {
-                    const fee = m === "STANDARD" && g.subtotalMinor >= FREE_SHIPPING_THRESHOLD_MINOR ? 0 : DELIVERY_METHODS[m].feeMinor;
+                    const fee = m === "STANDARD" && g.subtotalMinor >= freeShippingThresholdMinor(currency) ? 0 : deliveryFeeMinor(m, currency);
                     const on = delivery[g.vendorId] === m;
                     return (
-                      <label key={m} className={cn("cursor-pointer rounded-xl border px-3 py-2 text-[13px]", on ? "border-ink bg-paper-2" : "border-line")}>
+                      <label key={m} className={cn("cursor-pointer rounded-xl border px-3 py-2 text-[13px] focus-within:ring-2 focus-within:ring-gold-ink focus-within:ring-offset-2", on ? "border-ink bg-paper-2" : "border-line")}>
                         <input type="radio" name={`delivery:${g.vendorId}`} value={m} checked={on} onChange={() => setDelivery((d) => ({ ...d, [g.vendorId]: m }))} className="sr-only" />
                         <span className="block font-medium">{DELIVERY_METHODS[m].label}</span>
                         <span className="text-ink-3">{fee === 0 ? "Free" : money(fee)}</span>

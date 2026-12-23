@@ -3,9 +3,10 @@ import { db, type DbOrTx } from "@/server/db";
 import { requirePermission, type Actor } from "@/server/auth/actor";
 import { conflict, forbidden, invalid, notFound } from "@/server/errors";
 import { canCheckoutAtAgreedPrice } from "@/domain/bargain";
-import { computeTotals, DELIVERY_METHODS, FREE_SHIPPING_THRESHOLD_MINOR, resolveUnitPrice, type CouponInput, type DeliveryMethod } from "@/domain/pricing";
+import { computeTotals, deliveryFeeMinor, freeShippingThresholdMinor, resolveUnitPrice, type CouponInput, type DeliveryMethod } from "@/domain/pricing";
 import { toMinor } from "@/lib/money";
 import { recordEvent } from "./analytics";
+import { rateLimit } from "@/server/rate-limit";
 
 const MAX_QTY = 20;
 
@@ -82,10 +83,12 @@ export async function toggleSaveForLater(actor: Actor, itemId: string) {
 
 // ---------------------------------------------------------------- coupons
 
-async function validCoupon(tx: DbOrTx, code: string, userId: string) {
+async function validCoupon(tx: DbOrTx, code: string, userId: string, currency?: string) {
   const c = await tx.coupon.findUnique({ where: { code: code.toUpperCase() } });
   const now = new Date();
   if (!c || !c.isActive || (c.startsAt && c.startsAt > now) || (c.endsAt && c.endsAt < now)) return null;
+  // Fixed amounts/min/max are denominated: never apply a PKR coupon to a USD cart.
+  if (currency && c.currency !== currency && (c.type === "FIXED" || c.minSubtotal != null || c.maxDiscount != null)) return null;
   if (c.usageLimit !== null && c.usedCount >= c.usageLimit) return null;
   const mine = await tx.couponRedemption.count({ where: { couponId: c.id, userId } });
   if (mine >= c.perUserLimit) return null;
@@ -105,6 +108,7 @@ function toCouponInput(c: { code: string; scope: "PLATFORM" | "VENDOR"; vendorId
 }
 
 export async function applyCoupon(actor: Actor, code: string) {
+  await rateLimit("coupon", actor.userId);
   const clean = code.trim().toUpperCase();
   if (!/^[A-Z0-9-]{3,30}$/.test(clean)) throw invalid("Enter a valid coupon code.");
   const c = await validCoupon(db, clean, actor.userId);
@@ -223,7 +227,7 @@ export async function priceCart(tx: DbOrTx, userId: string, deliveryByVendor: Re
 
   const coupons: CouponInput[] = [];
   for (const code of cart.couponCodes) {
-    const c = await validCoupon(tx, code, userId);
+    const c = await validCoupon(tx, code, userId, cartCurrency);
     if (c && (c.scope === "PLATFORM" || (c.vendorId && vendorIds.includes(c.vendorId)))) coupons.push(toCouponInput(c));
   }
 
@@ -231,8 +235,8 @@ export async function priceCart(tx: DbOrTx, userId: string, deliveryByVendor: Re
     const vLines = purchasable.filter((l) => l.vendorId === vendorId);
     const subtotalMinor = vLines.reduce((s, l) => s + l.lineMinor, 0);
     const method: DeliveryMethod = deliveryByVendor[vendorId] ?? "STANDARD";
-    const fee = DELIVERY_METHODS[method].feeMinor;
-    const shippingMinor = vLines.length === 0 ? 0 : method === "STANDARD" && subtotalMinor >= FREE_SHIPPING_THRESHOLD_MINOR ? 0 : fee;
+    const fee = deliveryFeeMinor(method, cartCurrency);
+    const shippingMinor = vLines.length === 0 ? 0 : method === "STANDARD" && subtotalMinor >= freeShippingThresholdMinor(cartCurrency) ? 0 : fee;
     return { vendorId, subtotalMinor, shippingMinor };
   });
   const totals = computeTotals(groupsInput, coupons);

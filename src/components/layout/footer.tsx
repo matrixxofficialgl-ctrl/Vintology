@@ -1,6 +1,7 @@
 import Link from "@/components/ui/link";
 import { Logo } from "./logo";
 import { BUSINESS_ADDRESS } from "@/domain/business";
+import { CALL_ICON, MESSAGE_ICON } from "./support-icons";
 
 const COLS = [
   { title: "Marketplace", links: [["Shop all", "/search"], ["Categories", "/categories"], ["Classifieds", "/classifieds"], ["Services", "/services"], ["Deals", "/deals"], ["Bargain zone", "/bargain"], ["Stores", "/stores"]] },
@@ -21,12 +22,12 @@ export function Footer() {
         <div className="mt-4 flex flex-wrap gap-2 text-sm">
           <Link href="/account/support" className="inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-1.5 hover:border-gold hover:text-paper">
             {/* eslint-disable-next-line @next/next/no-img-element -- tiny static icon */}
-            <img src="/icons/message.png" alt="" aria-hidden width={20} height={20} className="h-5 w-5 rounded-full object-cover" />
+            <img src={MESSAGE_ICON} alt="" aria-hidden width={20} height={20} className="h-5 w-5 rounded-full object-cover" />
             Message support
           </Link>
           <Link href="/contact" className="inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-1.5 hover:border-gold hover:text-paper">
             {/* eslint-disable-next-line @next/next/no-img-element -- tiny static icon */}
-            <img src="/icons/call.png" alt="" aria-hidden width={20} height={20} className="h-5 w-5 rounded-full object-cover" />
+            <img src={CALL_ICON} alt="" aria-hidden width={20} height={20} className="h-5 w-5 rounded-full object-cover" />
             Contact us
           </Link>
         </div>

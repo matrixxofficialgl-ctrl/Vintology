@@ -70,10 +70,24 @@ export const LIMITS = {
   checkout: { limit: 10, windowMs: 10 * 60_000 },
   assistant: { limit: 20, windowMs: 10 * 60_000 },
   assistantDaily: { limit: 150, windowMs: 24 * 60 * 60_000 },
+  // Secondary per-IP ceilings for credential endpoints (the primary buckets
+  // above are keyed by IP+email, so one IP spraying many emails needs its own cap).
+  loginIp: { limit: 30, windowMs: 15 * 60_000 },
+  passwordResetIp: { limit: 20, windowMs: 60 * 60_000 },
+  resendVerification: { limit: 3, windowMs: 60 * 60_000 },
+  resetPassword: { limit: 10, windowMs: 60 * 60_000 },
+  changePassword: { limit: 10, windowMs: 60 * 60_000 },
+  verifyEmail: { limit: 10, windowMs: 60 * 60_000 },
+  // Platform-wide AI ceiling: bounds total model spend even if many accounts/IPs ask at once.
+  assistantGlobalDaily: { limit: 3000, windowMs: 24 * 60 * 60_000 },
+  // Automated first answers on support tickets, per ticket owner per day.
+  supportAiDaily: { limit: 5, windowMs: 24 * 60 * 60_000 },
 } as const;
 
 export async function rateLimit(bucket: keyof typeof LIMITS, key: string) {
-  if (process.env.VT_DISABLE_RATE_LIMIT === "1") return;
+  // The kill-switch is for local development/tests only: a stray env var in a
+  // production deploy must never silently disable every limit.
+  if (process.env.VT_DISABLE_RATE_LIMIT === "1" && process.env.NODE_ENV !== "production") return;
   const { limit, windowMs } = LIMITS[bucket];
   const count = await store.hit(`${bucket}:${key}`, windowMs);
   if (count > limit) throw new AppError("RATE_LIMITED", "Too many attempts. Please wait a while and try again.", 429);

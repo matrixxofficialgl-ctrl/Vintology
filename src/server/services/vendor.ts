@@ -83,6 +83,8 @@ export async function submitVerification(actor: Actor, vendorId: string, input: 
   assertVendorMember(actor, vendorId);
   if (input.legalName.trim().length < 2) throw invalid("Enter the legal/business name.");
   if (input.documents.length === 0) throw invalid("Upload at least one document.");
+  // Ownership: private upload keys are bound to the uploader (see storage.ts).
+  if (input.documents.some((d) => !d.storageKey.startsWith(`private/${actor.userId}/`))) throw invalid("Upload your documents again, then resubmit.");
   await db.$transaction([
     db.vendor.update({ where: { id: vendorId }, data: { legalName: input.legalName.trim(), businessRegNo: input.businessRegNo?.trim() || null, verificationStatus: "SUBMITTED" } }),
     db.vendorDocument.createMany({ data: input.documents.map((d) => ({ vendorId, type: d.type, storageKey: d.storageKey })) }),

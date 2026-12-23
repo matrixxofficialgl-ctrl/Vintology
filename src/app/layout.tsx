@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";
+import { JsonLd } from "@/components/seo/json-ld";
+import { organizationJsonLd } from "@/domain/seo";
 
 // Editorial type: transitional serif headlines, humanist sans body, mono labels.
 const display = Newsreader({ subsets: ["latin"], weight: ["400", "500"], style: ["normal", "italic"], variable: "--font-newsreader", display: "swap" });
@@ -17,10 +19,11 @@ export const metadata: Metadata = {
   applicationName: "Vintology",
   // Static file in /public (served by the CDN without running the Worker). As
   // app/icon.png it was a Worker route costing ~170 ms CPU per request (AUD-04).
-  icons: { icon: [{ url: "/icon.png", type: "image/png" }], apple: "/icon.png" },
+  icons: { icon: [{ url: "/icon.png", type: "image/png", sizes: "512x512" }], apple: [{ url: "/icon.png", sizes: "512x512" }] },
   openGraph: { type: "website", siteName: "Vintology", images: ["/brand/vintology-logo.png"] },
   twitter: { card: "summary_large_image" },
-  alternates: { canonical: "/" },
+  // No canonical here: a root-layout canonical would claim every page that
+  // forgets its own is the homepage. Each indexable page sets its own.
 };
 
 export const viewport: Viewport = {
@@ -45,6 +48,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         )}
       </head>
       <body className="min-h-dvh">
+        <JsonLd data={organizationJsonLd()} />
         {children}
         <Toaster position="top-center" richColors closeButton toastOptions={{ style: { fontFamily: "var(--font-plex-sans)" } }} />
       </body>

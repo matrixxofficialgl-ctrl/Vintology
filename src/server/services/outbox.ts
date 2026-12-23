@@ -40,7 +40,9 @@ export async function deliverOutbox(limit = 20) {
           await sendEmail({ to: row.to, subject: row.subject ?? "Vintology", text: row.body });
           await tx.outboundMessage.update({
             where: { id: row.id },
-            data: { status: "SENT", sentAt: new Date(), attempts: { increment: 1 } },
+            // Redact the body once delivered: reset/verification links must
+            // not linger in the database (or the dev mailbox) after sending.
+            data: { status: "SENT", sentAt: new Date(), attempts: { increment: 1 }, body: "[redacted after delivery]" },
           });
           sent += 1;
         } catch (e) {

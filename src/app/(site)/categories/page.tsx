@@ -6,7 +6,7 @@ import { getCategoryTree } from "@/server/services/catalog";
 import { CategoryIcon } from "@/components/listing/category-icon";
 import { GridSkeleton, PageHeader } from "@/components/ui/primitives";
 
-export const metadata: Metadata = { title: "All categories", alternates: { canonical: "/categories" } };
+export const metadata: Metadata = { title: "All categories", description: "Browse every Vintology category — fashion, watches, electronics, collectibles, classifieds and local services.", alternates: { canonical: "/categories" } };
 
 export default function CategoriesPage() {
   return (

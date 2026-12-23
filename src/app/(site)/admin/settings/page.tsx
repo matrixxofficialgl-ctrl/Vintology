@@ -9,6 +9,7 @@ export const metadata: Metadata = { title: "Settings", robots: { index: false } 
 
 const LABELS: Record<string, string> = {
   "moderation.autoApproveVerified": "Auto-approve listings from verified sellers",
+  "moderation.keywordScreening": "Keyword screening sends flagged listings to review",
   "checkout.guestEnabled": "Allow guest checkout (architecture flag)",
   "bargain.checkoutWindowHours": "Hours a buyer has to check out an accepted offer",
   "orders.autoCompleteDays": "Days after delivery before orders auto-complete",

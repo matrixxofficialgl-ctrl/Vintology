@@ -5,7 +5,18 @@ import { connection } from "next/server";
 import { BrowseResults, type RawParams } from "@/components/listing/browse";
 import { GridSkeleton, PageHeader } from "@/components/ui/primitives";
 
-export const metadata: Metadata = { title: "Search the marketplace", description: "Products, pre-loved finds, classifieds and services from sellers across Pakistan.", alternates: { canonical: "/search" } };
+export async function generateMetadata({ searchParams }: { searchParams: Promise<RawParams> }): Promise<Metadata> {
+  const raw = await searchParams;
+  // Filtered/query views are near-duplicates of /search: keep them crawlable
+  // for link discovery but out of the index.
+  const hasParams = Object.values(raw).some((v) => (Array.isArray(v) ? v.some(Boolean) : !!v));
+  return {
+    title: "Search the marketplace",
+    description: "Products, pre-loved finds, classifieds and services from sellers across Pakistan.",
+    alternates: { canonical: "/search" },
+    ...(hasParams ? { robots: { index: false, follow: true } } : {}),
+  };
+}
 
 export default function Page(props: { searchParams: Promise<RawParams> }) {
   return (

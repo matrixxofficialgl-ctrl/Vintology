@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { trackView } from "@/server/services/analytics";
 import Link from "@/components/ui/link";
 import { Suspense } from "react";
@@ -13,6 +14,14 @@ import { TrustBadge } from "@/components/brand/trust-badge";
 import { SearchBar } from "@/components/layout/search-bar";
 import { HeroVideo } from "@/components/brand/hero-video";
 import { CATEGORY_TREE } from "@/domain/categories";
+
+export const metadata: Metadata = {
+  title: { absolute: "Vintology — Discover. Bargain. Buy. Sell." },
+  description: "Vintology is a premium marketplace to discover, bargain, buy and sell — new and pre-loved products, classifieds, trusted stores and local services.",
+  alternates: { canonical: "/" },
+  openGraph: { title: "Vintology — Discover. Bargain. Buy. Sell.", url: "/", type: "website", images: ["/brand/vintology-logo.png"] },
+  twitter: { card: "summary_large_image", title: "Vintology — Discover. Bargain. Buy. Sell." },
+};
 
 export default function HomePage() {
   return (

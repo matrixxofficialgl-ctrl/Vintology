@@ -2,11 +2,12 @@ import "server-only";
 import { z } from "zod";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { db, onCloudflare } from "@/server/db";
-import { can, requirePermission, type Actor } from "@/server/auth/actor";
+import { can, loadActor, requirePermission, type Actor } from "@/server/auth/actor";
 import { AppError, invalid } from "@/server/errors";
 import { rateLimit } from "@/server/rate-limit";
 import { vendorBalances } from "./ledger";
 import { openTicket } from "./engagement";
+import { notifyUsers } from "./notifications";
 import { audit } from "./audit";
 import { formatMoney, fromMinor } from "@/lib/money";
 import { PUBLIC_LISTING_WHERE } from "@/server/services/listing-shapes";
@@ -16,6 +17,7 @@ import {
   DEFAULT_ASSISTANT_MODEL,
   GUIDANCE,
   SUGGESTIONS,
+  supportAiEligible,
   systemRules,
   type AssistantRole,
   type GuidanceKey,
@@ -81,10 +83,22 @@ export function resolveAssistant(actor: Actor | null): { role: AssistantRole; gu
   return { role, guidance: g };
 }
 
+/** True only where the Workers AI binding actually exists (Cloudflare runtime). */
+export function aiBindingPresent(): boolean {
+  if (!onCloudflare) return false;
+  try {
+    return !!getCloudflareContext().env.AI;
+  } catch {
+    return false;
+  }
+}
+
 export async function assistantBootstrap(actor: Actor | null) {
   const s = await assistantSettings();
   const { role } = resolveAssistant(actor);
-  return { enabled: s.enabled, signedIn: !!actor, suggestions: SUGGESTIONS[role] };
+  // Don't advertise the assistant where it cannot answer (no AI binding,
+  // e.g. the AWS/Node runtime): the widget stays hidden instead of failing.
+  return { enabled: s.enabled && aiBindingPresent(), signedIn: !!actor, suggestions: SUGGESTIONS[role] };
 }
 
 // ------------------------------------------------------------------ verified context
@@ -308,20 +322,24 @@ export async function handleAssistantRequest(opts: { actor: Actor | null; ip: st
 
   const parsed = requestSchema.safeParse(opts.body);
   const totalChars = parsed.success ? parsed.data.messages.reduce((n, m) => n + m.content.length, 0) : 0;
-  if (!parsed.success || totalChars > L.maxTotalChars || parsed.data.messages.at(-1)!.role !== "user") {
-    await logUsage({ ...base, outcome: "REJECTED" });
-    return new Response("Your message is too long or malformed. Please shorten it and try again.", { status: 400, headers: textHeaders });
-  }
 
+  // Rate-limit first: malformed floods must not write a REJECTED usage row
+  // per request (unbounded DB writes from signed-out traffic).
   try {
     await rateLimit("assistant", actor ? `u:${actor.userId}` : `ip:${ip}`);
     await rateLimit("assistantDaily", actor ? `u:${actor.userId}` : `ip:${ip}`);
+    await rateLimit("assistantGlobalDaily", "global");
   } catch (e) {
     if (e instanceof AppError && e.code === "RATE_LIMITED") {
       await logUsage({ ...base, outcome: "RATE_LIMITED", inputChars: totalChars });
       return new Response(FALLBACK.RATE_LIMITED, { status: 429, headers: textHeaders });
     }
     throw e;
+  }
+
+  if (!parsed.success || totalChars > L.maxTotalChars || parsed.data.messages.at(-1)!.role !== "user") {
+    await logUsage({ ...base, outcome: "REJECTED" });
+    return new Response("Your message is too long or malformed. Please shorten it and try again.", { status: 400, headers: textHeaders });
   }
 
   if (!settings.enabled) {
@@ -419,6 +437,134 @@ function raceAbort<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
     signal.addEventListener("abort", onAbort, { once: true });
     p.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
   });
+}
+
+
+// ------------------------------------------------------------------ support first answer
+
+const AUTOMATED_ANSWER_PREFIX = "[Automated answer]";
+
+/**
+ * Automated first answer on a new support ticket, run after the response
+ * (see ticketAction). Informational only: the ticket stays OPEN for a human,
+ * sensitive categories/keywords are skipped entirely (supportAiEligible),
+ * staff guidance is stripped, and any failure is silent — the customer
+ * already has the automated acknowledgement and a human will reply.
+ * Idempotent: a ticket that already has an automated answer (or a human
+ * staff reply) is left alone.
+ */
+export async function maybeSupportAiFirstAnswer(ticketId: string, runner: ModelRunner = workersAiRunner): Promise<void> {
+  const started = Date.now();
+  let settings: Awaited<ReturnType<typeof assistantSettings>> | null = null;
+  let userId: string | null = null;
+  let role = "SHOPPER";
+  try {
+    const ticket = await db.supportTicket.findUnique({
+      where: { id: ticketId },
+      include: { messages: { orderBy: { createdAt: "asc" } } },
+    });
+    if (!ticket || ticket.status !== "OPEN") return;
+    userId = ticket.userId;
+    const first = ticket.messages.find((m) => !m.isStaff);
+    if (!first) return;
+    if (ticket.messages.some((m) => m.isAutomated && m.body.startsWith(AUTOMATED_ANSWER_PREFIX))) return;
+    if (ticket.messages.some((m) => m.isStaff && !m.isAutomated)) return; // a human already replied
+    if (!supportAiEligible(ticket.category, ticket.subject, first.body)) return;
+
+    settings = await assistantSettings();
+    if (!settings.enabled) return;
+    const actor = await loadActor(ticket.userId);
+    if (!actor) return;
+    const resolved = resolveAssistant(actor);
+    role = resolved.role;
+    // Never give the customer-facing answer staff guidance.
+    const guidance = resolved.guidance.filter((g) => !g.endsWith("_STAFF"));
+
+    try {
+      await rateLimit("supportAiDaily", ticket.userId);
+      await rateLimit("assistantGlobalDaily", "global");
+    } catch (e) {
+      if (e instanceof AppError && e.code === "RATE_LIMITED") {
+        await logUsage({ userId, role, model: settings.model, outcome: "RATE_LIMITED", ticketId });
+        return;
+      }
+      throw e;
+    }
+
+    const context = await buildAccountContext(actor);
+    if ("staffQueues" in context) delete (context as Record<string, unknown>).staffQueues;
+    const system = [
+      buildSystemPrompt(guidance, context, "/account/support"),
+      "You are writing the automated first answer on a support ticket. Give general, informational guidance only: explain the likely next steps and where to find things. Do not promise refunds, outcomes, deadlines or account changes, and do not ask for passwords, codes or card details. A human support agent will review the ticket after you.",
+    ].join("\n\n");
+    const messages = [
+      { role: "system" as const, content: system },
+      { role: "user" as const, content: `Support ticket (${ticket.category}): ${ticket.subject}\n\n${first.body.slice(0, 2_000)}` },
+    ];
+
+    const upstream = new AbortController();
+    const timer = setTimeout(() => upstream.abort(), L.totalTimeoutMs);
+    let text = "";
+    try {
+      const deltas = await raceAbort(runner(settings.model, messages, { maxTokens: L.maxOutputTokens, signal: upstream.signal }), upstream.signal);
+      for await (const delta of deltas) {
+        text += delta;
+        if (text.length >= L.maxOutputChars) break;
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+    text = text.trim().slice(0, L.maxOutputChars);
+    if (!text) {
+      await logUsage({ userId, role, model: settings.model, outcome: "ERROR", ticketId, latencyMs: Date.now() - started });
+      return;
+    }
+
+    // Re-check idempotency right before writing (a retry/duplicate after()
+    // or a human reply may have landed while the model was answering).
+    const already = await db.supportMessage.findFirst({
+      where: {
+        ticketId,
+        OR: [{ isAutomated: true, body: { startsWith: AUTOMATED_ANSWER_PREFIX } }, { isStaff: true, isAutomated: false }],
+      },
+      select: { id: true },
+    });
+    if (already) return;
+
+    await db.$transaction(async (tx) => {
+      await tx.supportMessage.create({
+        data: {
+          ticketId,
+          authorId: ticket.userId,
+          isStaff: true,
+          isAutomated: true,
+          body: `${AUTOMATED_ANSWER_PREFIX} ${text}\n\nThis automated answer is for information only and may not cover your exact case. A member of our support team will review your ticket and reply here — you don't need to open another ticket.`,
+        },
+      });
+      // Ticket deliberately stays OPEN for the human agent.
+      await notifyUsers(tx, [ticket.userId], {
+        category: "SECURITY",
+        title: "Automated answer on your support ticket",
+        body: ticket.subject,
+        link: "/account/support",
+      });
+    });
+    await logUsage({
+      userId,
+      role,
+      model: settings.model,
+      outcome: "OK",
+      inputChars: first.body.length,
+      outputChars: text.length,
+      latencyMs: Date.now() - started,
+      ticketId,
+    });
+  } catch (e) {
+    // Silent failure: offline AI must never break support.
+    const outcome = e instanceof AssistantUnavailable ? "UNAVAILABLE" : "ERROR";
+    if (outcome === "ERROR") console.error("[assistant] support first answer failed", e instanceof Error ? e.message : e);
+    if (settings) await logUsage({ userId, role, model: settings.model, outcome, ticketId, latencyMs: Date.now() - started });
+  }
 }
 
 // ------------------------------------------------------------------ escalation

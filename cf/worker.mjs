@@ -33,11 +33,12 @@ function contentSecurityPolicy(nonce, google, turnstile) {
   const frameSources = `${google?.frame ?? ""}${ts}`;
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}'${google?.script ?? ""}${ts}`,
+    // static.cloudflareinsights.com: Web Analytics beacon (root layout).
+    `script-src 'self' 'nonce-${nonce}'${google?.script ?? ""}${ts} https://static.cloudflareinsights.com`,
     "style-src 'self' 'unsafe-inline'", // React style attributes
     `img-src 'self' data: blob:${ts}`,
     "font-src 'self' data:",
-    `connect-src 'self'${google?.connect ?? ""}${ts}`,
+    `connect-src 'self'${google?.connect ?? ""}${ts} https://cloudflareinsights.com`,
     "manifest-src 'self'",
     "worker-src 'self' blob:",
     frameSources ? `frame-src${frameSources}` : "frame-src 'none'",
@@ -91,6 +92,13 @@ function stagingDenied(request, env) {
 
 const worker = {
   async fetch(request, env, ctx) {
+    // Canonical host: www permanently redirects to the apex, path/query kept.
+    const url = new URL(request.url);
+    if (url.hostname === "www.vintology.shop") {
+      url.hostname = "vintology.shop";
+      url.protocol = "https:";
+      return Response.redirect(url.toString(), 301);
+    }
     const staging = env.VT_ENV === "staging";
     if (staging) {
       const denied = stagingDenied(request, env);

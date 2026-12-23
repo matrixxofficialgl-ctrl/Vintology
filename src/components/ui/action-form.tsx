@@ -13,6 +13,10 @@ type Action = (prev: ActionResult<unknown> | null, fd: FormData) => Promise<Acti
 const ErrorsCtx = createContext<Record<string, string[]>>({});
 export const useFieldError = (name: string) => useContext(ErrorsCtx)[name]?.[0];
 
+/** Latest action result, for children that must react to a failed submit (e.g. resetting Turnstile). */
+const ResultCtx = createContext<ActionResult<unknown> | null>(null);
+export const useFormResult = () => useContext(ResultCtx);
+
 /**
  * Progressive-enhancement form around a server action. Shows a toast with the
  * result, exposes field errors to <FieldError>, optionally resets or redirects.
@@ -54,6 +58,7 @@ export function ActionForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
   return (
+    <ResultCtx value={state}>
     <ErrorsCtx value={state && !state.ok ? (state.fieldErrors ?? {}) : {}}>
       <form
         ref={ref}
@@ -67,12 +72,17 @@ export function ActionForm({
         {children}
       </form>
     </ErrorsCtx>
+    </ResultCtx>
   );
 }
 
 export function FieldError({ name }: { name: string }) {
   const err = useFieldError(name);
-  return err ? <p className="mt-1 text-[13px] text-danger">{err}</p> : null;
+  return err ? (
+    <p id={`${name}-error`} role="alert" className="mt-1 text-[13px] text-danger">
+      {err}
+    </p>
+  ) : null;
 }
 
 export function SubmitButton({

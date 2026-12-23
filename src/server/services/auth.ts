@@ -147,6 +147,12 @@ export async function authenticate(email: string, password: string) {
  *  - Otherwise, an existing account with the same (Google-verified) email is
  *    linked, except staff accounts and accounts with two-step sign-in, which
  *    keep signing in with their password.
+ *  - Pre-hijacking defence: if that existing account never verified its email
+ *    and has a password, the password may have been set by someone who does
+ *    not own the address (registering the victim's email before they join).
+ *    Linking Google then removes the password, revokes every session and
+ *    notifies the owner, so only the verified Google identity can sign in
+ *    until the owner deliberately sets a new password via reset.
  *  - Otherwise a new shopper account is created (no password; the owner can set
  *    one later with "Forgot password").
  */
@@ -168,6 +174,7 @@ export async function signInWithGoogle(g: GoogleIdentity) {
     if (staff || user.twoFactorEnabled) {
       throw new AppError("PASSWORD_REQUIRED", "This account signs in with its email and password. Google sign-in is not available for it.", 403);
     }
+    const preHijackRisk = !user.emailVerifiedAt && !!user.passwordHash;
     await db.$transaction(async (tx) => {
       if (!linked) {
         await tx.oAuthAccount.create({ data: { userId: user.id, provider: "google", providerAccountId: g.googleId } });
@@ -175,9 +182,31 @@ export async function signInWithGoogle(g: GoogleIdentity) {
       }
       await tx.user.update({
         where: { id: user.id },
-        data: { lastLoginAt: new Date(), failedLoginCount: 0, ...(user.emailVerifiedAt ? {} : { emailVerifiedAt: new Date() }) },
+        data: {
+          lastLoginAt: new Date(),
+          failedLoginCount: 0,
+          ...(user.emailVerifiedAt ? {} : { emailVerifiedAt: new Date() }),
+          ...(preHijackRisk ? { passwordHash: null, lockedUntil: null } : {}),
+        },
       });
+      if (preHijackRisk) {
+        await tx.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
+        await audit(tx, {
+          actorId: user.id,
+          action: "auth.google_link_password_removed",
+          entityType: "user",
+          entityId: user.id,
+          after: { reason: "unverified password account linked to verified Google identity" },
+        });
+        await notifyUsers(tx, [user.id], {
+          category: "SECURITY",
+          title: "Your sign-in was secured",
+          body: "You signed in with Google for the first time. Because this account's email had not been verified before, we removed its existing password and signed out all devices. Sign in with Google, or use Forgot password to set a new password. If this wasn't you, contact support@vintology.shop.",
+          email: true,
+        });
+      }
     });
+    if (preHijackRisk) kickOutbox();
     return user.id;
   }
 
@@ -235,6 +264,13 @@ async function consumeToken(tx: Tx, token: string, type: "EMAIL_VERIFY" | "PASSW
 }
 
 export async function resetPassword(token: string, newPassword: string) {
+  // Validate the token before the expensive scrypt hash, so junk tokens
+  // cannot be used to burn CPU. consumeToken re-checks inside the
+  // transaction, so the single-use guarantee is unchanged.
+  const row = await db.verificationToken.findUnique({ where: { tokenHash: sha256(token) } });
+  if (!row || row.type !== "PASSWORD_RESET" || row.usedAt || row.expiresAt < new Date()) {
+    throw new AppError("TOKEN_INVALID", "This link is invalid or has expired. Request a new one.", 400);
+  }
   const passwordHash = await hashPassword(newPassword);
   await db.$transaction(async (tx) => {
     const userId = await consumeToken(tx, token, "PASSWORD_RESET");
@@ -289,6 +325,10 @@ export async function revokeSession(actor: Actor, sessionId: string) {
 }
 
 export async function becomeSeller(actor: Actor, intent: Exclude<SignupIntent, "shopper">, storeName: string, city?: string) {
+  // Selling requires a verified email. (Accounts created with a seller intent
+  // at signup still get moderated listings and KYC-gated payouts; this gate
+  // covers existing shoppers upgrading to selling.)
+  if (!actor.emailVerified) throw invalid("Verify your email before setting up selling. We sent a verification link when you registered — you can resend it from your account page.");
   return db.$transaction(async (tx) => {
     const vendor = await createSellerProfile(tx, actor.userId, intent, storeName, city);
     await audit(tx, { actorId: actor.userId, action: "vendor.apply", entityType: "vendor", entityId: vendor.id, after: { type: vendor.type, status: vendor.status } });

@@ -14,18 +14,22 @@ import { GridSkeleton, Skeleton, Stars } from "@/components/ui/primitives";
 import { VerifiedBadge } from "@/components/ui/status";
 import { TrustBadge } from "@/components/brand/trust-badge";
 import { formatDate, timeAgo } from "@/lib/utils";
+import { JsonLd } from "@/components/seo/json-ld";
+import { storeJsonLd, truncateMeta } from "@/domain/seo";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<RawParams> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   await connection();
   const data = await getStoreBySlug((await params).slug);
-  if (!data) return { title: "Store not found" };
+  if (!data) return { title: "Store not found", robots: { index: false, follow: false } };
+  const description = truncateMeta(data.store.tagline ?? data.store.description ?? `Shop ${data.store.name} on Vintology.`);
   return {
     title: data.store.name,
-    description: data.store.tagline ?? data.store.description ?? `Shop ${data.store.name} on Vintology.`,
+    description,
     alternates: { canonical: `/store/${data.store.slug}` },
-    openGraph: { title: data.store.name, images: data.store.bannerUrl ? [data.store.bannerUrl] : undefined },
+    openGraph: { title: data.store.name, description, images: data.store.bannerUrl ? [data.store.bannerUrl] : undefined },
+    twitter: { card: "summary_large_image", title: data.store.name, description, images: data.store.bannerUrl ? [data.store.bannerUrl] : undefined },
   };
 }
 
@@ -48,6 +52,7 @@ async function Content({ params, searchParams }: Props) {
   await trackView("store_view", { vendorId: store.vendorId, actor });
   return (
     <>
+      <JsonLd data={storeJsonLd({ ...store, ratingAvg: store.vendor.ratingAvg, ratingCount: store.vendor.ratingCount })} />
       <section className="relative bg-ink text-paper">
         <div className="pointer-events-none absolute inset-0 opacity-[0.10]" style={{ backgroundImage: "radial-gradient(circle at 80% 30%, var(--color-gold) 0, transparent 45%)" }} />
         <div className="container-vt relative flex flex-col gap-6 py-10 sm:flex-row sm:items-end sm:justify-between">

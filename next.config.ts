@@ -23,6 +23,8 @@ const csp = [
     isDev ? " 'unsafe-eval'" : "",
     google ? " https://apis.google.com" : "",
     turnstile ? " https://challenges.cloudflare.com" : "",
+    // Cloudflare Web Analytics beacon (root layout); mirrors cf/worker.mjs.
+    " https://static.cloudflareinsights.com",
   ].join(""),
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://challenges.cloudflare.com",
@@ -32,6 +34,7 @@ const csp = [
     isDev ? " ws:" : "",
     google ? " https://identitytoolkit.googleapis.com https://securetoken.googleapis.com" : "",
     turnstile ? " https://challenges.cloudflare.com" : "",
+    " https://cloudflareinsights.com",
   ].join(""),
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -41,7 +44,12 @@ const csp = [
   `frame-src ${[google ? `https://${firebaseAuthDomain}` : "", turnstile ? "https://challenges.cloudflare.com" : ""].filter(Boolean).join(" ") || "'none'"}`,
 ].join("; ");
 
+const staging = process.env.VT_ENV === "staging";
+
 const securityHeaders = [
+  // Staging must never be indexed (the Cloudflare Worker sets this too; this
+  // covers the AWS/Node runtime where there is no Worker in front).
+  ...(staging ? [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] : []),
   { key: "Content-Security-Policy", value: csp },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },

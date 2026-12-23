@@ -10,9 +10,18 @@ const REGION = process.env.UPLOADS_REGION ?? "ap-southeast-1";
 const s3 = new S3Client({ region: REGION });
 const PUBLIC_BUCKET = process.env.UPLOADS_BUCKET ?? "";
 // Verification documents live in a separate, private bucket. Falling back to
-// the public bucket would expose them to anyone with the object URL, so the
-// fallback exists only for pre-split staging data and must not be relied on.
-const PRIVATE_BUCKET = process.env.PRIVATE_UPLOADS_BUCKET ?? PUBLIC_BUCKET;
+// the public bucket would expose them to anyone with the object URL, so in
+// production a missing PRIVATE_UPLOADS_BUCKET fails closed (upload refused)
+// instead of silently writing identity documents to the public bucket.
+const PRIVATE_BUCKET = process.env.PRIVATE_UPLOADS_BUCKET ?? "";
+
+function privateBucket(): string {
+  if (PRIVATE_BUCKET) return PRIVATE_BUCKET;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("PRIVATE_UPLOADS_BUCKET is not configured; refusing to store a private document.");
+  }
+  return PUBLIC_BUCKET; // local development only
+}
 
 function relativeKey(ext: string) {
   const d = new Date();
@@ -24,12 +33,12 @@ function relativeKey(ext: string) {
 }
 
 export class S3Storage implements Storage {
-  async put(kind: "public" | "private", bytes: Buffer, ext: string) {
+  async put(kind: "public" | "private", bytes: Buffer, ext: string, ownerId?: string) {
     const rel = relativeKey(ext);
-    const key = kind === "public" ? `uploads/${rel}` : `private/${rel}`;
+    const key = kind === "public" ? `uploads/${rel}` : ownerId ? `private/${ownerId}/${rel}` : `private/${rel}`;
     await s3.send(
       new PutObjectCommand({
-        Bucket: kind === "public" ? PUBLIC_BUCKET : PRIVATE_BUCKET,
+        Bucket: kind === "public" ? PUBLIC_BUCKET : privateBucket(),
         Key: key,
         Body: bytes,
         ContentType: mimeFor(key),
@@ -49,6 +58,6 @@ export class S3Storage implements Storage {
 
   /** Generate a presigned URL for private documents (admin/seller verification). */
   async presign(key: string, expiresIn = 3600): Promise<string> {
-    return getSignedUrl(s3, new GetObjectCommand({ Bucket: PRIVATE_BUCKET, Key: key }), { expiresIn });
+    return getSignedUrl(s3, new GetObjectCommand({ Bucket: privateBucket(), Key: key }), { expiresIn });
   }
 }

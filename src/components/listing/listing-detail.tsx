@@ -17,6 +17,8 @@ import { Badge, Price, Stars } from "@/components/ui/primitives";
 import { VerifiedBadge } from "@/components/ui/status";
 import { TrustBadge } from "@/components/brand/trust-badge";
 import { formatDate, timeAgo } from "@/lib/utils";
+import { JsonLd } from "@/components/seo/json-ld";
+import { breadcrumbJsonLd, listingMetaDescription } from "@/domain/seo";
 
 const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
 
@@ -25,12 +27,22 @@ export async function listingMetadata(slug: string): Promise<Metadata> {
   const data = await getListingBySlug(slug);
   if (!data) return { title: "Listing not found", robots: { index: false } };
   const l = data.listing;
-  const description = l.description.replace(/\s+/g, " ").slice(0, 155);
+  const description = listingMetaDescription({
+    title: l.title,
+    description: l.description,
+    categoryName: data.path.at(-1)?.name,
+    storeName: l.vendor.store?.name,
+    city: l.city,
+    conditionLabel: l.kind === "SERVICE" ? null : CONDITION_LABEL[l.condition],
+    bargainEnabled: l.bargainEnabled,
+  });
+  const images = l.images.slice(0, 1).map((i) => ({ url: i.url, alt: i.alt ?? l.title }));
   return {
     title: l.title,
     description,
     alternates: { canonical: listingHref(l) },
-    openGraph: { title: l.title, description, type: "website", images: l.images.slice(0, 1).map((i) => ({ url: i.url, alt: i.alt ?? l.title })) },
+    openGraph: { title: l.title, description, type: "website", images },
+    twitter: { card: "summary_large_image", title: l.title, description, images: images.map((i) => i.url) },
   };
 }
 
@@ -93,7 +105,14 @@ export async function ListingDetail({ params, kind }: { params: Promise<{ slug: 
 
   return (
     <div className="container-vt py-6 pb-24 lg:pb-6">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <JsonLd data={jsonLd} />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          ...path.map((p) => ({ name: p.name, path: `/category/${p.slug}` })),
+          { name: l.title, path: listingHref(l) },
+        ])}
+      />
       <nav aria-label="Breadcrumb" className="mb-5 text-[13px] text-ink-4">
         <Link href="/" className="hover:text-ink">Home</Link>
         {path.map((p) => (

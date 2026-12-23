@@ -5,7 +5,7 @@ import { Logo } from "@/components/layout/logo";
 import { BUSINESS_LOCATION } from "@/domain/business";
 
 export const metadata: Metadata = {
-  title: "About Vintology — our story, mission and leadership",
+  title: { absolute: "About Vintology — our story, mission and leadership" },
   description:
     "Vintology is a marketplace where every price can be a conversation. Read our story, our principles and a message from our Founder & CEO, Syed Ali Hashim.",
   alternates: { canonical: "/about" },

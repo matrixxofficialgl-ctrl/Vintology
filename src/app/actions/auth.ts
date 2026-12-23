@@ -15,7 +15,7 @@ export async function signupAction(_: ActionResult<unknown> | null, fd: FormData
   return runAction(async () => {
     await rateLimit("signup", await clientIp());
     const turnstileToken = str(fd, "cf-turnstile-response");
-    if (!(await verifyTurnstile(turnstileToken, await clientIp()))) throw invalid("Please complete the security check.");
+    if (!(await verifyTurnstile(turnstileToken, await clientIp(), "signup"))) throw invalid("Please complete the security check.");
     const input = signupSchema.parse({
       name: str(fd, "name"),
       email: str(fd, "email"),
@@ -35,8 +35,9 @@ export async function loginAction(_: ActionResult<unknown> | null, fd: FormData)
   return runAction(async () => {
     const input = loginSchema.parse({ email: str(fd, "email"), password: fd.get("password"), remember: bool(fd, "remember") });
     await rateLimit("login", `${await clientIp()}:${input.email}`);
+    await rateLimit("loginIp", await clientIp());
     const loginTurnstile = str(fd, "cf-turnstile-response");
-    if (!(await verifyTurnstile(loginTurnstile, await clientIp()))) throw invalid("Please complete the security check.");
+    if (!(await verifyTurnstile(loginTurnstile, await clientIp(), "login"))) throw invalid("Please complete the security check.");
     const userId = await auth.authenticate(input.email, input.password);
     await createSession(userId, input.remember);
     redirect(safeNext(str(fd, "next"), "/account"));
@@ -66,7 +67,8 @@ export async function forgotPasswordAction(_: ActionResult<unknown> | null, fd: 
   return runAction(async () => {
     const { email } = forgotSchema.parse({ email: str(fd, "email") });
     await rateLimit("passwordReset", `${await clientIp()}:${email}`);
-    if (!(await verifyTurnstile(str(fd, "cf-turnstile-response"), await clientIp()))) throw invalid("Please complete the security check.");
+    await rateLimit("passwordResetIp", await clientIp());
+    if (!(await verifyTurnstile(str(fd, "cf-turnstile-response"), await clientIp(), "forgot-password"))) throw invalid("Please complete the security check.");
     await auth.requestPasswordReset(email);
   }, "If an account exists for that email, we've sent a reset link.");
 }
@@ -74,6 +76,7 @@ export async function forgotPasswordAction(_: ActionResult<unknown> | null, fd: 
 export async function resetPasswordAction(_: ActionResult<unknown> | null, fd: FormData) {
   return runAction(async () => {
     const input = resetSchema.parse({ token: str(fd, "token"), password: fd.get("password"), confirm: fd.get("confirm") });
+    await rateLimit("resetPassword", await clientIp());
     await auth.resetPassword(input.token, input.password);
     redirect("/login?reset=1");
   });
@@ -83,6 +86,7 @@ export async function changePasswordAction(_: ActionResult<unknown> | null, fd: 
   return runAction(async () => {
     const actor = requireActor(await getActor());
     const session = await getSession();
+    await rateLimit("changePassword", actor.userId);
     const input = changePasswordSchema.parse({ current: fd.get("current"), password: fd.get("password"), confirm: fd.get("confirm") });
     await auth.changePassword(actor, input.current, input.password, session!.id);
   }, "Password updated. Other devices were signed out.");
@@ -98,6 +102,7 @@ export async function revokeSessionAction(_: ActionResult<unknown> | null, fd: F
 export async function resendVerificationAction() {
   return runAction(async () => {
     const actor = requireActor(await getActor());
+    await rateLimit("resendVerification", actor.userId);
     await auth.resendVerification(actor);
   }, "Verification email sent.");
 }
@@ -115,6 +120,7 @@ export async function becomeSellerAction(_: ActionResult<unknown> | null, fd: Fo
 
 export async function verifyEmailAction(_: ActionResult<unknown> | null, fd: FormData) {
   return runAction(async () => {
+    await rateLimit("verifyEmail", await clientIp());
     await auth.verifyEmail(String(fd.get("token") ?? ""));
   }, "Email verified — thank you!");
 }

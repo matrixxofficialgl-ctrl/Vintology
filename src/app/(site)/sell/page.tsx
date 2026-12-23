@@ -3,7 +3,7 @@ import { Banknote, Camera, Handshake, ShieldCheck, Store, Wrench } from "lucide-
 import { ButtonLink } from "@/components/ui/primitives";
 
 export const metadata: Metadata = {
-  title: "Sell on Vintology",
+  title: { absolute: "Sell on Vintology" },
   description: "List pre-loved items in minutes, open a store or offer your services. Accept offers on your terms and get paid securely.",
   alternates: { canonical: "/sell" },
 };

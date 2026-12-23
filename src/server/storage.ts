@@ -11,7 +11,14 @@ import { onCloudflare } from "./db";
  * documents are stored under private/ and never get a public URL.
  */
 export interface Storage {
-  put(kind: "public" | "private", bytes: Buffer, ext: string): Promise<{ key: string; url: string | null }>;
+  /**
+   * `ownerId` binds a private upload to its uploader: the key becomes
+   * private/<ownerId>/… so a later submission can prove ownership from the
+   * key alone (no extra table). Public media keys are unchanged.
+   */
+  put(kind: "public" | "private", bytes: Buffer, ext: string, ownerId?: string): Promise<{ key: string; url: string | null }>;
+  /** Short-lived signed URL for a private key, or null where the backend cannot sign (R2/local). */
+  presign(key: string, expiresIn?: number): Promise<string | null>;
 }
 
 const SIGNATURES: { ext: string; mime: string; test: (b: Buffer) => boolean }[] = [
@@ -38,23 +45,32 @@ function relativeKey(ext: string) {
 }
 
 class LocalStorage implements Storage {
-  async put(kind: "public" | "private", bytes: Buffer, ext: string) {
+  async put(kind: "public" | "private", bytes: Buffer, ext: string, ownerId?: string) {
     const rel = relativeKey(ext);
     const root = kind === "public" ? path.join(process.cwd(), "public", "uploads") : path.join(process.cwd(), ".data", "private-uploads");
     const full = path.join(root, rel);
     await mkdir(path.dirname(full), { recursive: true });
     await writeFile(full, bytes, { flag: "wx" });
-    return kind === "public" ? { key: `uploads/${rel}`, url: `/uploads/${rel}` } : { key: `private/${rel}`, url: null };
+    if (kind === "public") return { key: `uploads/${rel}`, url: `/uploads/${rel}` };
+    return { key: ownerId ? `private/${ownerId}/${rel}` : `private/${rel}`, url: null };
+  }
+  async presign() {
+    return null; // local files have no signed-URL mechanism (development only)
   }
 }
 
 class R2Storage implements Storage {
-  async put(kind: "public" | "private", bytes: Buffer, ext: string) {
+  async put(kind: "public" | "private", bytes: Buffer, ext: string, ownerId?: string) {
     const rel = relativeKey(ext);
-    const key = kind === "public" ? `uploads/${rel}` : `private/${rel}`;
+    const key = kind === "public" ? `uploads/${rel}` : ownerId ? `private/${ownerId}/${rel}` : `private/${rel}`;
     const { env } = getCloudflareContext();
     await env.UPLOADS.put(key, bytes, { httpMetadata: { contentType: mimeFor(key) } });
     return { key, url: kind === "public" ? `/${key}` : null };
+  }
+  async presign() {
+    // R2 presigning needs S3-API credentials, which the Worker binding does
+    // not provide. Admins see the storage key until those are configured.
+    return null;
   }
 }
 
@@ -76,7 +92,10 @@ async function resolveStorage(): Promise<Storage> {
 }
 
 export const storage: Storage = {
-  async put(kind, bytes, ext) {
-    return (await resolveStorage()).put(kind, bytes, ext);
+  async put(kind, bytes, ext, ownerId) {
+    return (await resolveStorage()).put(kind, bytes, ext, ownerId);
+  },
+  async presign(key, expiresIn) {
+    return (await resolveStorage()).presign(key, expiresIn);
   },
 };

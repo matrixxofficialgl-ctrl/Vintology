@@ -5,6 +5,8 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { getCategoryBySlug } from "@/server/services/catalog";
 import { BrowseResults, type RawParams } from "@/components/listing/browse";
+import { JsonLd } from "@/components/seo/json-ld";
+import { breadcrumbJsonLd, truncateMeta } from "@/domain/seo";
 import { GridSkeleton, PageHeader, Skeleton } from "@/components/ui/primitives";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<RawParams> };
@@ -12,10 +14,10 @@ type Props = { params: Promise<{ slug: string }>; searchParams: Promise<RawParam
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   await connection();
   const c = await getCategoryBySlug((await params).slug);
-  if (!c) return { title: "Category not found" };
+  if (!c) return { title: "Category not found", robots: { index: false, follow: false } };
   return {
     title: c.name,
-    description: c.description ?? `Shop ${c.name} on Vintology — new, pre-loved and bargain-friendly listings from trusted sellers.`,
+    description: truncateMeta(c.description ?? `Shop ${c.name} on Vintology — new, pre-loved and bargain-friendly listings from trusted sellers.`),
     alternates: { canonical: `/category/${c.slug}` },
   };
 }
@@ -38,6 +40,14 @@ async function Content({ params, searchParams }: Props) {
   const crumbs = [c.parent?.parent, c.parent].filter(Boolean) as { slug: string; name: string }[];
   return (
     <>
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "Categories", path: "/categories" },
+          ...crumbs.map((p) => ({ name: p.name, path: `/category/${p.slug}` })),
+          { name: c.name, path: `/category/${c.slug}` },
+        ])}
+      />
       <nav aria-label="Breadcrumb" className="mb-3 text-[13px] text-ink-4">
         <Link href="/" className="hover:text-ink">Home</Link>
         <span className="mx-1.5">/</span>

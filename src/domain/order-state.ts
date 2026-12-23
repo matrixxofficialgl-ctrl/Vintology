@@ -33,22 +33,29 @@ const T: Partial<Record<OrderStatus, Rule[]>> = {
   PAID: [
     { to: "CONFIRMED", by: ["SELLER", "ADMIN"] },
     { to: "CANCELLED", by: ["BUYER", "SELLER", "ADMIN"] },
+    { to: "DISPUTED", by: ["BUYER", "SELLER"] },
   ],
   CONFIRMED: [
     { to: "PROCESSING", by: ["SELLER", "ADMIN"] },
     { to: "CANCELLED", by: ["SELLER", "ADMIN"] },
     { to: "CANCELLATION_REQUESTED", by: ["BUYER"] },
+    { to: "DISPUTED", by: ["BUYER", "SELLER"] },
   ],
   PROCESSING: [
     { to: "READY_TO_SHIP", by: ["SELLER", "ADMIN"] },
     { to: "CANCELLED", by: ["SELLER", "ADMIN"] },
     { to: "CANCELLATION_REQUESTED", by: ["BUYER"] },
+    { to: "DISPUTED", by: ["BUYER", "SELLER"] },
   ],
   READY_TO_SHIP: [
     { to: "SHIPPED", by: ["SELLER", "ADMIN"] },
     { to: "CANCELLATION_REQUESTED", by: ["BUYER"] },
+    { to: "DISPUTED", by: ["BUYER", "SELLER"] },
   ],
-  SHIPPED: [{ to: "DELIVERED", by: ["SELLER", "ADMIN", "SYSTEM"] }],
+  SHIPPED: [
+    { to: "DELIVERED", by: ["SELLER", "ADMIN", "SYSTEM"] },
+    { to: "DISPUTED", by: ["BUYER", "SELLER"] },
+  ],
   DELIVERED: [
     { to: "COMPLETED", by: ["BUYER", "ADMIN", "SYSTEM"] },
     { to: "RETURN_REQUESTED", by: ["BUYER"] },
@@ -69,6 +76,14 @@ const T: Partial<Record<OrderStatus, Rule[]>> = {
   DISPUTED: [
     { to: "COMPLETED", by: ["ADMIN"] },
     { to: "REFUNDED", by: ["ADMIN"] },
+    // Release of a pre-delivery dispute returns to where it started —
+    // never straight to COMPLETED (that would release earnings early).
+    { to: "PAID", by: ["ADMIN"] },
+    { to: "CONFIRMED", by: ["ADMIN"] },
+    { to: "PROCESSING", by: ["ADMIN"] },
+    { to: "READY_TO_SHIP", by: ["ADMIN"] },
+    { to: "SHIPPED", by: ["ADMIN"] },
+    { to: "DELIVERED", by: ["ADMIN"] },
   ],
 };
 

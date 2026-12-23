@@ -133,9 +133,9 @@ export async function transitionInternal(tx: Tx, vendorOrderId: string, to: Orde
   if (to === "PAID") await recordSale(tx, vo.id, meta.actorId);
   if (to === "DELIVERED" && vo.order.paymentMethod === "cod") await recordSale(tx, vo.id, meta.actorId); // cash collected
   if (to === "COMPLETED") {
-    await releaseEarnings(tx, vo.id);
-    await tx.vendor.update({ where: { id: vo.vendorId }, data: { salesCount: { increment: 1 } } });
-    for (const it of vo.items) await tx.listing.update({ where: { id: it.listingId }, data: { salesCount: { increment: it.quantity } } });
+    await releaseEarnings(tx, vo.id); // idempotent
+    if (!vo.completedAt) await tx.vendor.update({ where: { id: vo.vendorId }, data: { salesCount: { increment: 1 } } });
+    if (!vo.completedAt) for (const it of vo.items) await tx.listing.update({ where: { id: it.listingId }, data: { salesCount: { increment: it.quantity } } });
   }
   if (to === "RETURNED") {
     // goods back with the seller → restock and open a refund request for admin approval
@@ -162,10 +162,10 @@ export async function transitionInternal(tx: Tx, vendorOrderId: string, to: Orde
 }
 
 /** Work out which role the actor holds on this vendor order (or reject). */
-async function roleOnVendorOrder(actor: Actor, voId: string): Promise<{ role: OrderActor; vo: { id: string; vendorId: string; orderId: string; buyerId: string } }> {
-  const vo = await db.vendorOrder.findUnique({ where: { id: voId }, select: { id: true, vendorId: true, orderId: true, order: { select: { buyerId: true } } } });
+async function roleOnVendorOrder(actor: Actor, voId: string): Promise<{ role: OrderActor; vo: { id: string; vendorId: string; orderId: string; buyerId: string; status: OrderStatus } }> {
+  const vo = await db.vendorOrder.findUnique({ where: { id: voId }, select: { id: true, vendorId: true, orderId: true, status: true, order: { select: { buyerId: true } } } });
   if (!vo) throw notFound("Order");
-  const flat = { id: vo.id, vendorId: vo.vendorId, orderId: vo.orderId, buyerId: vo.order.buyerId };
+  const flat = { id: vo.id, vendorId: vo.vendorId, orderId: vo.orderId, buyerId: vo.order.buyerId, status: vo.status as OrderStatus };
   if (actor.permissions.has("order.manage_all")) return { role: "ADMIN", vo: flat };
   if (vo.order.buyerId === actor.userId) return { role: "BUYER", vo: flat };
   if (actor.vendorIds.includes(vo.vendorId) && actor.permissions.has("vendor.orders")) return { role: "SELLER", vo: flat };
@@ -268,7 +268,7 @@ export async function openDispute(actor: Actor, voId: string, reason: string, de
   if (open) throw invalid("There is already an open dispute for this order.");
   return db.$transaction(async (tx) => {
     const d = await tx.dispute.create({
-      data: { vendorOrderId: voId, openedById: actor.userId, openedByRole: role, reason: reason.trim().slice(0, 120), description: description.trim().slice(0, 3000), messages: { create: { authorId: actor.userId, body: description.trim().slice(0, 3000) } } },
+      data: { vendorOrderId: voId, previousStatus: vo.status, openedById: actor.userId, openedByRole: role, reason: reason.trim().slice(0, 120), description: description.trim().slice(0, 3000), messages: { create: { authorId: actor.userId, body: description.trim().slice(0, 3000) } } },
     });
     await transitionInternal(tx, voId, "DISPUTED", { actorId: actor.userId, actorRole: role, note: `Dispute opened: ${reason}` });
     if (role === "BUYER") await notifyVendor(tx, vo.vendorId, { category: "ORDER", title: "Dispute opened", body: reason, link: `/seller/orders/${voId}` });
@@ -322,7 +322,12 @@ export async function resolveDispute(actor: Actor, disputeId: string, outcome: "
       await recordRefund(tx, refund.id, actor.userId);
       await transitionInternal(tx, d.vendorOrderId, "REFUNDED", { actorId: actor.userId, actorRole: "ADMIN", note: `Dispute resolved: ${resolution}` });
     } else {
-      await transitionInternal(tx, d.vendorOrderId, "COMPLETED", { actorId: actor.userId, actorRole: "ADMIN", note: `Dispute resolved: ${resolution}` });
+      // Release: return to the pre-dispute status. Only disputes opened at
+      // DELIVERED/COMPLETED (or legacy rows without previousStatus) complete
+      // the order; a pre-delivery dispute must not release earnings.
+      const prev = d.previousStatus as OrderStatus | null;
+      const target: OrderStatus = prev && prev !== "COMPLETED" && prev !== "DELIVERED" ? prev : "COMPLETED";
+      await transitionInternal(tx, d.vendorOrderId, target, { actorId: actor.userId, actorRole: "ADMIN", note: `Dispute resolved: ${resolution}` });
     }
     await tx.dispute.update({ where: { id: disputeId }, data: { status: "RESOLVED", resolution, refundAmount: resolvedRefundMinor !== null ? fromMinor(resolvedRefundMinor) : null, assignedAdminId: actor.userId, resolvedAt: new Date() } });
     await tx.disputeMessage.create({ data: { disputeId, authorId: actor.userId, kind: "STATUS_CHANGE", body: `Resolved (${outcome}): ${resolution}` } });

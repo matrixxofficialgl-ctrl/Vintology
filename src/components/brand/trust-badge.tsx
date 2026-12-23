@@ -76,9 +76,7 @@ export function TrustBadge({
 function Chip({ size, tip, className, children }: { size: Size; tip: string; className: string; children: React.ReactNode }) {
   return (
     <span
-      tabIndex={0}
       title={tip}
-      aria-label={tip}
       className={cn(
         "group relative inline-flex items-center gap-1 rounded-full border leading-none outline-none focus-visible:ring-2 focus-visible:ring-gold",
         size === "xs" ? "px-1.5 py-[3px]" : "px-2 py-1",
@@ -86,7 +84,7 @@ function Chip({ size, tip, className, children }: { size: Size; tip: string; cla
       )}
     >
       {children}
-      <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 hidden w-60 -translate-x-1/2 rounded-lg bg-ink px-3 py-2 text-left font-sans text-[12px] font-normal normal-case leading-snug tracking-normal text-paper shadow-lg group-hover:block group-focus-visible:block">
+      <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 hidden w-60 -translate-x-1/2 rounded-lg bg-ink px-3 py-2 text-left font-sans text-[12px] font-normal normal-case leading-snug tracking-normal text-paper shadow-lg group-hover:block">
         {tip}
       </span>
     </span>

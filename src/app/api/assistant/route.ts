@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getActor, clientIp } from "@/server/auth/session";
 import { assistantBootstrap, handleAssistantRequest } from "@/server/services/assistant";
+import { readBodyCapped } from "@/server/body";
 
 /**
  * VINTOLOGY Assistant endpoint.
@@ -15,15 +16,16 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   const origin = req.headers.get("origin");
-  if (!origin || new URL(origin).host !== req.headers.get("host")) {
+  let originHost = "";
+  try { originHost = origin ? new URL(origin).host : ""; } catch { /* malformed */ }
+  if (!origin || originHost !== req.headers.get("host")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  if (Number(req.headers.get("content-length") ?? 0) > 32_000) {
-    return new Response("Your message is too long.", { status: 413 });
-  }
+  const raw = await readBodyCapped(req, 32_000);
+  if (raw === null) return new Response("Your message is too long.", { status: 413 });
   let body: unknown;
   try {
-    body = await req.json();
+    body = JSON.parse(raw);
   } catch {
     body = null;
   }

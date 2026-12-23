@@ -63,11 +63,11 @@ async function HeaderActions() {
       <Link href="/account/wishlist" aria-label="Wishlist" className="relative hidden rounded-full p-2.5 text-ink-2 hover:bg-paper-2 sm:inline-flex">
         <Heart className="h-5 w-5" />
       </Link>
-      <Link href="/messages" aria-label="Messages" className="relative hidden rounded-full p-2.5 text-ink-2 hover:bg-paper-2 sm:inline-flex">
+      <Link href="/messages" aria-label={unread.conversations ? `Messages, ${unread.conversations} unread` : "Messages"} className="relative hidden rounded-full p-2.5 text-ink-2 hover:bg-paper-2 sm:inline-flex">
         <MessageCircle className="h-5 w-5" />
         <CountDot n={unread.conversations} />
       </Link>
-      <Link href="/cart" aria-label="Cart" className="relative rounded-full p-2.5 text-ink-2 hover:bg-paper-2">
+      <Link href="/cart" aria-label={cart ? `Cart, ${cart} item${cart === 1 ? "" : "s"}` : "Cart"} className="relative rounded-full p-2.5 text-ink-2 hover:bg-paper-2">
         <ShoppingBag className="h-5 w-5" />
         <CountDot n={cart} />
       </Link>

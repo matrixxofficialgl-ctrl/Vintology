@@ -1,3 +1,4 @@
+import { readBodyCapped } from "@/server/body";
 /**
  * Receives Content-Security-Policy violation reports (report-uri / report-to,
  * set in cf/worker.mjs) and logs a short, sanitised line to Workers logs.
@@ -21,7 +22,7 @@ export async function POST(req: Request) {
   if (len > 16_384) return new Response(null, { status: 204 });
   let reports: Report[] = [];
   try {
-    const raw = (await req.text()).slice(0, 16_384);
+    const raw = (await readBodyCapped(req, 16_384)) ?? "";
     const json = JSON.parse(raw) as unknown;
     if (Array.isArray(json)) reports = json.slice(0, 10).map((r: { body?: Report }) => r?.body ?? {}); // Reporting API batch
     else if (json && typeof json === "object" && "csp-report" in json) reports = [(json as { "csp-report": Report })["csp-report"]];

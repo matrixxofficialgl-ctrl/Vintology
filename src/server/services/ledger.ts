@@ -148,19 +148,41 @@ export async function recordRefund(tx: Tx, refundId: string, actorId: string | n
   const sold = await alreadyPosted(tx, "SALE", "vendor_order", vo.id);
   if (!sold) return; // nothing was captured (e.g. unpaid COD) — no money to move
   const refundMinor = toMinor(refund.amount);
-  const reversal = commissionReversal(toMinor(vo.commissionAmount), refundMinor, toMinor(vo.total));
+  const totalMinor = toMinor(vo.total);
+  const reversal = commissionReversal(toMinor(vo.commissionAmount), refundMinor, totalMinor);
+  // Platform-funded coupon share must reverse too, or the vendor keeps the
+  // platform discount on a refunded order.
+  const platformFunded = Math.max(0, toMinor(vo.sellerEarnings) + toMinor(vo.commissionAmount) - totalMinor);
+  const promoReversal = totalMinor > 0 ? Math.round((platformFunded * refundMinor) / totalMinor) : 0;
   const released = await alreadyPosted(tx, "RELEASE", "vendor_order", vo.id);
   await post(tx, { entryType: "REFUND", refType: "refund", refId: refund.id, currency: vo.order.currency, memo: `vo:${vo.id}`, createdById: actorId }, [
     { account: "PAYMENT_CLEARING", amountMinor: refundMinor },
-    { account: released ? "VENDOR_AVAILABLE" : "VENDOR_PENDING", vendorId: vo.vendorId, amountMinor: -(refundMinor - reversal) },
+    { account: released ? "VENDOR_AVAILABLE" : "VENDOR_PENDING", vendorId: vo.vendorId, amountMinor: -(refundMinor - reversal + promoReversal) },
     { account: "PLATFORM_COMMISSION", amountMinor: -reversal },
+    { account: "PLATFORM_PROMOTIONS", amountMinor: promoReversal },
   ]);
 }
 
 // ------------------------------------------------------------------ balances
 
-export async function vendorBalances(vendorId: string, tx: DbOrTx = db) {
-  const rows = await tx.ledgerEntry.groupBy({ by: ["account"], where: { vendorId }, _sum: { amount: true } });
+/** Balances are per-currency: USD earnings must never merge into a PKR
+ * withdrawable balance. vendorBalances() is the PKR payout view. */
+export async function vendorBalancesByCurrency(vendorId: string, tx: DbOrTx = db) {
+  const rows = await tx.ledgerEntry.groupBy({ by: ["currency", "account"], where: { vendorId }, _sum: { amount: true } });
+  const out: Record<string, { pendingMinor: number; availableMinor: number; onHoldMinor: number; withdrawnMinor: number }> = {};
+  for (const r of rows) {
+    out[r.currency] ??= { pendingMinor: 0, availableMinor: 0, onHoldMinor: 0, withdrawnMinor: 0 };
+    const v = toMinor(r._sum.amount ?? 0);
+    if (r.account === "VENDOR_PENDING") out[r.currency].pendingMinor = v;
+    if (r.account === "VENDOR_AVAILABLE") out[r.currency].availableMinor = v;
+    if (r.account === "VENDOR_PAYOUT_HOLD") out[r.currency].onHoldMinor = v;
+    if (r.account === "VENDOR_WITHDRAWN") out[r.currency].withdrawnMinor = v;
+  }
+  return out;
+}
+
+export async function vendorBalances(vendorId: string, tx: DbOrTx = db, currency = "PKR") {
+  const rows = await tx.ledgerEntry.groupBy({ by: ["account"], where: { vendorId, currency }, _sum: { amount: true } });
   const get = (a: LedgerAccount) => toMinor(rows.find((r) => r.account === a)?._sum.amount ?? 0);
   return {
     pendingMinor: get("VENDOR_PENDING"),
@@ -170,8 +192,8 @@ export async function vendorBalances(vendorId: string, tx: DbOrTx = db) {
   };
 }
 
-export async function platformTotals(tx: DbOrTx = db) {
-  const rows = await tx.ledgerEntry.groupBy({ by: ["account"], _sum: { amount: true } });
+export async function platformTotals(tx: DbOrTx = db, currency = "PKR") {
+  const rows = await tx.ledgerEntry.groupBy({ by: ["account"], where: { currency }, _sum: { amount: true } });
   const get = (a: LedgerAccount) => toMinor(rows.find((r) => r.account === a)?._sum.amount ?? 0);
   return { commissionMinor: get("PLATFORM_COMMISSION"), promotionsMinor: -get("PLATFORM_PROMOTIONS"), clearingMinor: get("PAYMENT_CLEARING") };
 }

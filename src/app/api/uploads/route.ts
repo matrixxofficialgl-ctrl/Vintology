@@ -15,7 +15,9 @@ const MAX_DOC = 8 * 1024 * 1024;
  */
 export async function POST(req: NextRequest) {
   const origin = req.headers.get("origin");
-  if (!origin || new URL(origin).host !== req.headers.get("host")) {
+  let originHost = "";
+  try { originHost = origin ? new URL(origin).host : ""; } catch { /* malformed */ }
+  if (!origin || originHost !== req.headers.get("host")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const actor = await getActor();
@@ -26,6 +28,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: (e as AppError).message }, { status: 429 });
   }
 
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_DOC + 64 * 1024) {
+    return NextResponse.json({ error: "File is too large (max 8 MB)." }, { status: 413 });
+  }
   const form = await req.formData();
   const file = form.get("file");
   const purpose = form.get("purpose") === "verification" ? "verification" : "media";

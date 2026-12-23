@@ -47,7 +47,7 @@ async function Content({ params }: Props) {
             <ArrowLeft className="h-5 w-5" />
           </Link>
           {c.listing && (
-            <Link href={`/product/${c.listing.slug}`} className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-paper-2">
+            <Link href={`/product/${c.listing.slug}`} aria-label={c.listing.title} className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-paper-2">
               {c.listing.images[0] && <Image src={c.listing.images[0].url} alt="" fill sizes="40px" className="object-cover" />}
             </Link>
           )}

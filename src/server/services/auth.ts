@@ -1,3 +1,4 @@
+import { appUrl } from "@/lib/app-url";
 import "server-only";
 import { db, type Tx } from "@/server/db";
 import { AppError, conflict, invalid } from "@/server/errors";
@@ -13,7 +14,7 @@ import type { RoleKey } from "@/domain/permissions";
 
 const MAX_FAILED = 5;
 const LOCK_MINUTES = 15;
-const APP_URL = () => process.env.APP_URL ?? "http://localhost:3000";
+const APP_URL = appUrl;
 
 const INTENT_ROLE: Record<SignupIntent, RoleKey | null> = {
   shopper: null,
@@ -116,14 +117,16 @@ export async function authenticate(email: string, password: string) {
   const ok = await verifyPassword(user?.passwordHash, password);
   if (!user || !ok) {
     if (user) {
-      const failed = user.failedLoginCount + 1;
-      await db.user.update({
-        where: { id: user.id },
-        data: {
-          failedLoginCount: failed >= MAX_FAILED ? 0 : failed,
-          lockedUntil: failed >= MAX_FAILED ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null,
-        },
-      });
+      // Atomic increment: parallel guesses cannot outrun the lock by all
+      // reading the same stale count.
+      const rows = await db.$queryRaw<{ failedLoginCount: number }[]>`
+        UPDATE "users" SET
+          "failedLoginCount" = CASE WHEN "failedLoginCount" + 1 >= ${MAX_FAILED} THEN 0 ELSE "failedLoginCount" + 1 END,
+          "lockedUntil" = CASE WHEN "failedLoginCount" + 1 >= ${MAX_FAILED}
+            THEN now() + make_interval(mins => ${LOCK_MINUTES}) ELSE "lockedUntil" END
+        WHERE "id" = ${user.id}
+        RETURNING "failedLoginCount"`;
+      const failed = rows[0]?.failedLoginCount === 0 ? MAX_FAILED : (rows[0]?.failedLoginCount ?? 1);
       if (failed >= MAX_FAILED) {
         await notifyUsers(db, [user.id], {
           category: "SECURITY",

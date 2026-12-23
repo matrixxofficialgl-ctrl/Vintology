@@ -108,7 +108,13 @@ export const stripe: PaymentProvider = {
         "metadata[order_number]": i.orderNumber,
         ...(i.attemptId ? { "metadata[attempt_id]": i.attemptId } : {}),
         client_reference_id: i.orderNumber,
+        // Session dies with the 60-minute stock/payment window instead of
+        // Stripe's ~24h default (late captures then need manual review).
+        expires_at: String(Math.floor(Date.now() / 1000) + 60 * 60),
       },
+      // One session per payment attempt: retries return the same session
+      // instead of orphaning a live one that could take unmatched money.
+      idempotencyKey: i.attemptId ? `checkout-${i.attemptId}` : undefined,
     });
     if (!session.id || !session.url) throw new Error("Stripe did not return a checkout session");
     return { status: "PENDING", providerRef: session.id, redirectUrl: session.url };

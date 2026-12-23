@@ -55,3 +55,10 @@ describe("listing keyword screening", () => {
     expect(normaliseForScreening("Café — RÉPLICA!")).toBe("cafe replica");
   });
 });
+
+describe("digit phrases survive normalisation", () => {
+  it("flags 7A quality and 18+ content", () => {
+    expect(screenListingText({ title: "Watch 7A quality" }).categories).toContain("counterfeit");
+    expect(screenListingText({ title: "18+ content pack" }).categories).toContain("adult");
+  });
+});

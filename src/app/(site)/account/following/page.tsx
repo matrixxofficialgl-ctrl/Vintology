@@ -24,7 +24,7 @@ export default function FollowingPage() {
               <ul className="grid gap-3 sm:grid-cols-2">
                 {rows.map((f) => (
                   <li key={f.vendorId} className="card flex items-center justify-between gap-3 p-4">
-                    <Link href={f.vendor.store ? `/store/${f.vendor.store.slug}` : "#"} className="flex min-w-0 items-center gap-3">
+                    <Link href={f.vendor.store ? `/store/${f.vendor.store.slug}` : "/stores"} className="flex min-w-0 items-center gap-3">
                       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink font-display text-lg text-gold-2">{f.vendor.store?.name[0]}</span>
                       <span className="min-w-0">
                         <span className="block truncate font-semibold">{f.vendor.store?.name}</span>

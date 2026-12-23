@@ -42,6 +42,7 @@ async function Content() {
       subtotalMinor={cart.subtotalMinor}
       discountMinor={cart.discountMinor}
       cities={CITIES}
+      currency={cart.currency}
     />
   );
 }

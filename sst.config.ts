@@ -37,7 +37,9 @@ export default $config({
   app() {
     return {
       name: "vintology",
-      removal: "remove",
+      // Production resources (buckets incl. private docs) must survive an
+      // accidental `sst remove`; staging stacks stay disposable.
+      removal: process.env.SST_STAGE === "production" || process.argv.includes("production") ? "retain" : "remove",
       home: "aws",
       providers: {
         aws: {
@@ -61,7 +63,7 @@ export default $config({
     // ---- S3 buckets: public media and private documents stay separate ----
     const uploads = new sst.aws.Bucket("Uploads", {
       access: "public",
-      versioning: false,
+      versioning: true,
       transform: {
         bucket: {
           tags: { Project: "vintology", Stage: $app.stage, ManagedBy: "sst" },

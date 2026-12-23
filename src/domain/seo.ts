@@ -1,10 +1,11 @@
+import { appUrl } from "@/lib/app-url";
 /**
  * Pure SEO helpers: meta-description truncation, listing description fallback
  * and JSON-LD builders. No invented business facts — the organisation block
  * carries only the name, site URL, logo and the public support address.
  */
 
-const APP_URL = () => (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+const APP_URL = appUrl;
 
 /** Collapse whitespace and truncate to `max` chars on a word boundary, with an ellipsis. */
 export function truncateMeta(text: string | null | undefined, max = 155): string {

@@ -10,7 +10,7 @@ import * as vendor from "@/server/services/vendor";
 import * as payouts from "@/server/services/payouts";
 import * as engagement from "@/server/services/engagement";
 import { listingInput, moneyInput } from "@/schemas/listing";
-import { str } from "@/lib/utils";
+import { safeNext, str } from "@/lib/utils";
 import type { OrderStatus } from "@/domain/order-state";
 
 type Prev = ActionResult<unknown> | null;
@@ -35,7 +35,7 @@ export async function saveListingAction(_: Prev, fd: FormData) {
     const input = listingInput.parse(raw);
     const id = str(fd, "listingId");
     const saved = id ? await listings.updateListing(a, id, input) : await listings.createListing(a, vendorId, input);
-    const back = str(fd, "returnTo") ?? "/seller/listings";
+    const back = safeNext(str(fd, "returnTo"), "/seller/listings");
     redirect(`${back}?saved=${saved.status}`);
   });
 }

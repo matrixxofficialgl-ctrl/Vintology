@@ -10,7 +10,7 @@
   --color-ink: #0f0e0c; /* primary near-black */
   --color-ink-2: #2a2825; /* charcoal */
   --color-ink-3: #57534c; /* secondary text */
-  --color-ink-4: #8a857c; /* muted text */
+  --color-ink-4: #6b665d; /* muted text — AA 4.5:1+ on paper/white/paper-2 */
   --color-paper: #faf7f2; /* warm white background */
   --color-paper-2: #f3eee5; /* sunken surface */
   --color-card: #ffffff;
@@ -22,7 +22,7 @@
   --color-gold-wash: #f6eedd;
   --color-success: #2f6b4f;
   --color-success-wash: #e6f1ea;
-  --color-warning: #a2650b;
+  --color-warning: #8a5608; /* AA on warning-wash */
   --color-warning-wash: #fbf0dc;
   --color-royal: #1f3fae; /* royal blue — Fashion menu typography (8.6:1 on white, AA) */
   --color-royal-wash: #eef2fc; /* royal tint for hover/active backgrounds */
@@ -69,6 +69,12 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    /* Keep focused controls clear of sticky header + fixed bottom nav (WCAG 2.4.11) */
+    scroll-padding-top: 8.5rem;
+    scroll-padding-bottom: 5.5rem;
+  }
+  @media (min-width: 1024px) {
+    html { scroll-padding-top: 5rem; scroll-padding-bottom: 2rem; }
   }
   body {
     @apply bg-paper text-ink font-sans antialiased;
@@ -89,7 +95,7 @@
     color: var(--color-ink);
   }
   :focus-visible {
-    outline: 2px solid var(--color-gold);
+    outline: 2px solid var(--color-gold-ink); /* 5.56:1 on paper — SC 1.4.11 */
     outline-offset: 2px;
   }
   input, select, textarea, button {

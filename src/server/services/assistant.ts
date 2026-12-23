@@ -256,6 +256,33 @@ export const workersAiRunner: ModelRunner = async (model, messages, { maxTokens,
   return sseText(stream, signal);
 };
 
+/**
+ * Neon AI Gateway runner (OpenAI-compatible /v1/chat/completions).
+ * Opt-in only: requires NEON_AI_GATEWAY_BASE_URL, NEON_AI_GATEWAY_TOKEN and
+ * NEON_AI_GATEWAY_MODEL (a catalog model id). Used off Cloudflare (e.g. AWS
+ * Lambda) where there is no Workers AI binding. Note the gateway draws down
+ * prepaid credits even on Neon's Free plan, so it stays off unless the
+ * operator deliberately configures it.
+ */
+export const neonAiGatewayRunner: ModelRunner = async (_model, messages, { maxTokens, signal }) => {
+  const base = process.env.NEON_AI_GATEWAY_BASE_URL?.replace(/\/$/, "");
+  const token = process.env.NEON_AI_GATEWAY_TOKEN;
+  const model = process.env.NEON_AI_GATEWAY_MODEL;
+  if (!base || !token || !model) throw new AssistantUnavailable("Neon AI Gateway not configured.");
+  const res = await fetch(`${base}/v1/chat/completions`, {
+    method: "POST",
+    signal,
+    headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+    body: JSON.stringify({ model, messages, stream: true, max_tokens: maxTokens, temperature: 0.3 }),
+  });
+  if (!res.ok || !res.body) throw new AssistantUnavailable(`Neon AI Gateway HTTP ${res.status}`);
+  return sseText(res.body, signal);
+};
+
+/** Default provider: Workers AI on Cloudflare, Neon AI Gateway elsewhere if configured. */
+export const defaultModelRunner: ModelRunner = (model, messages, opts) =>
+  onCloudflare ? workersAiRunner(model, messages, opts) : neonAiGatewayRunner(model, messages, opts);
+
 async function* sseText(stream: ReadableStream<Uint8Array>, signal: AbortSignal): AsyncIterable<string> {
   const reader = stream.getReader();
   const dec = new TextDecoder();
@@ -314,7 +341,7 @@ const textHeaders = { "content-type": "text/plain; charset=utf-8", "cache-contro
  */
 export async function handleAssistantRequest(opts: { actor: Actor | null; ip: string; body: unknown; signal: AbortSignal; runner?: ModelRunner; timeouts?: { firstTokenMs: number; totalMs: number } }) {
   const { actor, ip, signal } = opts;
-  const runner = opts.runner ?? workersAiRunner;
+  const runner = opts.runner ?? defaultModelRunner;
   const t = opts.timeouts ?? { firstTokenMs: L.firstTokenTimeoutMs, totalMs: L.totalTimeoutMs };
   const { role, guidance } = resolveAssistant(actor);
   const settings = await assistantSettings();

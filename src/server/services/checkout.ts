@@ -7,7 +7,7 @@ import { AppError, conflict, invalid } from "@/server/errors";
 import { rateLimit } from "@/server/rate-limit";
 import { fromMinor, toMinor } from "@/lib/money";
 import { DELIVERY_METHODS, type DeliveryMethod } from "@/domain/pricing";
-import { paymentProvider, providerSupportsCurrency } from "@/server/payments";
+import { paymentProvider, paymentsEnabled, PAYMENTS_DISABLED_MESSAGE, providerSupportsCurrency } from "@/server/payments";
 import { HOSTED_PAYMENT_WINDOW_MIN, startHostedPayment } from "./payments";
 import { recordEvent } from "./analytics";
 import { priceCart } from "./cart";
@@ -78,6 +78,11 @@ export async function placeOrder(actor: Actor, raw: unknown) {
     if (dup.buyerId !== actor.userId) throw conflict("Duplicate request.");
     return { orderId: dup.id, number: dup.number, instructions: undefined as string | undefined, next: provider.hosted ? `/checkout/payment/${dup.id}` : `/order/${dup.id}/confirmation` };
   }
+
+  // Kill-switch / launch gate: no new orders while payments are off. Checked
+  // after the idempotency lookup so a retry of an existing order still
+  // returns that order instead of an error.
+  if (!paymentsEnabled()) throw new AppError("PAYMENTS_DISABLED", PAYMENTS_DISABLED_MESSAGE, 503);
 
   const placed = await db.$transaction(
     async (tx) => {

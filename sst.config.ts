@@ -94,6 +94,13 @@ export default $config({
         // Runtime selectors — tell db.ts, storage.ts, mail.ts which adapters
         // to use, and mark this deploy as staging (enables sandbox card).
         VT_RUNTIME: "aws",
+        // Shared rate-limit counters across Lambda instances.
+        VT_RATE_LIMIT_STORE: "postgres",
+        // Payment kill-switch passthrough: production takes no payments until
+        // PAYMENTS_ENABLED=true is set in the deploy environment after P0
+        // sign-off (unset = off in production, on in staging). Setting it to
+        // "false" is the incident kill-switch.
+        ...(process.env.PAYMENTS_ENABLED ? { PAYMENTS_ENABLED: process.env.PAYMENTS_ENABLED } : {}),
         // Staging marker enables the sandbox card; production must never set it.
         ...(isProduction ? {} : { VT_ENV: "staging" }),
         APP_URL: isProduction

@@ -84,9 +84,9 @@ function Hero() {
 
 function TrustStrip() {
   const items = [
-    { icon: ShieldCheck, t: "Buyer protection", d: "Funds released to sellers only after delivery." },
+    { icon: ShieldCheck, t: "Buyer protection", d: "Seller earnings are released after your order completes." },
     { icon: Handshake, t: "Fair bargaining", d: "Negotiate privately — your agreed price is locked." },
-    { icon: BadgeCheck, t: "Verified sellers", d: "Businesses are reviewed before they can trade." },
+    { icon: BadgeCheck, t: "Seller verification badges", d: "Businesses are reviewed before they can trade." },
     { icon: MessageCircle, t: "Direct messaging", d: "Ask sellers anything before you buy." },
   ];
   return (

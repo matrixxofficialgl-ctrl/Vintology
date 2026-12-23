@@ -65,6 +65,8 @@ export const LIMITS = {
   offer: { limit: 20, windowMs: 60 * 60_000 },
   message: { limit: 60, windowMs: 60_000 },
   report: { limit: 20, windowMs: 60 * 60_000 },
+  support: { limit: 20, windowMs: 60 * 60_000 },
+  review: { limit: 20, windowMs: 60 * 60_000 },
   checkout: { limit: 10, windowMs: 10 * 60_000 },
   assistant: { limit: 20, windowMs: 10 * 60_000 },
   assistantDaily: { limit: 150, windowMs: 24 * 60 * 60_000 },

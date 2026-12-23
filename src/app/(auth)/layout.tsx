@@ -11,7 +11,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold-2">Discover · Bargain · Buy · Sell</p>
           <p className="mt-4 max-w-md font-display text-5xl font-semibold leading-tight">A marketplace where every price can start a conversation.</p>
         </div>
-        <p className="relative text-[13px] text-paper/50">Buyer protection on every order · Verified sellers · Private, fair bargaining</p>
+        <p className="relative text-[13px] text-paper/50">Buyer protection on eligible orders · Seller verification badges · Private, fair bargaining</p>
       </aside>
       <main className="flex items-center justify-center p-6 sm:p-12">
         <div className="w-full max-w-md">

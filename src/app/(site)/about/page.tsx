@@ -187,6 +187,16 @@ export default function AboutPage() {
         </div>
       </section>
 
+      {/* Identity */}
+      <section className="container-vt max-w-4xl pb-4 text-center">
+        <p className="text-sm leading-6 text-ink-3">
+          Vintology (vintology.shop) is a Pakistan-based online marketplace. Contact us at{" "}
+          <a href="mailto:support@vintology.shop" className="underline underline-offset-2 hover:text-ink">support@vintology.shop</a> — immediate
+          auto-reply, human response within 1 business day. Vintology (vintology.shop) is not affiliated with any physical store of the same name in
+          Colorado, USA.
+        </p>
+      </section>
+
       {/* Call to action */}
       <section className="container-vt max-w-4xl py-16 text-center">
         <div className="mb-6 flex justify-center">

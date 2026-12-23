@@ -49,32 +49,14 @@ const section = (where: Prisma.ListingWhereInput, orderBy: Prisma.ListingOrderBy
   db.listing.findMany({ where: { AND: [PUBLIC_LISTING_WHERE, where] }, orderBy, take, select: publicListingSelect });
 
 export async function getHomeData() {
-  const now = new Date();
-  const [
-    categories,
-    flashDeals,
-    trending,
-    recent,
-    bargain,
-    used,
-    newest,
-    services,
-    sponsored,
-    topRated,
-    featuredStores,
-    topSellers,
-    banners,
-  ] = await Promise.all([
+  // Consolidated to 5 queries: the previous 13 parallel section queries (each with
+  // relation loads) exceeded the Workers Free 50-subrequest limit per invocation,
+  // throwing "Too many subrequests" and replacing the homepage with the error
+  // boundary. Sections are derived in memory from two listing pools.
+  const [categories, recentPool, popularPool, featuredStores, topSellers] = await Promise.all([
     db.category.findMany({ where: { parentId: null, isActive: true }, orderBy: { sortOrder: "asc" }, take: 12 }),
-    section({ salePrice: { not: null } }, [{ salesCount: "desc" }]),
-    section({}, [{ viewCount: "desc" }, { salesCount: "desc" }]),
-    section({ kind: { in: ["CLASSIFIED", "PRODUCT"] } }, [{ publishedAt: "desc" }]),
-    section({ bargainEnabled: true }, [{ publishedAt: "desc" }]),
-    section({ condition: { in: ["USED", "LIKE_NEW", "REFURBISHED"] } }, [{ publishedAt: "desc" }]),
-    section({ condition: "NEW", kind: "PRODUCT" }, [{ publishedAt: "desc" }]),
-    section({ kind: "SERVICE" }, [{ ratingAvg: "desc" }], 8),
-    section({ isSponsored: true }, [{ publishedAt: "desc" }], 6),
-    section({ ratingCount: { gt: 0 } }, [{ ratingAvg: "desc" }, { ratingCount: "desc" }]),
+    section({}, [{ publishedAt: "desc" }], 60),
+    section({}, [{ viewCount: "desc" }, { salesCount: "desc" }], 30),
     db.store.findMany({
       where: { vendor: { status: "APPROVED", deletedAt: null, type: { in: ["BUSINESS", "SERVICE"] } } },
       orderBy: [{ isPromoted: "desc" }, { followersCount: "desc" }],
@@ -87,13 +69,25 @@ export async function getHomeData() {
       take: 6,
       include: { store: true },
     }),
-    db.promotion.findMany({
-      where: { type: "BANNER", isActive: true, startsAt: { lte: now }, endsAt: { gte: now } },
-      orderBy: { sortOrder: "asc" },
-      take: 3,
-    }),
   ]);
-  return { categories, flashDeals, trending, recent, bargain, used, newest, services, sponsored, topRated, featuredStores, topSellers, banners };
+  const byId = new Map([...recentPool, ...popularPool].map((l) => [l.id, l]));
+  const pool = [...byId.values()];
+  const pick = (fn: (l: (typeof pool)[number]) => boolean, take = 10) => pool.filter(fn).slice(0, take);
+  return {
+    categories,
+    flashDeals: pick((l) => l.salePrice != null).sort((a, b) => b.salesCount - a.salesCount),
+    trending: popularPool.slice(0, 10),
+    recent: recentPool.filter((l) => l.kind === "CLASSIFIED" || l.kind === "PRODUCT").slice(0, 10),
+    bargain: pick((l) => l.bargainEnabled),
+    used: pick((l) => ["USED", "LIKE_NEW", "REFURBISHED"].includes(l.condition)),
+    newest: pick((l) => l.condition === "NEW" && l.kind === "PRODUCT"),
+    services: pick((l) => l.kind === "SERVICE", 8).sort((a, b) => b.ratingAvg - a.ratingAvg),
+    sponsored: pick((l) => l.isSponsored, 6),
+    topRated: pick((l) => l.ratingCount > 0).sort((a, b) => b.ratingAvg - a.ratingAvg || b.ratingCount - a.ratingCount),
+    featuredStores,
+    topSellers,
+    banners: [],
+  };
 }
 
 /** Full public product page model. Bargain thresholds are NOT selected. */

@@ -18,6 +18,18 @@ export function Footer() {
           <Logo dark size={44} />
           <p className="mt-4 max-w-xs text-sm leading-6">Discover. Bargain. Buy. Sell. A premium marketplace for new and pre-loved goods, trusted stores and local services.</p>
         <p className="mt-3 text-sm">Official email: <a href="mailto:support@vintology.shop" className="text-gold-2 hover:underline">support@vintology.shop</a></p>
+        <div className="mt-4 flex flex-wrap gap-2 text-sm">
+          <Link href="/account/support" className="inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-1.5 hover:border-gold hover:text-paper">
+            {/* eslint-disable-next-line @next/next/no-img-element -- tiny static icon */}
+            <img src="/icons/message.png" alt="" aria-hidden width={20} height={20} className="h-5 w-5 rounded-full object-cover" />
+            Message support
+          </Link>
+          <Link href="/contact" className="inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-1.5 hover:border-gold hover:text-paper">
+            {/* eslint-disable-next-line @next/next/no-img-element -- tiny static icon */}
+            <img src="/icons/call.png" alt="" aria-hidden width={20} height={20} className="h-5 w-5 rounded-full object-cover" />
+            Contact us
+          </Link>
+        </div>
         </div>
         {COLS.map((c) => (
           <div key={c.title}>

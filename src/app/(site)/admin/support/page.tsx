@@ -24,7 +24,7 @@ export default function Page() {
                     <p className="font-semibold">{t.subject} <span className="font-normal text-ink-4">· {t.category} · {t.user.name}</span></p>
                     <Badge tone={t.status === "OPEN" ? "warning" : "neutral"}>{t.status.toLowerCase()}</Badge>
                   </div>
-                  <ul className="space-y-2">{t.messages.map((m) => <li key={m.id} className={m.isStaff ? "rounded-xl bg-gold-wash p-3 text-sm" : "rounded-xl bg-paper-2 p-3 text-sm"}><p className="text-[12px] text-ink-4">{m.isStaff ? "Staff" : t.user.name} · {formatDate(m.createdAt, true)}</p><p className="whitespace-pre-line">{m.body}</p></li>)}</ul>
+                  <ul className="space-y-2">{t.messages.map((m) => <li key={m.id} className={m.isStaff ? "rounded-xl bg-gold-wash p-3 text-sm" : "rounded-xl bg-paper-2 p-3 text-sm"}><p className="flex items-center gap-2 text-[12px] text-ink-4"><span>{m.isStaff ? "Staff" : t.user.name} · {formatDate(m.createdAt, true)}</span>{m.isAutomated && <Badge tone="info">Automated</Badge>}</p><p className="whitespace-pre-line">{m.body}</p></li>)}</ul>
                   {t.status !== "CLOSED" && <div className="mt-3"><SimpleForm action={ticketReplyAction} hidden={{ ticketId: t.id }} columns={1} resetOnSuccess submit="Reply" fields={[{ name: "body", label: "Reply", type: "textarea", rows: 2, required: true }]} /></div>}
                 </Card>
               ))}

@@ -90,7 +90,7 @@ export async function storeSettingsAction(_: Prev, fd: FormData) {
 export async function verificationAction(_: Prev, fd: FormData) {
   return runAction(async () => {
     const { a, vendorId } = await myVendorId();
-    const docs = fd.getAll("documentKey").map(String).filter((k) => k.startsWith("private/"));
+    const docs = fd.getAll("documentKey").map(String).filter((k) => k.startsWith(`private/${a.userId}/`));
     await vendor.submitVerification(a, vendorId, {
       legalName: String(fd.get("legalName") ?? ""),
       businessRegNo: str(fd, "businessRegNo"),

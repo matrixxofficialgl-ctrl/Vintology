@@ -3,6 +3,7 @@ import { db, type Tx } from "@/server/db";
 import { assertVendorMember, requirePermission, type Actor } from "@/server/auth/actor";
 import { AppError, forbidden, invalid, notFound } from "@/server/errors";
 import { validateBargainConfig } from "@/domain/bargain";
+import { screenListingText, type ScreeningCategory } from "@/domain/listing-screening";
 import { fromMinor } from "@/lib/money";
 import { slugify, slugSuffix } from "@/lib/slug";
 import type { ListingInput } from "@/schemas/listing";
@@ -38,17 +39,45 @@ export async function primaryVendorFor(actor: Actor) {
  * is VERIFIED and auto-approval is enabled. Drafts stay drafts. Suspended,
  * rejected or not-yet-approved vendors can never reach ACTIVE.
  */
+interface SaveGate {
+  status: ListingStatus;
+  /** Screening categories hit (empty when clean or screening is off). Category only — never shown to the seller. */
+  screening: ScreeningCategory[];
+}
+
 async function targetStatusOnSave(
   vendor: { status: string; verificationStatus: string },
   submit: boolean,
-): Promise<ListingStatus> {
-  if (!submit) return "DRAFT";
+  input?: Pick<ListingInput, "title" | "description" | "specs">,
+): Promise<SaveGate> {
+  if (!submit) return { status: "DRAFT", screening: [] };
   if (vendor.status === "SUSPENDED" || vendor.status === "REJECTED")
     throw new AppError("VENDOR_SUSPENDED", "Your seller account cannot publish listings. Contact support.", 403);
-  if (vendor.status !== "APPROVED") return "DRAFT"; // application still pending — keep as draft
+  // Keyword screening (kill-switch moderation.keywordScreening, default on):
+  // a hit always goes to human review, even for auto-approved vendors.
+  let screening: ScreeningCategory[] = [];
+  if (input) {
+    const screenSetting = await db.platformSetting.findUnique({ where: { key: "moderation.keywordScreening" } });
+    if (screenSetting?.value !== false) screening = screenListingText(input).categories;
+  }
+  if (vendor.status !== "APPROVED") return { status: "DRAFT", screening }; // application still pending — keep as draft
+  if (screening.length) return { status: "PENDING_REVIEW", screening };
   const setting = await db.platformSetting.findUnique({ where: { key: "moderation.autoApproveVerified" } });
   const autoApprove = setting?.value === true;
-  return autoApprove && vendor.verificationStatus === "VERIFIED" ? "ACTIVE" : "PENDING_REVIEW";
+  return { status: autoApprove && vendor.verificationStatus === "VERIFIED" ? "ACTIVE" : "PENDING_REVIEW", screening };
+}
+
+/** Record a screening hit for moderators, deduped per listing + category set. Same transaction as the save. */
+async function recordScreeningFlag(tx: Tx, listingId: string, categories: ScreeningCategory[]) {
+  if (!categories.length) return;
+  const reason = `Keyword screening: ${[...categories].sort().join(", ")}`;
+  const existing = await tx.fraudFlag.findFirst({
+    where: { targetType: "LISTING", targetId: listingId, status: "OPEN", reason },
+    select: { id: true },
+  });
+  if (!existing) {
+    await tx.fraudFlag.create({ data: { targetType: "LISTING", targetId: listingId, reason, severity: "MEDIUM" } });
+  }
 }
 
 function validateBusinessRules(input: ListingInput) {
@@ -165,13 +194,14 @@ export async function createListing(actor: Actor, vendorId: string, input: Listi
   const category = await db.category.findFirst({ where: { id: input.categoryId, isActive: true } });
   if (!category) throw invalid("Choose a valid category.", { categoryId: ["Choose a valid category."] });
   await assertListingBrand(input.brandId);
-  const status = await targetStatusOnSave(vendor, input.submit);
+  const { status, screening } = await targetStatusOnSave(vendor, input.submit, input);
 
   const listing = await db.$transaction(async (tx) => {
     const created = await tx.listing.create({
       data: { ...listingData(input), vendorId, status, slug: await uniqueListingSlug(tx, input.title), publishedAt: status === "ACTIVE" ? new Date() : null },
     });
     await writeChildren(tx, created.id, input, actor.userId, true);
+    await recordScreeningFlag(tx, created.id, screening);
     return created;
   });
   await search.indexListing(listing.id);
@@ -188,15 +218,16 @@ export async function updateListing(actor: Actor, listingId: string, input: List
   await assertListingBrand(input.brandId, current.brandId);
 
   let status: ListingStatus = current.status;
+  let screening: ScreeningCategory[] = [];
   if (["SOLD"].includes(current.status)) throw invalid("Sold listings can't be edited.");
   // Any edit re-enters the moderation gate (unless the vendor is auto-approved).
   // A moderator-suspended listing can only go back to review: never straight
   // to ACTIVE through auto-approval, and never out of suspension via a draft.
   if (current.status === "SUSPENDED") {
-    if (input.submit) await targetStatusOnSave(vendor, true); // still refuses suspended/rejected vendors
+    if (input.submit) screening = (await targetStatusOnSave(vendor, true, input)).screening; // still refuses suspended/rejected vendors
     status = input.submit ? "PENDING_REVIEW" : "SUSPENDED";
   } else {
-    status = await targetStatusOnSave(vendor, input.submit);
+    ({ status, screening } = await targetStatusOnSave(vendor, input.submit, input));
   }
 
   const listing = await db.$transaction(async (tx) => {
@@ -211,6 +242,7 @@ export async function updateListing(actor: Actor, listingId: string, input: List
       },
     });
     await writeChildren(tx, listingId, input, actor.userId, false);
+    await recordScreeningFlag(tx, listingId, screening);
     return updated;
   });
   await search.indexListing(listing.id);
@@ -235,7 +267,23 @@ export async function setListingStatus(actor: Actor, listingId: string, to: "PAU
     if (!l.publishedAt) throw forbidden("This listing must be approved before it can go live.");
   }
   if (to === "PENDING_REVIEW" && l.vendor.status !== "APPROVED") throw forbidden("Your seller application is still under review.");
-  const updated = await db.listing.update({ where: { id: listingId }, data: { status: to } });
+  // A draft saved without screening (or a paused listing) must not bypass it
+  // on the way back to live: a hit goes to review instead of ACTIVE.
+  let target = to;
+  if (to === "ACTIVE" || to === "PENDING_REVIEW") {
+    const specs = Array.isArray(l.specs) ? (l.specs as { name: string; value: string }[]) : [];
+    const { screening } = await targetStatusOnSave(l.vendor, true, { title: l.title, description: l.description, specs });
+    if (screening.length) {
+      target = "PENDING_REVIEW";
+      await db.$transaction(async (tx) => {
+        await tx.listing.update({ where: { id: listingId }, data: { status: target } });
+        await recordScreeningFlag(tx, listingId, screening);
+      });
+      await search.removeListing(listingId);
+      return db.listing.findUniqueOrThrow({ where: { id: listingId } });
+    }
+  }
+  const updated = await db.listing.update({ where: { id: listingId }, data: { status: target } });
   if (to === "ACTIVE") await search.indexListing(listingId);
   else await search.removeListing(listingId);
   return updated;

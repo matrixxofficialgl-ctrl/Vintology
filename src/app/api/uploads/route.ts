@@ -40,6 +40,15 @@ export async function POST(req: NextRequest) {
   }
   if (purpose === "verification" && actor.vendorIds.length === 0) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  const saved = await storage.put(purpose === "verification" ? "private" : "public", bytes, type.ext);
-  return NextResponse.json({ url: saved.url, key: saved.key });
+  // Private keys embed the uploader id; verification submission only accepts
+  // keys under the submitter's own prefix, so nobody can attach (or probe)
+  // another seller's documents.
+  try {
+    const saved = await storage.put(purpose === "verification" ? "private" : "public", bytes, type.ext, purpose === "verification" ? actor.userId : undefined);
+    return NextResponse.json({ url: saved.url, key: saved.key });
+  } catch (e) {
+    // Includes the fail-closed private-bucket check: never fall back to public storage.
+    console.error("[uploads] storage failed", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: "Uploads are temporarily unavailable. Please try again later." }, { status: 503 });
+  }
 }

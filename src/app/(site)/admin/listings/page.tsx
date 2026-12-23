@@ -7,7 +7,7 @@ import { moderationQueue } from "@/server/services/admin";
 import { moderateListingAction } from "@/app/actions/admin";
 import { ActionButton } from "@/components/ui/action-button";
 import { SimpleForm } from "@/components/ui/simple-form";
-import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { VerifiedBadge } from "@/components/ui/status";
 import { formatMoney } from "@/lib/money";
 import { cn, timeAgo } from "@/lib/utils";
@@ -35,7 +35,9 @@ export default function Page({ searchParams }: { searchParams: Promise<{ status?
                   <Card key={l.id} className="flex flex-col gap-4 p-4 md:flex-row">
                     <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-xl bg-paper-2">{l.images[0] && <Image src={l.images[0].url} alt="" fill sizes="112px" className="object-cover" />}</div>
                     <div className="min-w-0 flex-1 space-y-1">
-                      <p className="font-semibold">{l.title}</p>
+                      <p className="flex flex-wrap items-center gap-2 font-semibold">{l.title}
+                        {l.screeningCategories.length > 0 && <Badge tone="danger">Keyword screening: {l.screeningCategories.join(", ").replace(/_/g, " ")}</Badge>}
+                      </p>
                       <p className="text-[13px] text-ink-3">{l.category.name} · {l.kind.toLowerCase()} · {formatMoney(l.price)} · updated {timeAgo(l.updatedAt)}</p>
                       <p className="flex items-center gap-2 text-[13px]">{l.vendor.store?.name} <VerifiedBadge status={l.vendor.verificationStatus} compact /> <span className="text-ink-4">vendor {l.vendor.status.toLowerCase()}</span></p>
                       <p className="line-clamp-3 text-[13px] text-ink-3">{l.description}</p>

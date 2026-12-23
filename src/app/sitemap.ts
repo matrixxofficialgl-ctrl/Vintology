@@ -7,6 +7,7 @@ const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
 const STATIC = ["", "/search", "/categories", "/classifieds", "/services", "/deals", "/bargain", "/stores", "/sell", "/about", "/contact", "/help", "/seller-centre", "/buyer-protection", "/trust", "/seller-guidelines", "/returns-policy", "/shipping-policy", "/terms", "/privacy", "/cookie-policy"];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  if (process.env.VT_ENV === "staging") return [];
   await connection();
   const [listings, categories, stores] = await Promise.all([
     db.listing.findMany({ where: PUBLIC_LISTING_WHERE, select: { slug: true, kind: true, updatedAt: true }, orderBy: { updatedAt: "desc" }, take: 45000 }),

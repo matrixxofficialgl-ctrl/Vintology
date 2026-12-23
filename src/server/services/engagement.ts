@@ -201,6 +201,7 @@ export async function openTicket(actor: Actor, subject: string, category: string
         ticketId: ticket.id,
         authorId: actor.userId,
         isStaff: true,
+        isAutomated: true,
         createdAt: new Date(Date.now() + 1000), // after the buyer's message in thread order
         body: [
           `[Automated message] Thanks for contacting Vintology Support — your ticket reference is ${ticket.id}.`,

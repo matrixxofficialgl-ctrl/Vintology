@@ -34,12 +34,16 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                   {v.documents.map((d) => (
                     <li key={d.id} className="flex justify-between gap-3 rounded-xl bg-paper-2 p-3">
                       <span>{d.type.replace(/_/g, " ").toLowerCase()} <span className="text-ink-4">· {formatDate(d.createdAt)}</span></span>
-                      <code className="text-[12px] text-ink-3">{d.storageKey}</code>
+                      {d.viewUrl ? (
+                        <a href={d.viewUrl} target="_blank" rel="noreferrer" className="text-[13px] font-medium text-gold-ink underline">View document</a>
+                      ) : (
+                        <code className="text-[12px] text-ink-3">{d.storageKey}</code>
+                      )}
                     </li>
                   ))}
                 </ul>
               )}
-              <p className="mt-2 text-[12px] text-ink-4">Private files are kept outside the public web root. A signed-URL viewer belongs with the production object-storage adapter.</p>
+              <p className="mt-2 text-[12px] text-ink-4">Private files are kept outside the public web root. View links are signed and expire after 15 minutes; where signed viewing is unavailable the storage key is shown instead.</p>
             </Card>
             <Card className="flex flex-wrap items-end gap-3 p-6">
               <ActionButton action={verificationStatusAction} fields={{ vendorId: v.id, status: "VERIFIED" }} variant="primary" size="md">Mark verified</ActionButton>

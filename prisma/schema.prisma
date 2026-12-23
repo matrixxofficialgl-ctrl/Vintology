@@ -1494,6 +1494,9 @@ model SupportMessage {
   authorId  String
   body      String
   isStaff   Boolean       @default(false)
+  // Automated first response / AI first answer — rendered with an
+  // "Automated" label so it is never mistaken for a human staff reply.
+  isAutomated Boolean     @default(false)
   createdAt DateTime      @default(now())
   ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   author    User          @relation(fields: [authorId], references: [id])

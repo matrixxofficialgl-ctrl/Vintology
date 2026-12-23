@@ -8,6 +8,7 @@ export const metadata = { title: "Dev mailbox", robots: { index: false } };
 
 /** Development only: shows emails/SMS the app would have sent (verification, reset links, notifications). */
 export default function MailboxPage() {
+  if (process.env.NODE_ENV === "production") notFound();
   return (
     <div className="container-vt max-w-4xl py-8">
       <PageHeader eyebrow="Development only" title="Outbound mailbox" description="Messages queued by the app. In production these go to the email/SMS worker instead." />

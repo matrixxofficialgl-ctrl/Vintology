@@ -3,7 +3,7 @@ import { TrustBadge } from "@/components/brand/trust-badge";
 import { BADGE_INFO, LEVELS, LEVEL_INFO, POINTS, TRUST_DISCLAIMER, type BadgeKey } from "@/domain/reputation";
 
 export const metadata: Metadata = {
-  title: "Vintology Trust — levels and badges",
+  title: { absolute: "Vintology Trust — levels and badges" },
   description: "How Vintology trust levels and reputation badges are earned from verified marketplace activity.",
   alternates: { canonical: "/trust" },
 };

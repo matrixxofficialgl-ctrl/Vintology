@@ -7,7 +7,16 @@ export default function robots(): MetadataRoute.Robots {
     return { rules: [{ userAgent: "*", disallow: "/" }] };
   }
   return {
-    rules: [{ userAgent: "*", allow: "/", disallow: ["/account", "/seller", "/admin", "/cart", "/checkout", "/messages", "/order", "/api", "/dev", "/sell/new"] }],
+    rules: [
+      {
+        userAgent: "*",
+        allow: "/",
+        // "/seller/" (with slash) blocks the private dashboard without also
+        // blocking the public /seller-centre and /seller-guidelines pages,
+        // which a bare "/seller" prefix would match.
+        disallow: ["/account", "/seller/", "/admin", "/cart", "/checkout", "/messages", "/order", "/api", "/dev", "/sell/new"],
+      },
+    ],
     sitemap: `${APP_URL}/sitemap.xml`,
   };
 }

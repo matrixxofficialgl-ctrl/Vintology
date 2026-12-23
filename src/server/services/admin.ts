@@ -1,4 +1,5 @@
 import "server-only";
+import { storage } from "@/server/storage";
 import { db } from "@/server/db";
 import { requirePermission, type Actor } from "@/server/auth/actor";
 import { forbidden, invalid, notFound } from "@/server/errors";
@@ -66,12 +67,25 @@ export async function adminDashboard(actor: Actor, days = 30) {
 
 export async function moderationQueue(actor: Actor, status: "PENDING_REVIEW" | "REJECTED" | "ACTIVE" | "SUSPENDED" = "PENDING_REVIEW", kind?: "PRODUCT" | "CLASSIFIED" | "SERVICE") {
   requirePermission(actor, "listing.moderate");
-  return db.listing.findMany({
+  const rows = await db.listing.findMany({
     where: { status, deletedAt: null, ...(kind ? { kind } : {}) },
     orderBy: { updatedAt: "asc" },
     take: 100,
     include: { images: { take: 1, orderBy: { sortOrder: "asc" } }, category: { select: { name: true } }, vendor: { select: { id: true, status: true, verificationStatus: true, store: { select: { name: true, slug: true } } } } },
   });
+  // Keyword-screening flags (category only) so moderators see why it queued.
+  const flags = rows.length
+    ? await db.fraudFlag.findMany({
+        where: { targetType: "LISTING", targetId: { in: rows.map((r) => r.id) }, status: "OPEN", reason: { startsWith: "Keyword screening:" } },
+        select: { targetId: true, reason: true },
+      })
+    : [];
+  const byListing = new Map<string, string[]>();
+  for (const f of flags) {
+    const cats = f.reason.replace("Keyword screening: ", "").split(", ").filter(Boolean);
+    byListing.set(f.targetId, [...new Set([...(byListing.get(f.targetId) ?? []), ...cats])]);
+  }
+  return rows.map((r) => ({ ...r, screeningCategories: byListing.get(r.id) ?? [] }));
 }
 
 export async function moderateListing(actor: Actor, listingId: string, decision: "APPROVE" | "REJECT" | "SUSPEND", reason?: string) {
@@ -146,7 +160,12 @@ export async function vendorVerificationDetail(actor: Actor, vendorId: string) {
   const v = await db.vendor.findUnique({ where: { id: vendorId }, include: { documents: true, store: true, owner: { select: { name: true, email: true, phone: true } } } });
   if (!v) throw notFound("Vendor");
   await audit(db, { actorId: actor.userId, action: "vendor.documents.view", entityType: "vendor", entityId: vendorId });
-  return v;
+  // Short-lived signed URLs where the storage backend can sign (S3). On
+  // R2/local this is null and the page shows the key instead of a link.
+  const documents = await Promise.all(
+    v.documents.map(async (d) => ({ ...d, viewUrl: await storage.presign(d.storageKey, 900).catch(() => null) })),
+  );
+  return { ...v, documents };
 }
 
 // ------------------------------------------------------------------ users
@@ -260,6 +279,7 @@ export async function adminCategories(actor: Actor) {
 
 export const DEFAULT_SETTINGS: Record<string, Prisma.InputJsonValue> = {
   "moderation.autoApproveVerified": true,
+  "moderation.keywordScreening": true,
   "checkout.guestEnabled": false,
   "bargain.checkoutWindowHours": 48,
   "orders.autoCompleteDays": 7,

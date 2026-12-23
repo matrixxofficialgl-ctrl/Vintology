@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { getActor } from "@/server/auth/session";
 import { requireActor } from "@/server/auth/actor";
@@ -11,6 +12,7 @@ import * as engagement from "@/server/services/engagement";
 import * as messaging from "@/server/services/messaging";
 import * as notifications from "@/server/services/notifications";
 import * as orders from "@/server/services/orders";
+import { maybeSupportAiFirstAnswer } from "@/server/services/assistant";
 import { placeOrder } from "@/server/services/checkout";
 import { retryHostedPayment } from "@/server/services/payments";
 import { db } from "@/server/db";
@@ -270,7 +272,12 @@ export async function ticketAction(_: Prev, fd: FormData) {
     const a = await actor();
     const ticketId = str(fd, "ticketId");
     if (ticketId) await engagement.replyTicket(a, ticketId, String(fd.get("body") ?? ""));
-    else await engagement.openTicket(a, String(fd.get("subject") ?? ""), String(fd.get("category") ?? "General"), String(fd.get("body") ?? ""));
+    else {
+      const ticket = await engagement.openTicket(a, String(fd.get("subject") ?? ""), String(fd.get("category") ?? "General"), String(fd.get("body") ?? ""));
+      // Automated AI first answer after the response; silent if unavailable,
+      // skipped for sensitive topics, and the ticket stays open for a human.
+      after(() => maybeSupportAiFirstAnswer(ticket.id));
+    }
   }, "Message sent to support.");
 }
 

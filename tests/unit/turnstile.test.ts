@@ -68,3 +68,27 @@ describe("verifyTurnstile fail-closed rules", () => {
     await expect(verifyTurnstile("good-token")).resolves.toBe(false);
   });
 });
+
+describe("verifyTurnstile action binding", () => {
+  it("accepts a token minted for the expected action", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("TURNSTILE_SECRET_KEY", "real-secret");
+    vi.stubEnv("APP_URL", "https://vintology.shop");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ json: async () => ({ success: true, hostname: "vintology.shop", action: "login" }) })),
+    );
+    await expect(verifyTurnstile("good-token", undefined, "login")).resolves.toBe(true);
+  });
+
+  it("rejects a token minted for a different form", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("TURNSTILE_SECRET_KEY", "real-secret");
+    vi.stubEnv("APP_URL", "https://vintology.shop");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ json: async () => ({ success: true, hostname: "vintology.shop", action: "login" }) })),
+    );
+    await expect(verifyTurnstile("good-token", undefined, "signup")).resolves.toBe(false);
+  });
+});

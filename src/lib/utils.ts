@@ -50,6 +50,8 @@ export function bool(fd: FormData, key: string) {
 
 /** Only allow same-site relative redirects (prevents open redirects). */
 export function safeNext(next: string | undefined | null, fallback = "/") {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
+  // Reject control characters (header/log injection via %0d%0a etc.) and backslashes.
+  if (!next || /[\u0000-\u001f\u007f]/.test(next) || next.includes("\\")) return fallback;
+  if (!next.startsWith("/") || next.startsWith("//")) return fallback;
   return next;
 }

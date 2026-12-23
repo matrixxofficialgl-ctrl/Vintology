@@ -38,7 +38,10 @@ export default function SupportPage() {
                 <ul className="space-y-2">
                   {t.messages.map((m) => (
                     <li key={m.id} className={m.isStaff ? "rounded-xl bg-gold-wash p-3 text-sm" : "rounded-xl bg-paper-2 p-3 text-sm"}>
-                      <p className="mb-1 text-[12px] text-ink-4">{m.isStaff ? "Vintology support" : "You"} · {formatDate(m.createdAt, true)}</p>
+                      <p className="mb-1 flex items-center gap-2 text-[12px] text-ink-4">
+                        <span>{m.isStaff ? "Vintology support" : "You"} · {formatDate(m.createdAt, true)}</span>
+                        {m.isAutomated && <Badge tone="info">Automated</Badge>}
+                      </p>
                       <p className="whitespace-pre-line">{m.body}</p>
                     </li>
                   ))}

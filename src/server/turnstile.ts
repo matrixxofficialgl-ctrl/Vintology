@@ -28,7 +28,7 @@ function expectedHostname(): string | null {
   }
 }
 
-export async function verifyTurnstile(token: string | null | undefined, ip?: string): Promise<boolean> {
+export async function verifyTurnstile(token: string | null | undefined, ip?: string, expectedAction?: string): Promise<boolean> {
   const isProduction = process.env.NODE_ENV === "production";
   const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
 
@@ -52,9 +52,15 @@ export async function verifyTurnstile(token: string | null | undefined, ip?: str
       headers: { "content-type": "application/x-www-form-urlencoded" },
       signal: AbortSignal.timeout(5000),
     });
-    const data = (await res.json()) as { success: boolean; hostname?: string; "error-codes"?: string[] };
+    const data = (await res.json()) as { success: boolean; hostname?: string; action?: string; "error-codes"?: string[] };
     if (!data.success) {
       console.warn("[turnstile] verification failed", data["error-codes"]);
+      return false;
+    }
+    // A token minted for a different form (the widget sets `action`) must not
+    // be replayed here, e.g. a login token spent on signup.
+    if (expectedAction && data.action !== expectedAction) {
+      console.warn("[turnstile] action mismatch", { expected: expectedAction, got: data.action });
       return false;
     }
     // A token minted for another site must not work here.

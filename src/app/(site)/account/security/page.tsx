@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Monitor } from "lucide-react";
 import { Gate } from "@/components/layout/gate";
 import { listSessions } from "@/server/services/auth";
+import { db } from "@/server/db";
+import Link from "@/components/ui/link";
 import { getSession } from "@/server/auth/session";
 import { changePasswordAction, revokeSessionAction } from "@/app/actions/auth";
 import { ActionButton } from "@/components/ui/action-button";
@@ -22,12 +24,24 @@ export default function SecurityPage() {
   return (
     <Gate path="/account/security">
       {async (actor) => {
-        const [sessions, current] = await Promise.all([listSessions(actor), getSession()]);
+        const [sessions, current, account] = await Promise.all([
+          listSessions(actor),
+          getSession(),
+          db.user.findUnique({ where: { id: actor.userId }, select: { passwordHash: true, oauthAccounts: { select: { provider: true } } } }),
+        ]);
+        const hasPassword = !!account?.passwordHash;
         return (
           <div className="space-y-6">
             <PageHeader title="Security" />
             <Card className="p-6">
-              <h2 className="mb-4 text-2xl font-semibold">Change password</h2>
+              <h2 className="mb-4 text-2xl font-semibold">{hasPassword ? "Change password" : "Set a password"}</h2>
+              {!hasPassword ? (
+                <p className="max-w-md text-sm text-ink-3">
+                  You sign in with Google, so there is no password to change yet. To add one, use{" "}
+                  <Link href="/forgot-password" className="font-medium text-gold-ink underline">Forgot password</Link>{" "}
+                  and follow the reset link we email you — you can then sign in either way.
+                </p>
+              ) : (
               <SimpleForm
                 action={changePasswordAction}
                 resetOnSuccess
@@ -40,6 +54,7 @@ export default function SecurityPage() {
                   { name: "confirm", label: "Confirm new password", type: "password", required: true },
                 ]}
               />
+              )}
             </Card>
             <Card className="p-6">
               <h2 className="mb-4 text-2xl font-semibold">Signed-in devices</h2>

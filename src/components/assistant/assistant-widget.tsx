@@ -3,6 +3,7 @@
 import { Component, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "@/components/ui/link";
 import { usePathname } from "next/navigation";
+import { MESSAGE_ICON } from "@/components/layout/support-icons";
 
 type Msg = { role: "user" | "assistant"; content: string };
 type Boot = { enabled: boolean; signedIn: boolean; suggestions: string[] };
@@ -204,7 +205,7 @@ function AssistantWidgetInner() {
         className="fixed right-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 flex h-12 min-w-12 items-center justify-center gap-2 rounded-full bg-ink px-3 text-sm sm:right-4 sm:px-4 font-medium text-paper shadow-lg ring-1 ring-gold/60 transition hover:bg-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold lg:bottom-6"
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- tiny static icon, no optimisation needed */}
-        <img src="/icons/message.png" alt="" aria-hidden width={24} height={24} className="h-6 w-6 rounded-full object-cover ring-1 ring-gold/60" />
+        <img src={MESSAGE_ICON} alt="" aria-hidden width={24} height={24} className="h-6 w-6 rounded-full object-cover ring-1 ring-gold/60" />
         {/* Icon-only on phones so it doesn't sit on top of page content; the label stays for screen readers. */}
         <span className="sr-only sm:not-sr-only">{open ? "Close" : "Ask Vintology"}</span>
       </button>

@@ -2,7 +2,7 @@ import "server-only";
 import { db, type Tx } from "@/server/db";
 import { requirePermission, type Actor } from "@/server/auth/actor";
 import { AppError, conflict, forbidden, invalid, notFound } from "@/server/errors";
-import { hostedProviderKeys, paymentProvider, registeredProvider, type PaymentProvider } from "@/server/payments";
+import { hostedProviderKeys, paymentProvider, paymentsEnabled, PAYMENTS_DISABLED_MESSAGE, registeredProvider, type PaymentProvider } from "@/server/payments";
 import { rateLimit } from "@/server/rate-limit";
 import { toMinor } from "@/lib/money";
 import { Prisma } from "@/generated/prisma/client";
@@ -58,6 +58,7 @@ export async function startHostedPayment(provider: PaymentProvider, payment: { i
 
 /** Buyer retries a hosted payment for an unpaid order (new attempt, new provider session). */
 export async function retryHostedPayment(actor: Actor, orderId: string) {
+  if (!paymentsEnabled()) throw new AppError("PAYMENTS_DISABLED", PAYMENTS_DISABLED_MESSAGE, 503);
   await rateLimit("checkout", actor.userId);
   const order = await db.order.findUnique({ where: { id: orderId }, include: { vendorOrders: { select: { status: true } }, payments: true } });
   if (!order || order.buyerId !== actor.userId) throw notFound("Order");
@@ -90,7 +91,7 @@ type CaptureResult = "CAPTURED" | "ALREADY_CAPTURED" | "AMOUNT_MISMATCH" | "DUPL
  * The single place where a hosted payment becomes "paid". Idempotent and
  * serialised per order (row lock), so concurrent webhooks/reconciliation are safe.
  */
-export async function applyCapture(paymentId: string, verified: { amountMinor: number | null; currency: string | null }, source: string): Promise<CaptureResult> {
+export async function applyCapture(paymentId: string, verified: { amountMinor: number | null; currency: string | null; providerChargeRef?: string | null }, source: string): Promise<CaptureResult> {
   return db.$transaction(async (tx) => {
     const p0 = await tx.payment.findUniqueOrThrow({ where: { id: paymentId }, select: { orderId: true } });
     await tx.$queryRaw`SELECT id FROM orders WHERE id = ${p0.orderId} FOR UPDATE`;
@@ -104,7 +105,10 @@ export async function applyCapture(paymentId: string, verified: { amountMinor: n
       return "AMOUNT_MISMATCH";
     }
 
-    await tx.payment.update({ where: { id: payment.id }, data: { status: "CAPTURED", capturedAt: new Date(), failureCode: null } });
+    await tx.payment.update({
+      where: { id: payment.id },
+      data: { status: "CAPTURED", capturedAt: new Date(), failureCode: null, ...(verified.providerChargeRef ? { providerChargeRef: verified.providerChargeRef } : {}) },
+    });
     if (order.payments.some((p) => p.id !== payment.id && p.status === "CAPTURED")) {
       await tx.payment.update({ where: { id: payment.id }, data: { needsReview: true, failureCode: "duplicate_charge" } });
       await audit(tx, { actorId: null, action: "payment.duplicate_charge", entityType: "payment", entityId: payment.id, after: { orderId: order.id, source } });
@@ -176,8 +180,22 @@ export async function handlePaymentWebhook(providerKey: string, rawBody: string,
     db.paymentEvent.update({ where: { id: event.id }, data: { status, paymentId, error: error ?? null, processedAt: new Date() } });
 
   try {
-    const payment = ev.providerRef ? await db.payment.findFirst({ where: { provider: provider.key, providerRef: ev.providerRef } }) : null;
+    // Match by session/tracker ref OR charge/payment-intent ref (Stripe
+    // refund/dispute events carry only the latter), plus any ids in summary.
+    const summaryIds = [ev.summary.chargeId, ev.summary.paymentIntentId].filter((x): x is string => typeof x === "string" && !!x);
+    const candidates = [...new Set([ev.providerRef, ...(ev.providerRefCandidates ?? []), ...summaryIds].filter((x): x is string => !!x))];
+    const payment = candidates.length
+      ? await db.payment.findFirst({
+          where: { provider: provider.key, OR: [{ providerRef: { in: candidates } }, { providerChargeRef: { in: candidates } }] },
+          orderBy: { createdAt: "desc" },
+        })
+      : null;
     if (!payment) {
+      if (ev.outcome === "disputed") {
+        // A chargeback we cannot match still needs a human: audit + log, no ledger action.
+        console.error(`[payments] unmatched dispute webhook ${provider.key}/${ev.eventId}`, ev.summary);
+        await audit(db, { actorId: null, action: "payment.dispute_unmatched", entityType: "payment_event", entityId: event.id, after: { type: ev.type, summary: ev.summary } });
+      }
       await done("IGNORED", null, "No matching payment");
       return { status: 200, body: "Ignored" };
     }
@@ -193,9 +211,48 @@ export async function handlePaymentWebhook(providerKey: string, rawBody: string,
     } else if (ev.outcome === "failed") {
       await applyFailure(payment.id, "declined");
       await done("PROCESSED", payment.id);
+    } else if (ev.outcome === "disputed") {
+      // Chargeback: flag for the evidence process and alert finance. The
+      // ledger is deliberately NOT auto-reversed — dispute outcomes (won /
+      // lost / refunded) are decided by a human with the gateway evidence.
+      await db.$transaction(async (tx) => {
+        await tx.payment.update({ where: { id: payment.id }, data: { needsReview: true, failureCode: "charge_disputed" } });
+        await audit(tx, { actorId: null, action: "payment.disputed", entityType: "payment", entityId: payment.id, after: { type: ev.type, orderId: payment.orderId, summary: ev.summary } });
+        const admins = await tx.user.findMany({
+          where: { status: "ACTIVE", deletedAt: null, roles: { some: { role: { permissions: { some: { permission: { key: { in: ["finance.view", "refund.decide"] } } } } } } } },
+          select: { id: true },
+        });
+        await notifyUsers(tx, admins.map((a) => a.id), {
+          category: "PAYMENT",
+          title: ev.type.endsWith(".closed") ? "Payment dispute (chargeback) closed" : "Payment dispute (chargeback) needs review",
+          body: `A ${provider.key} dispute (${ev.type}) needs evidence/review. Payment ${payment.id} is flagged in Admin → Payments; the ledger has not been changed automatically.`,
+          link: "/admin/payments",
+          email: true,
+        });
+      });
+      await done("PROCESSED", payment.id, ev.type);
+    } else if (ev.outcome === "refunded") {
+      // Our own refunds are recorded in the ledger before the webhook arrives.
+      // If the gateway's cumulative refunded amount exceeds what we recorded,
+      // someone refunded outside the admin (e.g. gateway dashboard): flag it
+      // so finance reconciles the ledger instead of silently drifting.
+      const gatewayRefunded = typeof ev.summary.amountRefunded === "number" ? ev.summary.amountRefunded : null;
+      let external = false;
+      if (gatewayRefunded !== null) {
+        const agg = await db.refund.aggregate({ where: { status: "PROCESSED", vendorOrder: { orderId: payment.orderId } }, _sum: { amount: true } });
+        external = gatewayRefunded > toMinor(agg._sum.amount ?? 0);
+      }
+      if (external) {
+        await db.$transaction(async (tx) => {
+          await tx.payment.update({ where: { id: payment.id }, data: { needsReview: true, failureCode: "external_refund" } });
+          await audit(tx, { actorId: null, action: "payment.external_refund", entityType: "payment", entityId: payment.id, after: { orderId: payment.orderId, gatewayRefundedMinor: gatewayRefunded, summary: ev.summary } });
+        });
+        await done("PROCESSED", payment.id, "External refund flagged for review");
+      } else {
+        await done("IGNORED", payment.id, "Refund notice");
+      }
     } else {
-      // refunds are initiated (and recorded in the ledger) from the admin; keep the event for audit
-      await done("IGNORED", payment.id, ev.outcome === "refunded" ? "Refund notice" : "Unhandled event type");
+      await done("IGNORED", payment.id, "Unhandled event type");
     }
     return { status: 200, body: "OK" };
   } catch (e) {
@@ -296,7 +353,7 @@ export async function paymentStatusForBuyer(actor: Actor, orderId: string, opts:
     order: { id: order.id, number: order.number, grandTotal: order.grandTotal, paymentMethod: order.paymentMethod },
     providerLabel: provider?.label ?? order.paymentMethod,
     state: paid ? ("PAID" as const) : cancelled ? ("CANCELLED" as const) : live ? ("WAITING" as const) : ("RETRY" as const),
-    canRetry: !captured && !cancelled && !!paymentProvider(order.paymentMethod)?.hosted,
+    canRetry: paymentsEnabled() && !captured && !cancelled && !!paymentProvider(order.paymentMethod)?.hosted,
     /** money arrived after the order was cancelled: finance refunds it (flagged for review) */
     refundDue: cancelled && captured,
     expiresAt: latest?.expiresAt ?? null,
@@ -311,7 +368,7 @@ export async function paymentsOverview(actor: Actor) {
     db.payment.count({ where: { status: "PENDING", checkoutUrl: { not: null } } }),
     db.paymentEvent.count({ where: { status: "FAILED" } }),
   ]);
-  const gateways = ["safepay"].map((k) => {
+  const gateways = ["safepay", "stripe"].map((k) => {
     const p = registeredProvider(k);
     return { key: k, label: p?.label ?? k, configured: !!p?.isAvailable?.(), webhookUrl: `${appUrl()}/api/payments/webhook/${k}` };
   });

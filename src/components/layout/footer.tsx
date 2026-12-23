@@ -5,7 +5,7 @@ import { BUSINESS_ADDRESS } from "@/domain/business";
 const COLS = [
   { title: "Marketplace", links: [["Shop all", "/search"], ["Categories", "/categories"], ["Classifieds", "/classifieds"], ["Services", "/services"], ["Deals", "/deals"], ["Bargain zone", "/bargain"], ["Stores", "/stores"]] },
   { title: "Sell", links: [["Sell on Vintology", "/sell"], ["Seller Centre", "/seller-centre"], ["Seller Guidelines", "/seller-guidelines"], ["Become a service provider", "/register?intent=service"]] },
-  { title: "Help", links: [["Help Centre", "/help"], ["Buyer Protection", "/buyer-protection"], ["Vintology Trust", "/trust"], ["Returns Policy", "/returns-policy"], ["Contact", "/contact"]] },
+  { title: "Help", links: [["Help Centre", "/help"], ["Buyer Protection", "/buyer-protection"], ["Vintology Trust", "/trust"], ["Returns Policy", "/returns-policy"], ["Shipping Policy", "/shipping-policy"], ["Contact", "/contact"]] },
   { title: "Vintology", links: [["About", "/about"], ["A message from our CEO", "/about#ceo-message"], ["Terms & Conditions", "/terms"], ["Privacy Policy", "/privacy"], ["Cookie Policy", "/cookie-policy"]] },
 ];
 
@@ -37,12 +37,13 @@ export function Footer() {
       <div className="border-t border-white/10">
         <div className="container-vt flex flex-col gap-2 py-5 text-xs sm:flex-row sm:justify-between">
           <p>© Vintology. All rights reserved.</p>
-          <p>Payments protected · Verified sellers · Buyer protection on every order</p>
+          <p>Seller earnings released after your order completes · Seller verification badges · Buyer protection on eligible orders</p>
         </div>
         <div className="container-vt pb-5 text-xs">
           <p>
             {BUSINESS_ADDRESS} · <Link href="/contact" className="underline-offset-2 hover:underline">Registered business details</Link>
           </p>
+          <p className="mt-2">Vintology (vintology.shop) is a Pakistan-based online marketplace and is not affiliated with any physical store of the same name in Colorado, USA.</p>
         </div>
       </div>
     </footer>

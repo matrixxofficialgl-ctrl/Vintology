@@ -1128,6 +1128,7 @@ model Payment {
   amount        Decimal        @db.Decimal(14, 2)
   currency      String         @default("PKR")
   providerRef   String? // gateway reference; raw card data is never stored
+  providerChargeRef String? // charge/payment-intent id behind providerRef (Stripe PI), for refund/dispute webhook matching
   failureCode   String?
   // hosted gateways (Safepay): the buyer pays on the provider page; the order is
   // marked paid only from a verified webhook or a server-side status check
@@ -1144,6 +1145,7 @@ model Payment {
 
   @@index([orderId])
   @@index([provider, providerRef])
+  @@index([provider, providerChargeRef])
   @@index([status, expiresAt])
   @@map("payments")
 }
@@ -1331,6 +1333,7 @@ model Refund {
   decidedById   String?
   decidedAt     DateTime?
   processedAt   DateTime?
+  providerRef   String? // gateway refund reference; null for manual (COD/bank) refunds
   createdAt     DateTime     @default(now())
   vendorOrder   VendorOrder  @relation(fields: [vendorOrderId], references: [id])
   decidedBy     User?        @relation(fields: [decidedById], references: [id])

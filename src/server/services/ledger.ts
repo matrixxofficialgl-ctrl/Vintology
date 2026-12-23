@@ -124,14 +124,14 @@ export async function recordSale(tx: Tx, vendorOrderId: string, actorId: string 
 export async function releaseEarnings(tx: Tx, vendorOrderId: string) {
   if (!(await alreadyPosted(tx, "SALE", "vendor_order", vendorOrderId))) return;
   if (await alreadyPosted(tx, "RELEASE", "vendor_order", vendorOrderId)) return;
-  const vo = await tx.vendorOrder.findUniqueOrThrow({ where: { id: vendorOrderId } });
+  const vo = await tx.vendorOrder.findUniqueOrThrow({ where: { id: vendorOrderId }, include: { order: { select: { currency: true } } } });
   const pendingForOrder = await tx.ledgerEntry.aggregate({
     where: { vendorId: vo.vendorId, account: "VENDOR_PENDING", OR: [{ refType: "vendor_order", refId: vo.id }, { refType: "refund", memo: `vo:${vo.id}` }] },
     _sum: { amount: true },
   });
   const amount = toMinor(pendingForOrder._sum.amount ?? 0);
   if (amount <= 0) return;
-  await post(tx, { entryType: "RELEASE", refType: "vendor_order", refId: vo.id, memo: "Order completed — funds released" }, [
+  await post(tx, { entryType: "RELEASE", refType: "vendor_order", refId: vo.id, currency: vo.order.currency, memo: "Order completed — funds released" }, [
     { account: "VENDOR_PENDING", vendorId: vo.vendorId, amountMinor: -amount },
     { account: "VENDOR_AVAILABLE", vendorId: vo.vendorId, amountMinor: amount },
   ]);
@@ -143,14 +143,14 @@ export async function releaseEarnings(tx: Tx, vendorOrderId: string) {
  */
 export async function recordRefund(tx: Tx, refundId: string, actorId: string | null) {
   if (await alreadyPosted(tx, "REFUND", "refund", refundId)) return;
-  const refund = await tx.refund.findUniqueOrThrow({ where: { id: refundId }, include: { vendorOrder: true } });
+  const refund = await tx.refund.findUniqueOrThrow({ where: { id: refundId }, include: { vendorOrder: { include: { order: { select: { currency: true } } } } } });
   const vo = refund.vendorOrder;
   const sold = await alreadyPosted(tx, "SALE", "vendor_order", vo.id);
   if (!sold) return; // nothing was captured (e.g. unpaid COD) — no money to move
   const refundMinor = toMinor(refund.amount);
   const reversal = commissionReversal(toMinor(vo.commissionAmount), refundMinor, toMinor(vo.total));
   const released = await alreadyPosted(tx, "RELEASE", "vendor_order", vo.id);
-  await post(tx, { entryType: "REFUND", refType: "refund", refId: refund.id, memo: `vo:${vo.id}`, createdById: actorId }, [
+  await post(tx, { entryType: "REFUND", refType: "refund", refId: refund.id, currency: vo.order.currency, memo: `vo:${vo.id}`, createdById: actorId }, [
     { account: "PAYMENT_CLEARING", amountMinor: refundMinor },
     { account: released ? "VENDOR_AVAILABLE" : "VENDOR_PENDING", vendorId: vo.vendorId, amountMinor: -(refundMinor - reversal) },
     { account: "PLATFORM_COMMISSION", amountMinor: -reversal },

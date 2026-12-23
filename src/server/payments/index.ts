@@ -2,6 +2,9 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { safepay } from "./safepay";
 import { stripe } from "./stripe";
+import { paymentsEnabled } from "./kill-switch";
+
+export { paymentsEnabled, PAYMENTS_DISABLED_MESSAGE } from "./kill-switch";
 
 /**
  * Payment gateway abstraction. Checkout talks only to this interface; concrete
@@ -27,6 +30,8 @@ export interface GatewayPaymentState {
   state: "CAPTURED" | "PENDING" | "FAILED" | "REFUNDED";
   amountMinor: number | null;
   currency: string | null;
+  /** gateway charge/payment-intent id behind providerRef (Stripe PaymentIntent), for webhook matching */
+  providerChargeRef?: string | null;
 }
 
 /** An authenticated webhook, reduced to what payment processing needs. */
@@ -34,7 +39,9 @@ export interface WebhookEvent {
   eventId: string;
   type: string;
   providerRef: string | null;
-  outcome: "succeeded" | "failed" | "refunded" | "other";
+  outcome: "succeeded" | "failed" | "refunded" | "disputed" | "other";
+  /** every gateway id this event may match a payment by (providerRef or providerChargeRef) */
+  providerRefCandidates?: string[];
   amountMinor: number | null;
   currency: string | null;
   /** minimal, non-sensitive fields kept in the inbox for support */
@@ -59,7 +66,7 @@ export interface PaymentProvider {
   /** currencies this provider can charge; undefined = any (deferred methods) */
   currencies?: string[];
   createPayment(input: PaymentIntentInput): Promise<PaymentIntentResult>;
-  refund(providerRef: string | null, amountMinor: number): Promise<{ ok: boolean; ref: string | null }>;
+  refund(providerRef: string | null, amountMinor: number, idempotencyKey?: string): Promise<{ ok: boolean; ref: string | null }>;
   /** hosted gateways: the buyer is redirected to the provider to pay */
   hosted?: boolean;
   /** hosts we may redirect buyers to (open-redirect guard) */
@@ -174,6 +181,7 @@ export function hostedProviderKeys() {
 
 /** Methods usable for an order currency: PKR -> Safepay, USD/CAD/GBP -> Stripe; deferred methods always. */
 export function availablePaymentMethods(currency?: string) {
+  if (!paymentsEnabled()) return []; // kill-switch: offer no method at all
   return [...registry.values()]
     .filter(usable)
     .filter((p) => !currency || !p.currencies || p.currencies.includes(currency))

@@ -17,6 +17,66 @@ interface TransitionMeta {
   carrier?: string;
 }
 
+/** Sum of PROCESSED refunds already recorded for a vendor order (minor units). */
+export async function processedRefundMinor(tx: Tx, vendorOrderId: string): Promise<number> {
+  const agg = await tx.refund.aggregate({ where: { vendorOrderId, status: "PROCESSED" }, _sum: { amount: true } });
+  return toMinor(agg._sum.amount ?? 0);
+}
+
+/**
+ * Execute a refund at the gateway for a vendor order, enforcing the
+ * cumulative cap (already-processed refunds + this one <= vendor-order
+ * total). Call BEFORE creating/updating the PROCESSED refund row: if the
+ * gateway rejects, this throws and nothing is recorded as refunded.
+ *
+ * Deferred methods (COD / bank transfer) and orders with no captured
+ * gateway payment are manual refunds: ok with a null ref, to be paid out
+ * by finance outside the gateway. On success the captured Payment row is
+ * moved to REFUNDED / PARTIALLY_REFUNDED by cumulative refunds across the
+ * whole order vs the payment amount.
+ *
+ * NOTE: the gateway call runs inside the caller's DB transaction (existing
+ * pattern from decideRefund). A rollback after gateway success would leave
+ * money refunded but unrecorded; the Stripe idempotency key makes a retry
+ * of the same logical refund safe there. Safepay has no idempotency key.
+ */
+export async function executeGatewayRefund(
+  tx: Tx,
+  vendorOrder: { id: string; orderId: string; total: { toString(): string } },
+  amountMinor: number,
+  opts: { idempotencyKey?: string } = {},
+): Promise<{ providerRef: string | null; manual: boolean; paymentId: string | null }> {
+  const totalMinor = toMinor(vendorOrder.total);
+  if (!Number.isInteger(amountMinor) || amountMinor <= 0) throw invalid("Refund amount must be a positive amount.");
+  const already = await processedRefundMinor(tx, vendorOrder.id);
+  if (already + amountMinor > totalMinor) {
+    throw invalid("That refund exceeds the amount paid for this order (including refunds already processed).");
+  }
+  const order = await tx.order.findUniqueOrThrow({ where: { id: vendorOrder.orderId }, include: { payments: true } });
+  // refund against the attempt that actually took the money (hosted orders can have several attempts)
+  const payment = order.payments.find((p) => p.status === "CAPTURED" || p.status === "PARTIALLY_REFUNDED") ?? null;
+  const providerKey = payment?.provider ?? order.paymentMethod;
+  const gw = registeredProvider(providerKey);
+  if (!payment || !gw || gw.deferred) {
+    // COD / bank transfer / nothing captured at a gateway: manual refund.
+    return { providerRef: null, manual: true, paymentId: payment?.id ?? null };
+  }
+  const res = await gw.refund(payment.providerRef, amountMinor, opts.idempotencyKey);
+  if (!res.ok) throw new AppError("REFUND_FAILED", "The payment provider rejected the refund. Nothing has been recorded as refunded.", 502);
+  // Payment status from cumulative refunds across all vendor orders of this
+  // order (the payment covers the whole order) vs the payment amount.
+  const orderAgg = await tx.refund.aggregate({
+    where: { status: "PROCESSED", vendorOrder: { orderId: vendorOrder.orderId } },
+    _sum: { amount: true },
+  });
+  const cumulative = toMinor(orderAgg._sum.amount ?? 0) + amountMinor;
+  await tx.payment.update({
+    where: { id: payment.id },
+    data: { status: cumulative >= toMinor(payment.amount) ? "REFUNDED" : "PARTIALLY_REFUNDED" },
+  });
+  return { providerRef: res.ref, manual: false, paymentId: payment.id };
+}
+
 /**
  * Apply a vendor-order transition and all of its side effects. Callers have
  * already authorised the actor; this enforces the state machine itself.
@@ -59,8 +119,15 @@ export async function transitionInternal(tx: Tx, vendorOrderId: string, to: Orde
     // money already captured → full refund through the ledger
     const sold = await tx.ledgerEntry.count({ where: { entryType: "SALE", refType: "vendor_order", refId: vo.id } });
     if (sold) {
-      const refund = await tx.refund.create({ data: { vendorOrderId: vo.id, amount: vo.total, reason: "Order cancelled", status: "PROCESSED", decidedById: meta.actorId, decidedAt: new Date(), processedAt: new Date() } });
-      await recordRefund(tx, refund.id, meta.actorId);
+      // Refund whatever has not already been refunded, at the gateway first:
+      // if the gateway rejects, the cancellation aborts and no refund is recorded.
+      const remaining = toMinor(vo.total) - (await processedRefundMinor(tx, vo.id));
+      if (remaining > 0) {
+        const gw = await executeGatewayRefund(tx, vo, remaining, { idempotencyKey: `vo-cancel-${vo.id}` });
+        const refund = await tx.refund.create({ data: { vendorOrderId: vo.id, amount: fromMinor(remaining), reason: "Order cancelled", status: "PROCESSED", decidedById: meta.actorId, decidedAt: new Date(), processedAt: new Date(), providerRef: gw.providerRef } });
+        await recordRefund(tx, refund.id, meta.actorId);
+        await audit(tx, { actorId: meta.actorId, action: "refund.cancel", entityType: "refund", entityId: refund.id, after: { amount: fromMinor(remaining), providerRef: gw.providerRef, manual: gw.manual } });
+      }
     }
   }
   if (to === "PAID") await recordSale(tx, vo.id, meta.actorId);
@@ -223,19 +290,16 @@ export async function decideRefund(actor: Actor, refundId: string, approve: bool
       await audit(tx, { actorId: actor.userId, action: "refund.reject", entityType: "refund", entityId: refundId });
       return;
     }
-    const amount = amountMinor ?? max;
-    if (!Number.isInteger(amount) || amount <= 0 || amount > max) throw invalid("Refund amount must be between 1 and the amount paid.");
-    // refund against the attempt that actually took the money (hosted orders can have several attempts)
-    const pays = refund.vendorOrder.order.payments;
-    const payment = pays.find((p) => p.status === "CAPTURED" || p.status === "PARTIALLY_REFUNDED") ?? pays[0];
-    const gw = registeredProvider(payment?.provider ?? "cod");
-    const res = gw ? await gw.refund(payment?.providerRef ?? null, amount) : { ok: true, ref: null };
-    if (!res.ok) throw new AppError("REFUND_FAILED", "The payment provider rejected the refund.", 502);
+    const remaining = max - (await processedRefundMinor(tx, refund.vendorOrderId));
+    const amount = amountMinor ?? Math.min(toMinor(refund.amount), remaining);
+    if (!Number.isInteger(amount) || amount <= 0 || amount > remaining) throw invalid("Refund amount must be between 1 and the amount still refundable for this order.");
+    // gateway first (cumulative cap re-checked inside); throws before anything is recorded
+    const gw = await executeGatewayRefund(tx, refund.vendorOrder, amount, { idempotencyKey: `refund-${refundId}` });
     const before = { status: refund.status, amount: refund.amount.toString() };
-    await tx.refund.update({ where: { id: refundId }, data: { status: "PROCESSED", amount: fromMinor(amount), decidedById: actor.userId, decidedAt: new Date(), processedAt: new Date() } });
+    await tx.refund.update({ where: { id: refundId }, data: { status: "PROCESSED", amount: fromMinor(amount), decidedById: actor.userId, decidedAt: new Date(), processedAt: new Date(), providerRef: gw.providerRef } });
     await recordRefund(tx, refundId, actor.userId);
     if (refund.vendorOrder.status === "REFUND_REQUESTED") await transitionInternal(tx, refund.vendorOrderId, "REFUNDED", { actorId: actor.userId, actorRole: "ADMIN", note: "Refund processed" });
-    await audit(tx, { actorId: actor.userId, action: "refund.approve", entityType: "refund", entityId: refundId, before, after: { status: "PROCESSED", amount: fromMinor(amount) } });
+    await audit(tx, { actorId: actor.userId, action: "refund.approve", entityType: "refund", entityId: refundId, before, after: { status: "PROCESSED", amount: fromMinor(amount), providerRef: gw.providerRef, manual: gw.manual } });
   });
 }
 
@@ -246,16 +310,21 @@ export async function resolveDispute(actor: Actor, disputeId: string, outcome: "
     const d = await tx.dispute.findUnique({ where: { id: disputeId }, include: { vendorOrder: true } });
     if (!d) throw notFound("Dispute");
     if (["RESOLVED", "CLOSED"].includes(d.status)) throw invalid("This dispute is already resolved.");
+    let resolvedRefundMinor: number | null = null;
     if (outcome === "refund") {
-      const amount = refundMinor ?? toMinor(d.vendorOrder.total);
-      if (amount <= 0 || amount > toMinor(d.vendorOrder.total)) throw invalid("Invalid refund amount.");
-      const refund = await tx.refund.create({ data: { vendorOrderId: d.vendorOrderId, amount: fromMinor(amount), reason: `Dispute: ${d.reason}`, status: "PROCESSED", decidedById: actor.userId, decidedAt: new Date(), processedAt: new Date() } });
+      const remaining = toMinor(d.vendorOrder.total) - (await processedRefundMinor(tx, d.vendorOrderId));
+      const amount = refundMinor ?? remaining;
+      if (!Number.isInteger(amount) || amount <= 0 || amount > remaining) throw invalid("Invalid refund amount.");
+      // gateway first (cumulative cap re-checked inside); throws before anything is recorded
+      resolvedRefundMinor = amount;
+      const gw = await executeGatewayRefund(tx, d.vendorOrder, amount, { idempotencyKey: `dispute-${disputeId}` });
+      const refund = await tx.refund.create({ data: { vendorOrderId: d.vendorOrderId, amount: fromMinor(amount), reason: `Dispute: ${d.reason}`, status: "PROCESSED", decidedById: actor.userId, decidedAt: new Date(), processedAt: new Date(), providerRef: gw.providerRef } });
       await recordRefund(tx, refund.id, actor.userId);
       await transitionInternal(tx, d.vendorOrderId, "REFUNDED", { actorId: actor.userId, actorRole: "ADMIN", note: `Dispute resolved: ${resolution}` });
     } else {
       await transitionInternal(tx, d.vendorOrderId, "COMPLETED", { actorId: actor.userId, actorRole: "ADMIN", note: `Dispute resolved: ${resolution}` });
     }
-    await tx.dispute.update({ where: { id: disputeId }, data: { status: "RESOLVED", resolution, refundAmount: outcome === "refund" ? fromMinor(refundMinor ?? toMinor(d.vendorOrder.total)) : null, assignedAdminId: actor.userId, resolvedAt: new Date() } });
+    await tx.dispute.update({ where: { id: disputeId }, data: { status: "RESOLVED", resolution, refundAmount: resolvedRefundMinor !== null ? fromMinor(resolvedRefundMinor) : null, assignedAdminId: actor.userId, resolvedAt: new Date() } });
     await tx.disputeMessage.create({ data: { disputeId, authorId: actor.userId, kind: "STATUS_CHANGE", body: `Resolved (${outcome}): ${resolution}` } });
     await audit(tx, { actorId: actor.userId, action: "dispute.resolve", entityType: "dispute", entityId: disputeId, after: { outcome, resolution, refundMinor } });
   });

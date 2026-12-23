@@ -5,6 +5,7 @@ import { BADGE_INFO, LEVELS, LEVEL_INFO, POINTS, TRUST_DISCLAIMER, type BadgeKey
 export const metadata: Metadata = {
   title: "Vintology Trust — levels and badges",
   description: "How Vintology trust levels and reputation badges are earned from verified marketplace activity.",
+  alternates: { canonical: "/trust" },
 };
 
 // Everything on this page is generated from src/domain/reputation.ts, the same

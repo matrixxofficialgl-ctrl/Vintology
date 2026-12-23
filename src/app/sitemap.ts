@@ -4,7 +4,7 @@ import { db } from "@/server/db";
 import { PUBLIC_LISTING_WHERE } from "@/server/services/listing-shapes";
 
 const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
-const STATIC = ["", "/search", "/categories", "/classifieds", "/services", "/deals", "/bargain", "/stores", "/sell", "/about", "/contact", "/help", "/seller-centre", "/buyer-protection", "/trust", "/seller-guidelines", "/returns-policy", "/terms", "/privacy", "/cookie-policy"];
+const STATIC = ["", "/search", "/categories", "/classifieds", "/services", "/deals", "/bargain", "/stores", "/sell", "/about", "/contact", "/help", "/seller-centre", "/buyer-protection", "/trust", "/seller-guidelines", "/returns-policy", "/shipping-policy", "/terms", "/privacy", "/cookie-policy"];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();

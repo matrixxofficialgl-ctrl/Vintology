@@ -75,6 +75,7 @@ async function recalcRatings(listingId: string | null, vendorId: string) {
 /** Only verified purchasers of a delivered/completed item can review it (once per target). */
 export async function writeReview(actor: Actor, input: { orderItemId: string; target: ReviewTarget; rating: number; title?: string; body: string }) {
   requirePermission(actor, "review.write");
+  await rateLimit("review", actor.userId);
   if (!Number.isInteger(input.rating) || input.rating < 1 || input.rating > 5) throw invalid("Choose a rating from 1 to 5 stars.");
   if (input.body.trim().length < 10) throw invalid("Write at least 10 characters.");
   const item = await db.orderItem.findUnique({ where: { id: input.orderItemId }, include: { vendorOrder: { include: { order: true } }, listing: { select: { kind: true } } } });
@@ -132,6 +133,15 @@ export async function fileReport(actor: Actor | null, input: { targetType: Repor
   await rateLimit("report", a.userId);
   if (!input.reason.trim()) throw invalid("Choose a reason.");
   await db.report.create({ data: { reporterId: a.userId, targetType: input.targetType, targetId: input.targetId, reason: input.reason.slice(0, 80), details: input.details?.slice(0, 2000) } });
+  // A reported review is flagged for moderation immediately (only from
+  // PUBLISHED, so a moderator's HIDDEN decision is never overridden).
+  if (input.targetType === "REVIEW") {
+    const flagged = await db.review.updateMany({ where: { id: input.targetId, status: "PUBLISHED" }, data: { status: "FLAGGED" } });
+    if (flagged.count) {
+      const r = await db.review.findUnique({ where: { id: input.targetId }, select: { listingId: true, vendorId: true } });
+      if (r) await recalcRatings(r.listingId, r.vendorId);
+    }
+  }
   // repeated reports raise a fraud flag for moderators
   const count = await db.report.count({ where: { targetType: input.targetType, targetId: input.targetId, status: "OPEN" } });
   if (count === 3) await db.fraudFlag.create({ data: { targetType: input.targetType, targetId: input.targetId, reason: "Reported by 3+ users", severity: "HIGH" } });
@@ -177,8 +187,55 @@ export async function listServiceRequests(actor: Actor, as: "buyer" | "vendor") 
 // ------------------------------------------------------------- support
 
 export async function openTicket(actor: Actor, subject: string, category: string, body: string) {
+  await rateLimit("support", actor.userId);
   if (subject.trim().length < 4 || body.trim().length < 10) throw invalid("Add a subject and describe the issue.");
-  return db.supportTicket.create({ data: { userId: actor.userId, subject: subject.trim().slice(0, 120), category: category.slice(0, 40), messages: { create: { authorId: actor.userId, body: body.trim().slice(0, 4000) } } } });
+  return db.$transaction(async (tx) => {
+    const ticket = await tx.supportTicket.create({
+      data: { userId: actor.userId, subject: subject.trim().slice(0, 120), category: category.slice(0, 40), messages: { create: { authorId: actor.userId, body: body.trim().slice(0, 4000) } } },
+    });
+    // Automated first response, then a human takes over. Clearly labelled so
+    // nobody mistakes it for a staff reply; authored by the ticket owner row
+    // (SupportMessage requires an author) but marked isStaff.
+    await tx.supportMessage.create({
+      data: {
+        ticketId: ticket.id,
+        authorId: actor.userId,
+        isStaff: true,
+        createdAt: new Date(Date.now() + 1000), // after the buyer's message in thread order
+        body: [
+          `[Automated message] Thanks for contacting Vintology Support — your ticket reference is ${ticket.id}.`,
+          "A member of our support team will reply here within 1 business day. You don't need to open another ticket; just reply to this thread if you have more details.",
+          "If this is about an order problem (item not received, damaged, or not as described), you can also use the return/dispute flow on the order itself — open the order in Your Orders and choose Request a return or Open a dispute, so the seller and our team can act on it directly.",
+        ].join("\n\n"),
+      },
+    });
+    await notifyUsers(tx, [actor.userId], {
+      category: "SECURITY",
+      title: "Support ticket received",
+      body: `Ticket ${ticket.id}: we've received your message and a support agent will reply within 1 business day.`,
+      link: "/account/support",
+      email: true,
+    });
+    // Alert staff who can handle support (in-app + email) so the ticket is
+    // picked up by a human; there is no separate support inbox mechanism.
+    const staff = await tx.user.findMany({
+      where: {
+        status: "ACTIVE",
+        deletedAt: null,
+        id: { not: actor.userId },
+        roles: { some: { role: { permissions: { some: { permission: { key: "support.handle" } } } } } },
+      },
+      select: { id: true },
+    });
+    await notifyUsers(tx, staff.map((s) => s.id), {
+      category: "SECURITY",
+      title: "New support ticket",
+      body: `${ticket.subject} (ticket ${ticket.id})`,
+      link: "/admin/support",
+      email: true,
+    });
+    return ticket;
+  });
 }
 
 export async function listTickets(actor: Actor) {
@@ -191,6 +248,7 @@ export async function replyTicket(actor: Actor, ticketId: string, body: string) 
   const staff = actor.permissions.has("support.handle");
   if (t.userId !== actor.userId && !staff) throw notFound("Ticket");
   if (!body.trim()) throw invalid("Write a reply.");
+  if (!staff) await rateLimit("support", actor.userId);
   await db.$transaction([
     db.supportMessage.create({ data: { ticketId, authorId: actor.userId, body: body.trim().slice(0, 4000), isStaff: staff && t.userId !== actor.userId } }),
     db.supportTicket.update({ where: { id: ticketId }, data: { status: staff && t.userId !== actor.userId ? "PENDING" : "OPEN" } }),

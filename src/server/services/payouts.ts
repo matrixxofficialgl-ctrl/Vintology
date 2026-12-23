@@ -17,6 +17,7 @@ export async function requestPayout(actor: Actor, vendorId: string, amountMinor:
   if (!Number.isInteger(amountMinor) || amountMinor < MIN_PAYOUT_MINOR) throw invalid(`The minimum payout is ${formatMoney(fromMinor(MIN_PAYOUT_MINOR))}.`);
   const vendor = await db.vendor.findUniqueOrThrow({ where: { id: vendorId }, include: { settings: true } });
   if (vendor.status !== "APPROVED") throw forbidden("Payouts are unavailable while your account is not active.");
+  if (vendor.verificationStatus !== "VERIFIED") throw forbidden("Payouts require completed identity verification (KYC). Finish verification in Store Settings, then request a payout.");
   const method = vendor.settings?.payoutMethod;
   if (!method) throw invalid("Add payout details in Store Settings first.");
 
@@ -45,10 +46,13 @@ const NEXT: Record<string, PayoutStatus[]> = {
 export async function updatePayoutStatus(actor: Actor, payoutId: string, to: PayoutStatus, opts: { reference?: string; note?: string } = {}) {
   requirePermission(actor, "payout.approve");
   await db.$transaction(async (tx) => {
-    const p = await tx.payout.findUnique({ where: { id: payoutId } });
+    const p = await tx.payout.findUnique({ where: { id: payoutId }, include: { vendor: { select: { verificationStatus: true } } } });
     if (!p) throw notFound("Payout");
     if (!NEXT[p.status]?.includes(to)) throw invalid(`Can't move a ${p.status.toLowerCase()} payout to ${to.toLowerCase()}.`);
     if (to === "PAID" && !opts.reference?.trim()) throw invalid("Enter the bank/transfer reference.");
+    // KYC gate at the point money leaves, not just at request time: a vendor
+    // suspended/unverified after requesting must not be paid out.
+    if (to === "PAID" && p.vendor.verificationStatus !== "VERIFIED") throw forbidden("This vendor has not completed identity verification (KYC), so the payout cannot be marked paid.");
     const r = await tx.payout.updateMany({
       where: { id: payoutId, status: p.status },
       data: { status: to, reviewedById: actor.userId, reviewedAt: new Date(), reference: opts.reference ?? p.reference, note: opts.note ?? p.note, ...(to === "PAID" ? { paidAt: new Date() } : {}) },

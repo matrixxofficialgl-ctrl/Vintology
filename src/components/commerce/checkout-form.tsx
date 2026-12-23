@@ -137,7 +137,7 @@ export function CheckoutForm({ groups, addresses, methods, subtotalMinor, discou
         </div>
         <label className="flex items-start gap-2 text-[13px] text-ink-3">
           <input type="checkbox" name="acceptTerms" required className="mt-0.5 h-4 w-4 accent-[var(--color-gold)]" />
-          <span>I agree to the <a href="/terms" className="underline">Terms</a> and <a href="/returns-policy" className="underline">Returns Policy</a>.</span>
+          <span>I agree to the <a href="/terms" className="underline">Terms</a>, <a href="/privacy" className="underline">Privacy Policy</a> and <a href="/returns-policy" className="underline">Returns Policy</a>.</span>
         </label>
         <FieldError name="acceptTerms" />
         <SubmitButton size="lg" className="w-full" pendingText="Placing order…">

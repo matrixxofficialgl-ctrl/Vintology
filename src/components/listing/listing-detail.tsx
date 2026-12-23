@@ -179,7 +179,7 @@ export async function ListingDetail({ params, kind }: { params: Promise<{ slug: 
           {!isService && (
             <ul className="grid gap-3 rounded-2xl bg-paper-2 p-4 text-[13px] text-ink-2 sm:grid-cols-2">
               <li className="flex gap-2"><Truck className="h-4 w-4 shrink-0 text-gold" />{l.deliveryOptions.includes("DELIVERY") ? "Home delivery available" : "Collection only"}{l.deliveryOptions.includes("COLLECTION") && l.deliveryOptions.includes("DELIVERY") ? " · Collection available" : ""}</li>
-              <li className="flex gap-2"><ShieldCheck className="h-4 w-4 shrink-0 text-gold" />Buyer protection: seller is paid after delivery</li>
+              <li className="flex gap-2"><ShieldCheck className="h-4 w-4 shrink-0 text-gold" />Buyer protection: seller earnings are released after your order completes</li>
               <li className="flex gap-2"><RotateCcw className="h-4 w-4 shrink-0 text-gold" />{l.returnPolicy ?? "Returns per seller policy"}</li>
               <li className="flex gap-2"><BadgeCheck className="h-4 w-4 shrink-0 text-gold" />Secure checkout</li>
             </ul>

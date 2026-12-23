@@ -27,13 +27,14 @@ function config() {
   return { secretKey, webhookSecret, ready: !!(secretKey && webhookSecret) };
 }
 
-async function call<T>(path: string, init: { method: "GET" | "POST"; form?: Record<string, string> }): Promise<T> {
+async function call<T>(path: string, init: { method: "GET" | "POST"; form?: Record<string, string>; idempotencyKey?: string }): Promise<T> {
   const c = config();
   const res = await fetch(`https://api.stripe.com${path}`, {
     method: init.method,
     headers: {
       authorization: `Bearer ${c.secretKey ?? ""}`,
       ...(init.form ? { "content-type": "application/x-www-form-urlencoded" } : {}),
+      ...(init.idempotencyKey ? { "idempotency-key": init.idempotencyKey } : {}),
     },
     body: init.form ? new URLSearchParams(init.form).toString() : undefined,
     signal: AbortSignal.timeout(15_000),
@@ -63,14 +64,17 @@ function stateOf(s: Session): GatewayPaymentState["state"] {
 /** Verify Stripe-Signature header (t=…,v1=…) over the raw body, 5-minute tolerance. */
 export function verifyStripeSignature(rawBody: string, header: string | null, secret: string, nowMs = Date.now()): boolean {
   if (!header) return false;
-  const parts = Object.fromEntries(header.split(",").map((p) => p.split("=", 2) as [string, string]));
-  const t = Number(parts.t);
-  const v1 = parts.v1;
-  if (!Number.isFinite(t) || !v1 || !/^[0-9a-f]+$/i.test(v1)) return false;
+  // Stripe may send several v1 signatures during secret rotation: accept if ANY matches.
+  const pairs = header.split(",").map((p) => p.split("=", 2) as [string, string]);
+  const t = Number(pairs.find(([k]) => k === "t")?.[1]);
+  const v1s = pairs.filter(([k, v]) => k === "v1" && /^[0-9a-f]+$/i.test(v ?? "")).map(([, v]) => v);
+  if (!Number.isFinite(t) || v1s.length === 0) return false;
   if (Math.abs(nowMs / 1000 - t) > 300) return false;
   const expected = createHmac("sha256", secret).update(`${t}.${rawBody}`, "utf8").digest();
-  const received = Buffer.from(v1.toLowerCase(), "hex");
-  return expected.length === received.length && timingSafeEqual(expected, received);
+  return v1s.some((v1) => {
+    const received = Buffer.from(v1.toLowerCase(), "hex");
+    return expected.length === received.length && timingSafeEqual(expected, received);
+  });
 }
 
 export const stripe: PaymentProvider = {
@@ -116,6 +120,7 @@ export const stripe: PaymentProvider = {
       state: stateOf(s),
       amountMinor: typeof s.amount_total === "number" ? s.amount_total : null,
       currency: s.currency ? s.currency.toUpperCase() : null,
+      providerChargeRef: s.payment_intent ?? null,
     };
   },
 
@@ -123,9 +128,23 @@ export const stripe: PaymentProvider = {
     const c = config();
     if (!c.webhookSecret) return null;
     if (!verifyStripeSignature(rawBody, headers.get("stripe-signature"), c.webhookSecret)) return null;
-    const e = JSON.parse(rawBody) as { id?: string; type?: string; data?: { object?: Session & { amount?: number; amount_refunded?: number } } };
+    type Obj = Session & {
+      amount?: number;
+      amount_refunded?: number;
+      charge?: string | { id?: string } | null; // dispute objects
+      reason?: string; // dispute reason
+    };
+    const e = JSON.parse(rawBody) as { id?: string; type?: string; data?: { object?: Obj } };
     if (!e.id || !e.type) return null;
-    const obj = (e.data?.object ?? {}) as Session & { amount?: number; amount_refunded?: number };
+    const obj = (e.data?.object ?? {}) as Obj;
+    // Ids by event shape: checkout.session.* -> session id (+ PaymentIntent);
+    // charge.refunded -> charge id + payment_intent; charge.dispute.* ->
+    // dispute id + charge + payment_intent. Our payment row stores the
+    // session id as providerRef and the PaymentIntent as providerChargeRef,
+    // so expose every candidate for matching.
+    const paymentIntentId = typeof obj.payment_intent === "string" ? obj.payment_intent : null;
+    const chargeId = typeof obj.charge === "string" ? obj.charge : (obj.charge?.id ?? (e.type.startsWith("charge.") && !e.type.startsWith("charge.dispute") ? (obj.id ?? null) : null));
+    const disputeId = e.type.startsWith("charge.dispute") ? (obj.id ?? null) : null;
     const outcome: WebhookEvent["outcome"] =
       e.type === "checkout.session.completed" || e.type === "checkout.session.async_payment_succeeded"
         ? "succeeded"
@@ -133,19 +152,42 @@ export const stripe: PaymentProvider = {
           ? "failed"
           : e.type === "charge.refunded"
             ? "refunded"
-            : "other";
+            : e.type === "charge.dispute.created" || e.type === "charge.dispute.updated" || e.type === "charge.dispute.closed"
+              ? "disputed"
+              : "other";
+    const candidates = [...new Set([obj.id, paymentIntentId, chargeId].filter((x): x is string => !!x))];
     return {
       eventId: e.id,
       type: e.type,
-      providerRef: obj.id ?? null,
+      // For charge/dispute events the session id is absent: prefer the
+      // PaymentIntent (our providerChargeRef) over the charge/dispute id.
+      providerRef: outcome === "refunded" || outcome === "disputed" ? (paymentIntentId ?? chargeId ?? obj.id ?? null) : (obj.id ?? null),
+      providerRefCandidates: candidates,
       outcome,
-      amountMinor: typeof obj.amount_total === "number" ? obj.amount_total : typeof obj.amount === "number" ? obj.amount : null,
+      amountMinor:
+        outcome === "refunded" && typeof obj.amount_refunded === "number"
+          ? obj.amount_refunded // cumulative refunded on the charge
+          : typeof obj.amount_total === "number"
+            ? obj.amount_total
+            : typeof obj.amount === "number"
+              ? obj.amount
+              : null,
       currency: obj.currency ? obj.currency.toUpperCase() : null,
-      summary: { status: obj.status ?? null, paymentStatus: obj.payment_status ?? null, amount: obj.amount_total ?? obj.amount ?? null, currency: obj.currency ?? null },
+      summary: {
+        status: obj.status ?? null,
+        paymentStatus: obj.payment_status ?? null,
+        amount: obj.amount_total ?? obj.amount ?? null,
+        amountRefunded: obj.amount_refunded ?? null,
+        currency: obj.currency ?? null,
+        chargeId,
+        paymentIntentId,
+        disputeId,
+        disputeReason: disputeId ? (obj.reason ?? null) : null,
+      },
     };
   },
 
-  async refund(providerRef, amountMinor) {
+  async refund(providerRef, amountMinor, idempotencyKey) {
     if (!providerRef) return { ok: false, ref: null };
     try {
       // providerRef is the Checkout Session id; refunds need its PaymentIntent.
@@ -154,6 +196,7 @@ export const stripe: PaymentProvider = {
       const r = await call<{ id: string; status?: string }>("/v1/refunds", {
         method: "POST",
         form: { payment_intent: s.payment_intent, amount: String(amountMinor) },
+        idempotencyKey,
       });
       return { ok: r.status === "succeeded" || r.status === "pending", ref: r.id };
     } catch (e) {

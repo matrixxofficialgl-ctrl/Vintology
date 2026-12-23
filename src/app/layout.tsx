@@ -1,4 +1,3 @@
-import { appUrl } from "@/lib/app-url";
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
 import { Toaster } from "sonner";
@@ -11,13 +10,14 @@ const display = Newsreader({ subsets: ["latin"], weight: ["400", "500"], style: 
 const sans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-plex-sans", display: "swap" });
 const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-plex-mono", display: "swap" });
 
-const APP_URL = appUrl();
+const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
 
 export const metadata: Metadata = {
   metadataBase: new URL(APP_URL),
   title: { default: "Vintology — Discover. Bargain. Buy. Sell.", template: "%s · Vintology" },
   description: "Vintology is a premium marketplace to discover, bargain, buy and sell — new and pre-loved products, classifieds, trusted stores and local services.",
   applicationName: "Vintology",
+  appleWebApp: { capable: true, title: "Vintology", statusBarStyle: "black-translucent" },
   // Static file in /public (served by the CDN without running the Worker). As
   // app/icon.png it was a Worker route costing ~170 ms CPU per request (AUD-04).
   icons: { icon: [{ url: "/icon.png", type: "image/png", sizes: "512x512" }], apple: [{ url: "/icon.png", sizes: "512x512" }] },

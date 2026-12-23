@@ -1,11 +1,10 @@
-import { appUrl } from "@/lib/app-url";
 import type { MetadataRoute } from "next";
 import { connection } from "next/server";
 import { db } from "@/server/db";
 import { PUBLIC_LISTING_WHERE } from "@/server/services/listing-shapes";
 
-const APP_URL = appUrl();
-const STATIC = ["", "/search", "/categories", "/classifieds", "/services", "/deals", "/bargain", "/stores", "/sell", "/about", "/contact", "/help", "/seller-centre", "/buyer-protection", "/trust", "/seller-guidelines", "/returns-policy", "/shipping-policy", "/terms", "/privacy", "/cookie-policy"];
+const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
+const STATIC = ["", "/search", "/categories", "/classifieds", "/services", "/deals", "/bargain", "/stores", "/sell", "/about", "/contact", "/help", "/seller-centre", "/buyer-protection", "/trust", "/seller-guidelines", "/returns-policy", "/shipping-policy", "/terms", "/privacy", "/cookie-policy", "/download"];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (process.env.VT_ENV === "staging") return [];

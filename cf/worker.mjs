@@ -12,7 +12,7 @@ globalThis.__VT_PRISMA_QC_WASM = queryCompiler;
 // 'unsafe-inline', so injected inline scripts can't run. Next.js reads the nonce
 // from the request's CSP header and puts it on every script it renders.
 // Pages must render per request for this (no prerendered HTML: see not-found.tsx).
-const FORM_TARGETS = "https://getsafepay.com https://sandbox.api.getsafepay.com"; // hosted checkout redirects
+const FORM_TARGETS = "https://getsafepay.com https://sandbox.api.getsafepay.com https://checkout.stripe.com"; // hosted checkout redirects
 
 // Google sign-in (Firebase Auth popup): only when FIREBASE_AUTH_DOMAIN is set.
 // The popup helper loads Google's gapi script, frames the Firebase auth

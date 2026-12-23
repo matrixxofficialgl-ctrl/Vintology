@@ -7,6 +7,7 @@ import { UserMenu } from "./user-menu";
 import { adminHomeFor } from "@/components/admin/nav";
 import { MobileMenu } from "./mobile-menu";
 import { FashionMenu } from "./fashion-menu";
+import { CurrencySwitcher } from "./currency-switcher";
 import { getActor } from "@/server/auth/session";
 import { cartCount } from "@/server/services/cart";
 import { unreadCounts } from "@/server/services/notifications";
@@ -83,7 +84,8 @@ export function Header() {
           <p>
             <span className="text-gold-2">Discover. Bargain. Buy. Sell.</span> — Make an offer on thousands of items.
           </p>
-          <div className="flex gap-5">
+          <div className="flex items-center gap-5">
+            <CurrencySwitcher />
             <Link href="/sell" className="hover:text-paper">Sell on Vintology</Link>
             <Link href="/help" className="hover:text-paper">Help Centre</Link>
             <Link href="/buyer-protection" className="hover:text-paper">Buyer Protection</Link>

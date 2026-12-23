@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { safepay } from "./safepay";
+import { stripe } from "./stripe";
 
 /**
  * Payment gateway abstraction. Checkout talks only to this interface; concrete
@@ -55,6 +56,8 @@ export interface PaymentProvider {
   description: string;
   /** true when funds are only collected later (COD / bank transfer) */
   deferred: boolean;
+  /** currencies this provider can charge; undefined = any (deferred methods) */
+  currencies?: string[];
   createPayment(input: PaymentIntentInput): Promise<PaymentIntentResult>;
   refund(providerRef: string | null, amountMinor: number): Promise<{ ok: boolean; ref: string | null }>;
   /** hosted gateways: the buyer is redirected to the provider to pay */
@@ -131,6 +134,7 @@ export function registerPaymentProvider(p: PaymentProvider) {
   registry.set(p.key, p);
 }
 registerPaymentProvider(safepay);
+registerPaymentProvider(stripe);
 registerPaymentProvider(cod);
 registerPaymentProvider(bankTransfer);
 // Sandbox card: local development and explicitly-marked staging only. There is
@@ -168,6 +172,14 @@ export function hostedProviderKeys() {
   return [...registry.values()].filter((p) => p.hosted).map((p) => p.key);
 }
 
-export function availablePaymentMethods() {
-  return [...registry.values()].filter(usable).map(({ key, label, description, hosted }) => ({ key, label, description, hosted: !!hosted }));
+/** Methods usable for an order currency: PKR -> Safepay, USD/CAD/GBP -> Stripe; deferred methods always. */
+export function availablePaymentMethods(currency?: string) {
+  return [...registry.values()]
+    .filter(usable)
+    .filter((p) => !currency || !p.currencies || p.currencies.includes(currency))
+    .map(({ key, label, description, hosted }) => ({ key, label, description, hosted: !!hosted }));
+}
+
+export function providerSupportsCurrency(p: PaymentProvider, currency: string) {
+  return !p.currencies || p.currencies.includes(currency);
 }

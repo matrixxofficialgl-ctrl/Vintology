@@ -84,6 +84,7 @@ export const safepay: PaymentProvider = {
   deferred: false,
   hosted: true,
   checkoutHosts: SAFEPAY_CHECKOUT_HOSTS,
+  currencies: ["PKR"],
   isAvailable: () => config().ready,
 
   async createPayment(i) {

@@ -85,6 +85,7 @@ export function ListingForm({
       categoryId: v.categoryId,
       brandId: v.brandId || null,
       condition: isService ? "NEW" : v.condition,
+      currency: v.currency,
       price: v.price,
       salePrice: nn(v.salePrice),
       city: v.city || undefined,
@@ -231,7 +232,15 @@ export function ListingForm({
         <section className="card space-y-5 p-6">
           <h2 className="text-2xl font-semibold">{sections[2].title}</h2>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={isService ? "Price (Rs)" : "Price (Rs)"} error={err("price")}>
+            <Field label="Currency" error={err("currency")} hint="Buyers are charged in this currency.">
+              <select className={input} value={v.currency} onChange={(e) => set("currency", e.target.value)}>
+                <option value="PKR">PKR — Pakistani Rupee</option>
+                <option value="USD">USD — US Dollar</option>
+                <option value="CAD">CAD — Canadian Dollar</option>
+                <option value="GBP">GBP — British Pound</option>
+              </select>
+            </Field>
+            <Field label={`Price (${v.currency})`} error={err("price")}>
               <input className={input} inputMode="decimal" value={v.price} onChange={(e) => set("price", e.target.value)} placeholder="12,000" />
             </Field>
             {!isClassified && (

@@ -8,9 +8,11 @@
  * (ap-southeast-2) staging stack; deploying creates fresh staging resources
  * in Singapore and does not migrate the old ones.
  *
- * Production (vintology.shop) is NEVER deployed from this config: the
- * "production" stage is refused below. A production AWS deploy needs its own
- * reviewed config (live Safepay, real domain/SSL, no sandbox payments).
+ * Stages: any non-production stage is staging (sandbox payments, sandbox
+ * card). The "production" stage is the reviewed live config: it requires
+ * the explicit stage name AND VT_CONFIRM_PRODUCTION=1, uses live payment
+ * secrets, the vintology.shop domain, and no sandbox anything.
+ * Deploy order: staging first, QA, then production (docs/DEPLOY-AWS-STRIPE.md).
  *
  * Resources provisioned:
  *   - S3 bucket (public)  listing/media uploads, served by public URL
@@ -48,10 +50,11 @@ export default $config({
     };
   },
   async run() {
-    if ($app.stage === "production") {
+    const isProduction = $app.stage === "production";
+    if (isProduction && process.env.VT_CONFIRM_PRODUCTION !== "1") {
       throw new Error(
-        "sst.config.ts is staging-only (sandbox payments, staging secrets). " +
-          "Create a separate reviewed production config before deploying to AWS production.",
+        "Refusing production deploy: set VT_CONFIRM_PRODUCTION=1 explicitly " +
+          "(and deploy staging + QA first). See docs/DEPLOY-AWS-STRIPE.md.",
       );
     }
 
@@ -78,14 +81,24 @@ export default $config({
     // ---- Next.js application via OpenNext ----
     const site = new sst.aws.Nextjs("Vintology", {
       path: ".",
+      // Production domain + www redirect. DNS stays on Cloudflare (proxied
+      // CNAME to the CloudFront domain, Full (Strict)); ACM validation
+      // records are added in Cloudflare — see docs/DEPLOY-AWS-STRIPE.md.
+      // NOTE: verify SST domain/dns behaviour on first production deploy.
+      ...(isProduction
+        ? { domain: { name: "vintology.shop", redirects: ["www.vintology.shop"] } }
+        : {}),
       buildCommand: "npm run build",
       link: [uploads, privateUploads],
       environment: {
         // Runtime selectors — tell db.ts, storage.ts, mail.ts which adapters
         // to use, and mark this deploy as staging (enables sandbox card).
         VT_RUNTIME: "aws",
-        VT_ENV: "staging",
-        APP_URL: process.env.VT_APP_URL ?? $interpolate`https://${$app.stage}.vintology-staging.example.com`,
+        // Staging marker enables the sandbox card; production must never set it.
+        ...(isProduction ? {} : { VT_ENV: "staging" }),
+        APP_URL: isProduction
+          ? "https://vintology.shop"
+          : (process.env.VT_APP_URL ?? $interpolate`https://${$app.stage}.vintology-staging.example.com`),
 
         // Database: Neon staging branch (set via sst secret)
         DATABASE_URL: new sst.Secret("DatabaseUrl").value,
@@ -114,11 +127,16 @@ export default $config({
         // Cloudflare Web Analytics (public token)
         NEXT_PUBLIC_CF_ANALYTICS_TOKEN: new sst.Secret("CfAnalyticsToken").value,
 
-        // Safepay sandbox (staging only; production config must use live)
-        SAFEPAY_ENV: "sandbox",
+        // Safepay: sandbox on staging, live in production (PKR orders)
+        SAFEPAY_ENV: isProduction ? "production" : "sandbox",
         SAFEPAY_API_KEY: new sst.Secret("SafepayApiKey").value,
         SAFEPAY_SECRET_KEY: new sst.Secret("SafepaySecretKey").value,
         SAFEPAY_WEBHOOK_SECRET: new sst.Secret("SafepayWebhookSecret").value,
+
+        // Stripe hosted checkout (USD/CAD/GBP; test keys on staging).
+        // Webhook: https://vintology.shop/api/payments/webhook/stripe
+        STRIPE_SECRET_KEY: new sst.Secret("StripeSecretKey").value,
+        STRIPE_WEBHOOK_SECRET: new sst.Secret("StripeWebhookSecret").value,
 
         // Bank transfer stays hidden until receiving details are configured.
         BANK_TRANSFER_DETAILS: process.env.BANK_TRANSFER_DETAILS ?? "",
@@ -126,6 +144,31 @@ export default $config({
       transform: {
         server: {
           tags: { Project: "vintology", Stage: $app.stage },
+        },
+      },
+    });
+
+    // Scheduled maintenance (offer expiry, order auto-complete, payment
+    // reconciliation, unpaid-order release) — replaces the Cloudflare cron.
+    new sst.aws.Cron("Jobs", {
+      schedule: "rate(5 minutes)",
+      job: {
+        handler: "src/server/jobs-handler.handler",
+        link: [uploads, privateUploads],
+        environment: {
+          VT_RUNTIME: "aws",
+          DATABASE_URL: new sst.Secret("DatabaseUrl").value,
+          UPLOADS_BUCKET: uploads.name,
+          PRIVATE_UPLOADS_BUCKET: privateUploads.name,
+          UPLOADS_REGION: REGION,
+          SES_FROM: "no-reply@vintology.shop",
+          SES_REGION: REGION,
+          SAFEPAY_ENV: isProduction ? "production" : "sandbox",
+          SAFEPAY_API_KEY: new sst.Secret("SafepayApiKey").value,
+          SAFEPAY_SECRET_KEY: new sst.Secret("SafepaySecretKey").value,
+          SAFEPAY_WEBHOOK_SECRET: new sst.Secret("SafepayWebhookSecret").value,
+          STRIPE_SECRET_KEY: new sst.Secret("StripeSecretKey").value,
+          STRIPE_WEBHOOK_SECRET: new sst.Secret("StripeWebhookSecret").value,
         },
       },
     });

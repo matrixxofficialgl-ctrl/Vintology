@@ -19,6 +19,7 @@ export const PAGES: Record<string, ContentPage> = {
     title: "Contact us",
     description: "We're here to help buyers and sellers.",
     sections: [
+      { h: "Official email", p: ["Email us at support@vintology.shop — our official support address. We reply within two business days."] },
       { h: "Signed-in customers", p: ["The fastest way to reach us is a support request from your account (Account → Support). It keeps your order details attached so we can help quickly."] },
       { h: "Problems with an order", p: ["Open the order from Account → Orders. From there you can message the seller, request a return or open a dispute. Disputes are reviewed by our team within two business days."] },
       { h: "Business & partnerships", p: ["For partnership, press or bulk-seller enquiries, send a support request with the topic “Other” and our partnerships team will follow up."] },

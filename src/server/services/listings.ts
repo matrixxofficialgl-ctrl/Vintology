@@ -92,6 +92,7 @@ function listingData(input: ListingInput) {
     categoryId: input.categoryId,
     brandId: input.brandId || null,
     condition: input.kind === "SERVICE" ? "NEW" : input.condition,
+    currency: input.currency,
     price: fromMinor(input.price),
     salePrice: input.salePrice === null ? null : fromMinor(input.salePrice),
     city: input.city || null,

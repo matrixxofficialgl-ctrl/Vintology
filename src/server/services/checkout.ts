@@ -7,7 +7,7 @@ import { AppError, conflict, invalid } from "@/server/errors";
 import { rateLimit } from "@/server/rate-limit";
 import { fromMinor, toMinor } from "@/lib/money";
 import { DELIVERY_METHODS, type DeliveryMethod } from "@/domain/pricing";
-import { paymentProvider } from "@/server/payments";
+import { paymentProvider, providerSupportsCurrency } from "@/server/payments";
 import { HOSTED_PAYMENT_WINDOW_MIN, startHostedPayment } from "./payments";
 import { recordEvent } from "./analytics";
 import { priceCart } from "./cart";
@@ -82,6 +82,7 @@ export async function placeOrder(actor: Actor, raw: unknown) {
   const placed = await db.$transaction(
     async (tx) => {
       const cart = await priceCart(tx, actor.userId, input.delivery);
+      if (!providerSupportsCurrency(provider, cart.currency)) throw invalid(`That payment method cannot charge ${cart.currency}. Choose another method.`);
       const lines = cart.groups.flatMap((g) => g.lines);
       if (lines.length === 0) throw invalid("Your cart is empty.");
       if (cart.hasIssues) throw invalid("Some items in your cart need attention. Review your cart and try again.");
@@ -115,6 +116,7 @@ export async function placeOrder(actor: Actor, raw: unknown) {
           discountTotal: fromMinor(cart.discountMinor),
           taxTotal: fromMinor(cart.taxMinor),
           grandTotal: fromMinor(cart.grandTotalMinor),
+          currency: cart.currency,
           shippingAddress: shipping as Prisma.InputJsonValue,
           billingAddress: billing as Prisma.InputJsonValue,
           paymentMethod: provider.key,

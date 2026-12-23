@@ -125,7 +125,7 @@ export const stripe: PaymentProvider = {
     if (!verifyStripeSignature(rawBody, headers.get("stripe-signature"), c.webhookSecret)) return null;
     const e = JSON.parse(rawBody) as { id?: string; type?: string; data?: { object?: Session & { amount?: number; amount_refunded?: number } } };
     if (!e.id || !e.type) return null;
-    const obj: Session & { amount?: number; amount_refunded?: number } = e.data?.object ?? {};
+    const obj = (e.data?.object ?? {}) as Session & { amount?: number; amount_refunded?: number };
     const outcome: WebhookEvent["outcome"] =
       e.type === "checkout.session.completed" || e.type === "checkout.session.async_payment_succeeded"
         ? "succeeded"

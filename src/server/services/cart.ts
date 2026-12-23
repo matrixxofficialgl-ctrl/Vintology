@@ -136,6 +136,7 @@ export interface PricedLine {
   variantOptions: unknown;
   imageUrl: string | null;
   quantity: number;
+  currency: string;
   unitMinor: number;
   listUnitMinor: number;
   lineMinor: number;
@@ -200,6 +201,7 @@ export async function priceCart(tx: DbOrTx, userId: string, deliveryByVendor: Re
       variantOptions: it.variant.options,
       imageUrl: l.images[0]?.url ?? null,
       quantity: it.quantity,
+      currency: l.currency,
       unitMinor: unit,
       listUnitMinor: listUnit,
       lineMinor: unit * it.quantity,
@@ -212,6 +214,9 @@ export async function priceCart(tx: DbOrTx, userId: string, deliveryByVendor: Re
   });
 
   const active = lines.filter((l) => !l.savedForLater);
+  // One order = one currency (charged as listed; no silent conversion).
+  const cartCurrency = active.find((l) => !l.issue)?.currency ?? "PKR";
+  for (const l of active) if (!l.issue && l.currency !== cartCurrency) l.issue = `Priced in ${l.currency} — check out ${cartCurrency} items separately.`;
   const purchasable = active.filter((l) => !l.issue);
   const vendorIds = [...new Set(active.map((l) => l.vendorId))];
   const stores = new Map(items.map((i) => [i.variant.listing.vendorId, i.variant.listing.vendor.store]));
@@ -240,6 +245,7 @@ export async function priceCart(tx: DbOrTx, userId: string, deliveryByVendor: Re
   return {
     ...totals,
     cartId: cart.id,
+    currency: cartCurrency,
     couponCodes: cart.couponCodes,
     appliedCoupons: coupons.map((c) => c.code),
     groups,

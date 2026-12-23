@@ -8,6 +8,7 @@ export type ListingFormValue = {
   categoryId: string;
   brandId: string;
   condition: (typeof CONDITIONS)[number];
+  currency: string;
   price: string;
   salePrice: string;
   city: string;
@@ -29,6 +30,7 @@ export function emptyListing(kind: ListingFormValue["kind"], city = ""): Listing
     categoryId: "",
     brandId: "",
     condition: kind === "CLASSIFIED" ? "USED" : "NEW",
+    currency: "PKR",
     price: "",
     salePrice: "",
     city,

@@ -17,6 +17,7 @@ export function Footer() {
         <div>
           <Logo dark size={44} />
           <p className="mt-4 max-w-xs text-sm leading-6">Discover. Bargain. Buy. Sell. A premium marketplace for new and pre-loved goods, trusted stores and local services.</p>
+        <p className="mt-3 text-sm">Official email: <a href="mailto:support@vintology.shop" className="text-gold-2 hover:underline">support@vintology.shop</a></p>
         </div>
         {COLS.map((c) => (
           <div key={c.title}>

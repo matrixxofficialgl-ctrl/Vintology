@@ -35,7 +35,7 @@ const csp = [
   ].join(""),
   "frame-ancestors 'none'",
   "base-uri 'self'",
-  "form-action 'self' https://getsafepay.com https://sandbox.api.getsafepay.com",
+  "form-action 'self' https://getsafepay.com https://sandbox.api.getsafepay.com https://checkout.stripe.com",
   "object-src 'none'",
   // 'none' must stand alone; combining it with sources can block the frames.
   `frame-src ${[google ? `https://${firebaseAuthDomain}` : "", turnstile ? "https://challenges.cloudflare.com" : ""].filter(Boolean).join(" ") || "'none'"}`,

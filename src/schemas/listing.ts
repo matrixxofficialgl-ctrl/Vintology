@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 
 /** Major-unit money string/number from a form → validated integer minor units. */
 export const moneyInput = z
@@ -61,6 +62,7 @@ export const listingInput = z.object({
   categoryId: z.string().min(1, "Choose a category."),
   brandId: z.string().optional().nullable(),
   condition: z.enum(CONDITIONS).default("NEW"),
+  currency: z.enum(SUPPORTED_CURRENCIES).default("PKR"),
   price: moneyInput.refine((v) => v > 0, "Price must be greater than zero."),
   salePrice: optionalMoney,
   city: z.string().trim().max(60).optional(),

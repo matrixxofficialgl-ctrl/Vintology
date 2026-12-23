@@ -38,7 +38,7 @@ async function Content() {
         lines: g.lines.map((l) => ({ itemId: l.itemId, title: l.title, variantName: l.variantName, quantity: l.quantity, lineMinor: l.lineMinor })),
       }))}
       addresses={addresses.map((a) => ({ id: a.id, label: a.label, fullName: a.fullName, phone: a.phone, line1: a.line1, city: a.city, isDefault: a.isDefault }))}
-      methods={availablePaymentMethods()}
+      methods={availablePaymentMethods(cart.currency)}
       subtotalMinor={cart.subtotalMinor}
       discountMinor={cart.discountMinor}
       cities={CITIES}

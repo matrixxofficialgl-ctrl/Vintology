@@ -1,7 +1,8 @@
 import Link from "@/components/ui/link";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { formatMoney, type MoneyLike } from "@/lib/money";
+import type { MoneyLike } from "@/lib/money";
+import { DisplayPrice } from "./display-price";
 
 // ----------------------------------------------------------------- buttons
 
@@ -154,10 +155,10 @@ export function Price({ value, compareAt, currency = "PKR", className, size = "m
   const pct = hasCompare ? Math.round((1 - Number(String(value)) / Number(String(compareAt))) * 100) : 0;
   return (
     <span className={cn("inline-flex flex-wrap items-baseline gap-x-2", className)}>
-      <span className={cn("font-semibold tabular-nums text-ink", size === "sm" && "text-[15px]", size === "md" && "text-lg", size === "lg" && "font-display text-4xl")}>{formatMoney(value, currency)}</span>
+      <span className={cn("font-semibold tabular-nums text-ink", size === "sm" && "text-[15px]", size === "md" && "text-lg", size === "lg" && "font-display text-4xl")}><DisplayPrice value={String(value)} currency={currency} /></span>
       {hasCompare && (
         <>
-          <span className="text-[13px] tabular-nums text-ink-4 line-through">{formatMoney(compareAt!, currency)}</span>
+          <span className="text-[13px] tabular-nums text-ink-4 line-through"><DisplayPrice value={String(compareAt)} currency={currency} /></span>
           <span className="text-[12px] font-semibold text-danger">−{pct}%</span>
         </>
       )}

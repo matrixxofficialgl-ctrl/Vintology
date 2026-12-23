@@ -33,6 +33,7 @@ export function toFormValue(l: Awaited<ReturnType<typeof getOwnListing>>): Listi
     categoryId: l.categoryId,
     brandId: l.brandId ?? "",
     condition: l.condition,
+    currency: l.currency,
     price: m(l.price),
     salePrice: m(l.salePrice),
     city: l.city ?? "",

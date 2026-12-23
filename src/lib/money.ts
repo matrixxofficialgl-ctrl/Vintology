@@ -29,7 +29,7 @@ export function fromMinor(minor: number): string {
   return negative ? `-${s}` : s;
 }
 
-const SYMBOLS: Record<string, string> = { PKR: "Rs", USD: "$", GBP: "£", EUR: "€" };
+const SYMBOLS: Record<string, string> = { PKR: "Rs", USD: "$", CAD: "CA$", GBP: "£", EUR: "€" };
 
 /** Human formatting: "Rs 12,000" (decimals only when non-zero). */
 export function formatMoney(value: MoneyLike, currency = "PKR"): string {

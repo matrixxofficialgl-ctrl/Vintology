@@ -58,3 +58,4 @@ next-env.d.ts
 
 # Signed APK binary is hosted at deploy time, not in git (docs/ANDROID-APP.md)
 public/downloads/*.apk
+.neon

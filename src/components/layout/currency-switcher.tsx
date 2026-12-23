@@ -1,14 +1,17 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { DISPLAY_CURRENCY_COOKIE, SUPPORTED_CURRENCIES, isSupportedCurrency } from "@/lib/currencies";
 
 /** Display-currency picker. Display only — checkout charges the listing currency. */
 export function CurrencySwitcher() {
-  const [value, setValue] = useState("PKR");
-  useEffect(() => {
-    const m = document.cookie.match(new RegExp(`(?:^|; )${DISPLAY_CURRENCY_COOKIE}=([^;]*)`));
-    if (m && isSupportedCurrency(m[1])) setValue(m[1]);
-  }, []);
+  const value = useSyncExternalStore(
+    () => () => {},
+    () => {
+      const m = document.cookie.match(new RegExp(`(?:^|; )${DISPLAY_CURRENCY_COOKIE}=([^;]*)`));
+      return m && isSupportedCurrency(m[1]) ? m[1] : "PKR";
+    },
+    () => "PKR",
+  );
   return (
     <label className="flex items-center gap-1 text-[12px] text-paper/80">
       <span className="sr-only">Display currency</span>

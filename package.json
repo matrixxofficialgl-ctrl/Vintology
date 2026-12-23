@@ -61,7 +61,7 @@
         "sst": "^3.14.0",
         "tailwindcss": "4.3.3",
         "tsx": "^4.23.15",
-        "typescript": "^5",
+        "typescript": "^7",
         "vite-tsconfig-paths": "^6.1.1",
         "vitest": "^5.1.2",
         "wrangler": "^4.173.1"

@@ -19,7 +19,9 @@ import "server-only";
 export const PAYMENTS_DISABLED_MESSAGE =
   "Payments are temporarily unavailable while we carry out maintenance. Please try again shortly — no money has been taken.";
 
-export function paymentsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+export function paymentsEnabled(
+  env: { PAYMENTS_ENABLED?: string; NODE_ENV?: string; VT_ENV?: string } = process.env,
+): boolean {
   const flag = env.PAYMENTS_ENABLED?.trim().toLowerCase();
   if (flag === "true") return true;
   if (flag === "false") return false;

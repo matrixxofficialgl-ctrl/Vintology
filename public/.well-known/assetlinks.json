@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "shop.vintology.app",
+      "sha256_cert_fingerprints": [
+        "70:D2:54:FB:71:3B:CD:BA:E1:C4:A7:33:62:81:7E:27:79:E5:45:4B:A3:F0:89:1C:07:A8:C1:CB:2E:0E:F5:8C"
+      ]
+    }
+  }
+]

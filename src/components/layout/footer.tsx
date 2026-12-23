@@ -6,7 +6,7 @@ import { CALL_ICON, MESSAGE_ICON } from "./support-icons";
 const COLS = [
   { title: "Marketplace", links: [["Shop all", "/search"], ["Categories", "/categories"], ["Classifieds", "/classifieds"], ["Services", "/services"], ["Deals", "/deals"], ["Bargain zone", "/bargain"], ["Stores", "/stores"]] },
   { title: "Sell", links: [["Sell on Vintology", "/sell"], ["Seller Centre", "/seller-centre"], ["Seller Guidelines", "/seller-guidelines"], ["Become a service provider", "/register?intent=service"]] },
-  { title: "Help", links: [["Help Centre", "/help"], ["Buyer Protection", "/buyer-protection"], ["Vintology Trust", "/trust"], ["Returns Policy", "/returns-policy"], ["Shipping Policy", "/shipping-policy"], ["Contact", "/contact"]] },
+  { title: "Help", links: [["Help Centre", "/help"], ["Buyer Protection", "/buyer-protection"], ["Vintology Trust", "/trust"], ["Returns Policy", "/returns-policy"], ["Shipping Policy", "/shipping-policy"], ["Contact", "/contact"], ["Download Android App", "/download"]] },
   { title: "Vintology", links: [["About", "/about"], ["A message from our CEO", "/about#ceo-message"], ["Terms & Conditions", "/terms"], ["Privacy Policy", "/privacy"], ["Cookie Policy", "/cookie-policy"]] },
 ];
 

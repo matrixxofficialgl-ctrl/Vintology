@@ -118,7 +118,31 @@ function TrustStrip() {
 async function HomeSections() {
   await connection();
   await trackView("page_view");
-  const d = await getHomeData();
+  // Never replace the homepage with the error boundary if catalog data fails
+  // (e.g. Workers subrequest limits): render hero + trust strip + sell CTA.
+  const d = await getHomeData().catch((e) => {
+    console.error("[home] catalog data failed", e instanceof Error ? e.message : e);
+    return null;
+  });
+  if (!d) {
+    return (
+      <>
+        <TrustStrip />
+        <div className="container-vt py-12">
+          <section className="grid gap-5 overflow-hidden rounded-3xl border border-gold/30 bg-gold-wash p-8 sm:grid-cols-[1fr_auto] sm:items-center sm:p-10">
+            <div>
+              <h2 className="text-3xl font-semibold sm:text-4xl">Have something to sell?</h2>
+              <p className="mt-2 max-w-xl text-ink-3">List it in minutes. Choose a fixed price or let buyers make offers — you stay in control of your minimum.</p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <ButtonLink href="/sell/new" size="lg">Sell something</ButtonLink>
+              <ButtonLink href="/register?intent=vendor" variant="outline" size="lg">Open a store</ButtonLink>
+            </div>
+          </section>
+        </div>
+      </>
+    );
+  }
   return (
     <>
       <TrustStrip />

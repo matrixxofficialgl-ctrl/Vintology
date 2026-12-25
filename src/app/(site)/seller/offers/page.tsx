@@ -20,7 +20,7 @@ export default function SellerOffers({ searchParams }: { searchParams: Promise<{
           <>
             <PageHeader title="Offers" description="Negotiations on your listings. Your private thresholds are applied automatically." />
             <div className="mb-4 flex gap-1.5">
-              {(["open", "all"] as const).map((v) => <Link key={v} href={`/seller/offers?view=${v}`} className={cn("rounded-full px-3 py-1 text-[13px]", view === v ? "bg-ink text-paper" : "border border-line bg-white")}>{v === "open" ? "Open" : "All"}</Link>)}
+              {(["open", "all"] as const).map((v) => <Link key={v} href={`/seller/offers?view=${v}`} className={cn("tap inline-flex items-center justify-center rounded-full px-3 py-1 text-[13px]", view === v ? "bg-ink text-paper" : "border border-line bg-white")}>{v === "open" ? "Open" : "All"}</Link>)}
             </div>
             {rows.length === 0 ? (
               <EmptyState icon={<Handshake className="h-8 w-8" />} title="No offers" description="Turn on “Accept offers” on a listing to start receiving them." />

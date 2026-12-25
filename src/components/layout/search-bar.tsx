@@ -7,7 +7,7 @@ import { CATEGORY_TREE } from "@/domain/categories";
 import { cn } from "@/lib/utils";
 import { CITIES } from "@/domain/cities";
 
-type Props = { compact?: boolean; className?: string };
+type Props = { className?: string };
 type Initial = { q: string; category: string; city: string };
 const EMPTY: Initial = { q: "", category: "", city: "" };
 
@@ -29,7 +29,7 @@ function SearchBarLive(props: Props) {
   return <SearchForm key={params.toString()} {...props} initial={initial} />;
 }
 
-function SearchForm({ compact = false, className, initial }: Props & { initial: Initial }) {
+function SearchForm({ className, initial }: Props & { initial: Initial }) {
   const router = useRouter();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -51,16 +51,14 @@ function SearchForm({ compact = false, className, initial }: Props & { initial: 
     // hero is text-paper), and an input that inherits white text on a white field looks
     // dead — the cursor and typed characters are invisible (AUD-01).
     <form onSubmit={submit} role="search" className={cn("flex h-12 w-full items-stretch overflow-hidden rounded-full border border-line-2 bg-white text-ink shadow-sm focus-within:border-gold focus-within:ring-4 focus-within:ring-gold/15", className)}>
-      {!compact && (
-        <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)} className="hidden w-40 shrink-0 cursor-pointer border-r border-line bg-paper/60 px-4 text-sm text-ink-2 outline-none lg:block">
-          <option value="">All categories</option>
-          {CATEGORY_TREE.map((c) => (
-            <option key={c.slug} value={c.slug}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      )}
+      <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)} className="hidden w-40 shrink-0 cursor-pointer border-r border-line bg-paper/60 px-4 text-sm text-ink-2 outline-none lg:block">
+        <option value="">All categories</option>
+        {CATEGORY_TREE.map((c) => (
+          <option key={c.slug} value={c.slug}>
+            {c.name}
+          </option>
+        ))}
+      </select>
       <div className="flex min-w-0 flex-1 items-center">
         {/* The icon submits too, like the Search button (it is not a separate tab stop). */}
         <button type="submit" tabIndex={-1} aria-label="Search" className="grid h-full w-10 shrink-0 place-items-center pl-1.5 text-ink-4 hover:text-ink">
@@ -93,18 +91,16 @@ function SearchForm({ compact = false, className, initial }: Props & { initial: 
           </button>
         )}
       </div>
-      {!compact && (
-        <label className="hidden items-stretch gap-1.5 border-l border-line px-3 md:flex">
-          <MapPin className="h-4 w-4 self-center text-gold-ink" aria-hidden />
-          <select aria-label="Location" value={city} onChange={(e) => setCity(e.target.value)} className="h-full cursor-pointer bg-transparent text-sm text-ink-2 outline-none">
-            <option value="">All Pakistan</option>
-            {CITIES.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-        </label>
-      )}
-      <button type="submit" className="m-1 rounded-full bg-ink px-5 text-sm font-medium text-paper transition hover:bg-ink-2">
+      <label className="hidden items-stretch gap-1.5 border-l border-line px-3 md:flex">
+        <MapPin className="h-4 w-4 self-center text-gold-ink" aria-hidden />
+        <select aria-label="Location" value={city} onChange={(e) => setCity(e.target.value)} className="h-full cursor-pointer bg-transparent text-sm text-ink-2 outline-none">
+          <option value="">All Pakistan</option>
+          {CITIES.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+      </label>
+      <button type="submit" className="m-px shrink-0 rounded-full bg-ink px-5 text-sm font-medium text-paper transition hover:bg-ink-2">
         Search
       </button>
     </form>

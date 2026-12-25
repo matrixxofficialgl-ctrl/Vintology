@@ -25,7 +25,7 @@ export async function adminDashboard(actor: Actor, days = 30) {
   requirePermission(actor, "admin.dashboard");
   const since = new Date(Date.now() - days * 86_400_000);
   const [gmv, orders, customers, activeVendors, products, activeBargains, pendingVendors, pendingListings, refunds, disputes, pendingPayouts, totals, series] = await Promise.all([
-    db.order.aggregate({ where: { status: { notIn: ["CANCELLED"] } }, _sum: { grandTotal: true } }),
+    db.order.aggregate({ where: { currency: "PKR", status: { notIn: ["CANCELLED"] } }, _sum: { grandTotal: true } }),
     db.order.count(),
     db.user.count({ where: { deletedAt: null } }),
     db.vendor.count({ where: { status: "APPROVED", deletedAt: null } }),
@@ -40,7 +40,7 @@ export async function adminDashboard(actor: Actor, days = 30) {
     db.$queryRaw<{ d: string; gmv: string; orders: bigint }[]>`
       SELECT to_char(date_trunc('day', "placedAt"), 'YYYY-MM-DD') AS d,
              COALESCE(SUM("grandTotal"), 0)::text AS gmv, COUNT(*)::bigint AS orders
-      FROM orders WHERE "placedAt" >= ${since} AND status <> 'CANCELLED'
+      FROM orders WHERE "placedAt" >= ${since} AND status <> 'CANCELLED' AND currency = 'PKR'
       GROUP BY 1 ORDER BY 1`,
   ]);
   const byDay = new Map(series.map((r) => [r.d, r]));
@@ -264,9 +264,23 @@ export async function saveCategory(actor: Actor, input: { id?: string; name: str
   if (input.parentId && !parent) throw invalid("Parent category not found.");
   if (parent && parent.depth >= 2) throw invalid("Categories can be nested at most three levels deep.");
   if (input.id && input.parentId === input.id) throw invalid("A category can't be its own parent.");
+  // Moving a category moves everything under it: no loops, and nothing may end up deeper than three levels.
+  const below: string[][] = [];
+  if (input.id) {
+    const all = await db.category.findMany({ select: { id: true, parentId: true } });
+    for (let level = [input.id]; level.length && below.length < 5; ) {
+      level = all.filter((c) => c.parentId && level.includes(c.parentId)).map((c) => c.id);
+      if (level.length) below.push(level);
+    }
+    if (parent && below.flat().includes(parent.id)) throw invalid("A category can't be moved under one of its own subcategories.");
+    if (parent && parent.depth + 1 + below.length > 2) throw invalid("Categories can be nested at most three levels deep.");
+  }
   const data = { name, parentId: parent?.id ?? null, depth: parent ? parent.depth + 1 : 0, sortOrder: input.sortOrder ?? 0, isActive: input.isActive ?? true };
   const result = input.id
-    ? await db.category.update({ where: { id: input.id }, data })
+    ? (await db.$transaction([
+        db.category.update({ where: { id: input.id }, data }),
+        ...below.map((ids, i) => db.category.updateMany({ where: { id: { in: ids } }, data: { depth: data.depth + 1 + i } })),
+      ]))[0]
     : await db.category.create({ data: { ...data, slug: `${slugify(name)}${parent ? `-${parent.slug.split("-")[0]}` : ""}` } });
   await audit(db, { actorId: actor.userId, action: input.id ? "category.update" : "category.create", entityType: "category", entityId: result.id, after: data });
   return result;
@@ -299,8 +313,9 @@ export async function getSettings(actor: Actor) {
 
 export async function updateSetting(actor: Actor, key: string, value: Prisma.InputJsonValue) {
   requirePermission(actor, "settings.manage");
-  if (!(key in DEFAULT_SETTINGS)) throw invalid("Unknown setting.");
+  if (!Object.hasOwn(DEFAULT_SETTINGS, key)) throw invalid("Unknown setting.");
   if (typeof value !== typeof DEFAULT_SETTINGS[key]) throw invalid("Invalid value type.");
+  if (typeof value === "number" && !(Number.isInteger(value) && value >= 1 && value <= 720)) throw invalid("Enter a whole number from 1 to 720.");
   const before = await db.platformSetting.findUnique({ where: { key } });
   await db.platformSetting.upsert({ where: { key }, create: { key, value, updatedBy: actor.userId }, update: { value, updatedBy: actor.userId } });
   await audit(db, { actorId: actor.userId, action: "setting.update", entityType: "setting", entityId: key, before: before?.value, after: value });
@@ -362,13 +377,11 @@ export async function adminOffers(actor: Actor, statuses: string[]) {
   });
 }
 
-export async function staffTickets(actor: Actor) {
-  requirePermission(actor, "support.handle");
-  return db.supportTicket.findMany({ orderBy: [{ status: "asc" }, { updatedAt: "desc" }], take: 100, include: { user: { select: { name: true, email: true } }, messages: { orderBy: { createdAt: "asc" } } } });
-}
-
 export async function broadcast(actor: Actor, title: string, body: string) {
   requirePermission(actor, "marketing.manage");
+  title = title.trim();
+  body = body.trim();
+  if (title.length < 3 || body.length < 3) throw invalid("Write a title and a message first.");
   const users = await db.user.findMany({ where: { status: "ACTIVE", deletedAt: null }, select: { id: true } });
   await notifyUsers(db, users.map((u) => u.id), { category: "PROMOTION", title, body });
   await audit(db, { actorId: actor.userId, action: "notification.broadcast", entityType: "notification", entityId: "all", after: { title } });
@@ -415,20 +428,3 @@ export async function customerAccountStats(actor: Actor) {
 }
 
 // ------------------------------------------------------------------ tagged product stats
-
-export async function taggedProductStats(actor: Actor) {
-  requirePermission(actor, "admin.dashboard");
-  const tags = await db.tag.findMany({
-    where: { isActive: true },
-    orderBy: { sortOrder: "asc" },
-    select: {
-      id: true, name: true, slug: true, color: true,
-      _count: { select: { listings: { where: { listing: { status: "ACTIVE", deletedAt: null } } } } },
-    },
-  });
-  const taggedListings = await db.listing.count({
-    where: { status: "ACTIVE", deletedAt: null, tags: { some: {} } },
-  });
-  const totalActive = await db.listing.count({ where: { status: "ACTIVE", deletedAt: null } });
-  return { tags: tags.map((t) => ({ ...t, activeListings: t._count.listings })), taggedListings, totalActive };
-}

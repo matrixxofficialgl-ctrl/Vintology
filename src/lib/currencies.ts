@@ -9,22 +9,8 @@
 export const SUPPORTED_CURRENCIES = ["PKR", "USD", "CAD", "GBP"] as const;
 export type SupportedCurrency = (typeof SUPPORTED_CURRENCIES)[number];
 
-export const CURRENCY_LABEL: Record<SupportedCurrency, string> = {
-  PKR: "PKR — Pakistani Rupee",
-  USD: "USD — US Dollar",
-  CAD: "CAD — Canadian Dollar",
-  GBP: "GBP — British Pound",
-};
-
 export function isSupportedCurrency(v: string | null | undefined): v is SupportedCurrency {
   return !!v && (SUPPORTED_CURRENCIES as readonly string[]).includes(v);
-}
-
-/** Which hosted gateway charges a currency. PKR stays on Safepay (Stripe CA cannot settle PKR). */
-export function gatewayForCurrency(currency: string): "safepay" | "stripe" | null {
-  if (currency === "PKR") return "safepay";
-  if (currency === "USD" || currency === "CAD" || currency === "GBP") return "stripe";
-  return null;
 }
 
 const FALLBACK_RATES_PER_USD: Record<SupportedCurrency, number> = {

@@ -69,7 +69,7 @@ export default function OrderDetail({ params }: { params: Promise<{ id: string }
                       );
                     })}
                   </ul>
-                  <div className="grid gap-6 border-t border-line p-5 md:grid-cols-[1fr_auto]">
+                  <div className="grid grid-cols-1 gap-6 border-t border-line p-5 md:grid-cols-[1fr_auto]">
                     <ol className="space-y-2 text-sm">
                       {vo.history.map((h) => (
                         <li key={h.id} className="flex gap-3">
@@ -96,7 +96,7 @@ export default function OrderDetail({ params }: { params: Promise<{ id: string }
                 </section>
               );
             })}
-            <div className="grid gap-6 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               <div className="card p-5 text-sm">
                 <h2 className="mb-2 text-xl font-semibold">Delivery address</h2>
                 <p className="text-ink-3">{addr.fullName}<br />{addr.line1}{addr.line2 ? `, ${addr.line2}` : ""}<br />{addr.city}{addr.postalCode ? ` ${addr.postalCode}` : ""}<br />{addr.phone}</p>

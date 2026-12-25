@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
-import { openTicket } from "@/server/services/engagement";
+import { openTicket } from "@/server/services/support";
 import { requestPayout, updatePayoutStatus } from "@/server/services/payouts";
 import { checkoutPayload, makeListing, makeUser, makeVendor, resetDb } from "../support/factories";
 import { addToCart } from "@/server/services/cart";
@@ -26,7 +26,7 @@ describe("support auto-acknowledgement", () => {
   it("adds a labelled automated first response and notifies buyer + staff", async () => {
     const staff = await makeUser(["admin"]);
     const buyer = await makeUser();
-    const ticket = await openTicket(buyer, "Where is my parcel?", "ORDERS", "It has been a week and nothing arrived yet.");
+    const ticket = await openTicket(buyer, "Where is my parcel?", "Order", "It has been a week and nothing arrived yet.");
     const msgs = await db.supportMessage.findMany({ where: { ticketId: ticket.id }, orderBy: { createdAt: "asc" } });
     expect(msgs).toHaveLength(2);
     expect(msgs[1].isStaff).toBe(true);

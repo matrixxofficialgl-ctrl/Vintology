@@ -76,19 +76,6 @@ export async function createTag(actor: Actor, input: z.infer<typeof tagInput>) {
   return tag;
 }
 
-export async function updateTag(actor: Actor, tagId: string, input: Partial<z.infer<typeof tagInput>> & { isActive?: boolean }) {
-  requirePermission(actor, "category.manage");
-  const tag = await db.tag.findUnique({ where: { id: tagId } });
-  if (!tag) throw notFound("Tag");
-  if (input.slug && input.slug !== tag.slug) {
-    const conflict2 = await db.tag.findUnique({ where: { slug: input.slug }, select: { id: true } });
-    if (conflict2) throw conflict("A tag with this slug already exists.");
-  }
-  const updated = await db.tag.update({ where: { id: tagId }, data: input });
-  await audit(db, { actorId: actor.userId, action: "tag.update", entityType: "tag", entityId: tagId, before: tag, after: input });
-  return updated;
-}
-
 /**
  * Delete a tag. The join table uses CASCADE, so all ListingTag rows are removed
  * automatically. Throws if any listing is currently tagged — force must be set.
@@ -122,62 +109,4 @@ export async function assignTags(actor: Actor, listingId: string, tagIds: string
   await audit(db, { actorId: actor.userId, action: "tag.assign", entityType: "listing", entityId: listingId, after: { tagIds } });
 }
 
-/** Remove specific tags from a listing. */
-export async function removeTags(actor: Actor, listingId: string, tagIds: string[]) {
-  requirePermission(actor, "listing.moderate");
-  if (tagIds.length === 0) throw invalid("Provide at least one tag.");
-  await db.listingTag.deleteMany({ where: { listingId, tagId: { in: tagIds } } });
-  await audit(db, { actorId: actor.userId, action: "tag.remove", entityType: "listing", entityId: listingId, after: { tagIds } });
-}
-
-/** Replace all tags on a listing atomically. */
-export async function setListingTags(actor: Actor, listingId: string, tagIds: string[]) {
-  requirePermission(actor, "listing.moderate");
-  const listing = await db.listing.findUnique({ where: { id: listingId }, select: { id: true } });
-  if (!listing) throw notFound("Listing");
-  if (tagIds.length > 0) {
-    const tags = await db.tag.findMany({ where: { id: { in: tagIds }, isActive: true }, select: { id: true } });
-    if (tags.length !== tagIds.length) throw invalid("One or more tag IDs are invalid or inactive.");
-  }
-  await db.$transaction(async (tx) => {
-    await tx.listingTag.deleteMany({ where: { listingId } });
-    if (tagIds.length > 0) {
-      await tx.listingTag.createMany({ data: tagIds.map((tagId) => ({ listingId, tagId, assignedById: actor.userId })) });
-    }
-    await audit(tx, { actorId: actor.userId, action: "tag.set", entityType: "listing", entityId: listingId, after: { tagIds } });
-  });
-}
-
 // ------------------------------------------------------------------ search / filter
-
-/**
- * Listings filtered by tag slug (public, paginated).
- * Returns the tag metadata + a page of listings.
- */
-export async function getListingsByTag(slug: string, page = 1, perPage = 24) {
-  const tag = await db.tag.findUnique({
-    where: { slug, isActive: true },
-    select: { id: true, name: true, slug: true, color: true, description: true },
-  });
-  if (!tag) throw notFound("Tag");
-  const skip = (page - 1) * perPage;
-  const [total, listings] = await Promise.all([
-    db.listingTag.count({ where: { tagId: tag.id, listing: { status: "ACTIVE", deletedAt: null } } }),
-    db.listingTag.findMany({
-      where: { tagId: tag.id, listing: { status: "ACTIVE", deletedAt: null } },
-      orderBy: { assignedAt: "desc" },
-      skip,
-      take: perPage,
-      select: {
-        listing: {
-          select: {
-            id: true, slug: true, title: true, price: true, salePrice: true, currency: true,
-            images: { take: 1, orderBy: { sortOrder: "asc" }, select: { url: true, alt: true } },
-            vendor: { select: { store: { select: { name: true, slug: true } } } },
-          },
-        },
-      },
-    }),
-  ]);
-  return { tag, listings: listings.map((l) => l.listing), total, page, perPage, pages: Math.ceil(total / perPage) };
-}

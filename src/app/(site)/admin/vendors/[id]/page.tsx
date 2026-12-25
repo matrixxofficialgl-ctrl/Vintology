@@ -21,7 +21,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
         return (
           <div className="space-y-6">
             <PageHeader eyebrow={<Link href="/admin/vendors" className="hover:underline">← Vendors</Link>} title={v.store?.name ?? "Vendor"} actions={<VerifiedBadge status={v.verificationStatus} />} description="Viewing this page is recorded in the audit log." />
-            <Card className="grid gap-4 p-6 text-sm sm:grid-cols-2">
+            <Card className="grid grid-cols-1 gap-4 p-6 text-sm sm:grid-cols-2">
               <p><span className="text-ink-4">Owner</span><br />{v.owner.name} · {v.owner.email}{v.owner.phone ? ` · ${v.owner.phone}` : ""}</p>
               <p><span className="text-ink-4">Type / status</span><br />{v.type.toLowerCase()} · {v.status.toLowerCase()}</p>
               <p><span className="text-ink-4">Legal name</span><br />{v.legalName ?? "—"}</p>

@@ -96,12 +96,6 @@ export const ROLES: Record<RoleKey, { name: string; isStaff: boolean; permission
   super_admin: { name: "Super Admin", isStaff: true, permissions: Object.keys(PERMISSIONS) as PermissionKey[] },
 };
 
-export function permissionsForRoles(roles: string[]): Set<PermissionKey> {
-  const set = new Set<PermissionKey>();
-  for (const r of roles) for (const p of ROLES[r as RoleKey]?.permissions ?? []) set.add(p);
-  return set;
-}
-
 /** Permissions that may be given to staff roles (buyer/seller ones come with marketplace accounts). */
 const NON_STAFF = new Set<PermissionKey>([...BUYER, ...SELLER_CORE, "listing.manage_own", "classified.post", "service.manage_own", "vendor.coupons"]);
 export const STAFF_PERMISSION_KEYS = (Object.keys(PERMISSIONS) as PermissionKey[]).filter((p) => !NON_STAFF.has(p));

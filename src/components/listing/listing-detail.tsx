@@ -124,7 +124,7 @@ export async function ListingDetail({ params, kind }: { params: Promise<{ slug: 
         ))}
       </nav>
 
-      <div className="grid gap-10 lg:grid-cols-[1.1fr_1fr]">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.1fr_1fr]">
         <Gallery images={l.images} title={l.title} />
 
         <div className="space-y-6">
@@ -197,7 +197,7 @@ export async function ListingDetail({ params, kind }: { params: Promise<{ slug: 
           )}
 
           {!isService && (
-            <ul className="grid gap-3 rounded-2xl bg-paper-2 p-4 text-[13px] text-ink-2 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-3 rounded-2xl bg-paper-2 p-4 text-[13px] text-ink-2 sm:grid-cols-2">
               <li className="flex gap-2"><Truck className="h-4 w-4 shrink-0 text-gold" />{l.deliveryOptions.includes("DELIVERY") ? "Home delivery available" : "Collection only"}{l.deliveryOptions.includes("COLLECTION") && l.deliveryOptions.includes("DELIVERY") ? " · Collection available" : ""}</li>
               <li className="flex gap-2"><ShieldCheck className="h-4 w-4 shrink-0 text-gold" />Buyer protection: seller earnings are released after your order completes</li>
               <li className="flex gap-2"><RotateCcw className="h-4 w-4 shrink-0 text-gold" />{l.returnPolicy ?? "Returns per seller policy"}</li>
@@ -207,7 +207,7 @@ export async function ListingDetail({ params, kind }: { params: Promise<{ slug: 
         </div>
       </div>
 
-      <div className="mt-14 grid gap-10 lg:grid-cols-[1.6fr_1fr]">
+      <div className="mt-14 grid grid-cols-1 gap-10 lg:grid-cols-[1.6fr_1fr]">
         <section>
           <h2 className="mb-4 text-3xl font-semibold">Description</h2>
           <div className="prose-vt whitespace-pre-line text-[15px] leading-7 text-ink-2">{l.description}</div>
@@ -235,7 +235,7 @@ export async function ListingDetail({ params, kind }: { params: Promise<{ slug: 
         {reviews.length === 0 ? (
           <p className="text-sm text-ink-3">No reviews yet. Reviews can only be written by verified buyers after delivery.</p>
         ) : (
-          <ul className="grid gap-4 md:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {reviews.map((r) => (
               <li key={r.id} className="card p-5">
                 <div className="flex items-center justify-between gap-2">

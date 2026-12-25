@@ -2,12 +2,18 @@ import "server-only";
 import { db, type Tx } from "@/server/db";
 import { assertVendorMember, type Actor } from "@/server/auth/actor";
 import { AppError, forbidden, invalid, notFound } from "@/server/errors";
-import { aggregateOrderStatus, canTransition, canTransitionWithPayment, ORDER_STATUS_LABEL, RESTOCK_ON_CANCEL, type OrderActor, type OrderStatus } from "@/domain/order-state";
+import { aggregateOrderStatus, canTransition, canTransitionWithPayment, manualTransitions, ORDER_STATUS_LABEL, RESTOCK_ON_CANCEL, type OrderActor, type OrderStatus } from "@/domain/order-state";
 import { fromMinor, toMinor } from "@/lib/money";
 import { registeredProvider } from "@/server/payments";
 import { recordRefund, recordSale, releaseEarnings } from "./ledger";
 import { notifyUsers, notifyVendor } from "./notifications";
 import { audit } from "./audit";
+
+/**
+ * Transactions that call a payment gateway: the gateway may take 15 s, and
+ * Prisma's default 5 s limit would roll back after the money had moved.
+ */
+const GATEWAY_TX = { timeout: 30_000 } as const;
 
 interface TransitionMeta {
   actorId: string | null;
@@ -137,15 +143,24 @@ export async function transitionInternal(tx: Tx, vendorOrderId: string, to: Orde
     if (!vo.completedAt) await tx.vendor.update({ where: { id: vo.vendorId }, data: { salesCount: { increment: 1 } } });
     if (!vo.completedAt) for (const it of vo.items) await tx.listing.update({ where: { id: it.listingId }, data: { salesCount: { increment: it.quantity } } });
   }
+  // Whatever a partial refund left pending belongs to the seller; REFUNDED is final, so release it now.
+  if (to === "REFUNDED") await releaseEarnings(tx, vo.id);
+  if (from === "RETURN_REQUESTED" && to === "COMPLETED") await tx.returnRequest.updateMany({ where: { orderItem: { vendorOrderId: vo.id }, status: "REQUESTED" }, data: { status: "REJECTED" } });
   if (to === "RETURNED") {
     // goods back with the seller → restock and open a refund request for admin approval
-    for (const it of vo.items) {
+    const requests = await tx.returnRequest.findMany({ where: { orderItem: { vendorOrderId: vo.id }, status: "REQUESTED" }, select: { id: true, orderItemId: true } });
+    const returnedIds = new Set(requests.map((r) => r.orderItemId));
+    const returned = returnedIds.size ? vo.items.filter((it) => returnedIds.has(it.id)) : vo.items; // no item named: the whole order came back
+    for (const it of returned) {
       await tx.listingVariant.update({ where: { id: it.variantId }, data: { stock: { increment: it.quantity } } });
       await tx.inventoryMovement.create({ data: { variantId: it.variantId, delta: it.quantity, reason: "RETURN", refType: "vendor_order", refId: vo.id, actorId: meta.actorId } });
+      // Paused, not live: the seller checks the item's condition before selling it again.
+      await tx.listing.updateMany({ where: { id: it.listingId, status: { in: ["OUT_OF_STOCK", "SOLD"] } }, data: { status: "PAUSED" } });
     }
+    await tx.returnRequest.updateMany({ where: { id: { in: requests.map((r) => r.id) } }, data: { status: "RECEIVED" } });
     await tx.vendorOrder.update({ where: { id: vo.id }, data: { status: "REFUND_REQUESTED" } });
     await tx.orderStatusHistory.create({ data: { vendorOrderId: vo.id, fromStatus: "RETURNED", toStatus: "REFUND_REQUESTED", actorRole: "SYSTEM", note: "Refund requested automatically after return" } });
-    await tx.refund.create({ data: { vendorOrderId: vo.id, amount: vo.total, reason: "Item returned" } });
+    await tx.refund.create({ data: { vendorOrderId: vo.id, amount: fromMinor(returnedAmountMinor(vo, returned)), reason: "Item returned" } });
   }
 
   // aggregate status on the parent order
@@ -161,11 +176,20 @@ export async function transitionInternal(tx: Tx, vendorOrderId: string, to: Orde
   }
 }
 
+/** What returned items cost the buyer: their share of the goods after discounts. Shipping comes back only when everything does. */
+function returnedAmountMinor(vo: { total: { toString(): string }; shipping: { toString(): string }; subtotal: { toString(): string }; items: { lineTotal: { toString(): string } }[] }, returned: { lineTotal: { toString(): string } }[]) {
+  const total = toMinor(vo.total);
+  const subtotal = toMinor(vo.subtotal);
+  if (returned.length === vo.items.length || subtotal <= 0) return total;
+  const goods = Math.max(0, total - toMinor(vo.shipping));
+  return Math.max(1, Math.round((goods * returned.reduce((s, it) => s + toMinor(it.lineTotal), 0)) / subtotal));
+}
+
 /** Work out which role the actor holds on this vendor order (or reject). */
-async function roleOnVendorOrder(actor: Actor, voId: string): Promise<{ role: OrderActor; vo: { id: string; vendorId: string; orderId: string; buyerId: string; status: OrderStatus } }> {
-  const vo = await db.vendorOrder.findUnique({ where: { id: voId }, select: { id: true, vendorId: true, orderId: true, status: true, order: { select: { buyerId: true } } } });
+async function roleOnVendorOrder(actor: Actor, voId: string): Promise<{ role: OrderActor; vo: { id: string; vendorId: string; orderId: string; buyerId: string; status: OrderStatus; paymentMethod: string } }> {
+  const vo = await db.vendorOrder.findUnique({ where: { id: voId }, select: { id: true, vendorId: true, orderId: true, status: true, order: { select: { buyerId: true, paymentMethod: true } } } });
   if (!vo) throw notFound("Order");
-  const flat = { id: vo.id, vendorId: vo.vendorId, orderId: vo.orderId, buyerId: vo.order.buyerId, status: vo.status as OrderStatus };
+  const flat = { id: vo.id, vendorId: vo.vendorId, orderId: vo.orderId, buyerId: vo.order.buyerId, status: vo.status as OrderStatus, paymentMethod: vo.order.paymentMethod };
   if (actor.permissions.has("order.manage_all")) return { role: "ADMIN", vo: flat };
   if (vo.order.buyerId === actor.userId) return { role: "BUYER", vo: flat };
   if (actor.vendorIds.includes(vo.vendorId) && actor.permissions.has("vendor.orders")) return { role: "SELLER", vo: flat };
@@ -173,7 +197,10 @@ async function roleOnVendorOrder(actor: Actor, voId: string): Promise<{ role: Or
 }
 
 export async function transitionVendorOrder(actor: Actor, voId: string, to: OrderStatus, opts: { note?: string; trackingNumber?: string; carrier?: string } = {}) {
-  const { role } = await roleOnVendorOrder(actor, voId);
+  const { role, vo: current } = await roleOnVendorOrder(actor, voId);
+  if (canTransitionWithPayment(current.status, to, role, current.paymentMethod) && !manualTransitions(current.status, role, current.paymentMethod).includes(to)) {
+    throw invalid("Disputes and refunds have their own steps. Use the dispute or refund page for this order.");
+  }
   if (to === "SHIPPED" && role === "SELLER" && !opts.trackingNumber?.trim()) {
     const vo = await db.vendorOrder.findUniqueOrThrow({ where: { id: voId }, select: { deliveryMethod: true } });
     if (vo.deliveryMethod !== "COLLECTION") throw invalid("Add a tracking number before marking as shipped.");
@@ -181,7 +208,7 @@ export async function transitionVendorOrder(actor: Actor, voId: string, to: Orde
   await db.$transaction(async (tx) => {
     await transitionInternal(tx, voId, to, { actorId: actor.userId, actorRole: role, ...opts });
     if (role === "ADMIN") await audit(tx, { actorId: actor.userId, action: "order.transition", entityType: "vendor_order", entityId: voId, after: { to, note: opts.note } });
-  });
+  }, GATEWAY_TX);
 }
 
 // ---------------------------------------------------------------- queries
@@ -288,6 +315,8 @@ export async function decideRefund(actor: Actor, refundId: string, approve: bool
     if (!approve) {
       await tx.refund.update({ where: { id: refundId }, data: { status: "REJECTED", decidedById: actor.userId, decidedAt: new Date() } });
       await audit(tx, { actorId: actor.userId, action: "refund.reject", entityType: "refund", entityId: refundId });
+      // Without this the order stays in "Refund requested" and the seller's money stays pending for good.
+      if (refund.vendorOrder.status === "REFUND_REQUESTED") await transitionInternal(tx, refund.vendorOrderId, "COMPLETED", { actorId: actor.userId, actorRole: "SYSTEM", note: "Refund declined after review" });
       return;
     }
     const remaining = max - (await processedRefundMinor(tx, refund.vendorOrderId));
@@ -300,7 +329,7 @@ export async function decideRefund(actor: Actor, refundId: string, approve: bool
     await recordRefund(tx, refundId, actor.userId);
     if (refund.vendorOrder.status === "REFUND_REQUESTED") await transitionInternal(tx, refund.vendorOrderId, "REFUNDED", { actorId: actor.userId, actorRole: "ADMIN", note: "Refund processed" });
     await audit(tx, { actorId: actor.userId, action: "refund.approve", entityType: "refund", entityId: refundId, before, after: { status: "PROCESSED", amount: fromMinor(amount), providerRef: gw.providerRef, manual: gw.manual } });
-  });
+  }, GATEWAY_TX);
 }
 
 /** Admin: resolve a dispute by refunding the buyer or releasing funds to the seller. */
@@ -322,17 +351,17 @@ export async function resolveDispute(actor: Actor, disputeId: string, outcome: "
       await recordRefund(tx, refund.id, actor.userId);
       await transitionInternal(tx, d.vendorOrderId, "REFUNDED", { actorId: actor.userId, actorRole: "ADMIN", note: `Dispute resolved: ${resolution}` });
     } else {
-      // Release: return to the pre-dispute status. Only disputes opened at
-      // DELIVERED/COMPLETED (or legacy rows without previousStatus) complete
-      // the order; a pre-delivery dispute must not release earnings.
+      // Release: a dispute opened before delivery returns to where it was and
+      // must not release earnings. Anything later (delivered, completed, a
+      // contested return, or legacy rows without previousStatus) completes.
       const prev = d.previousStatus as OrderStatus | null;
-      const target: OrderStatus = prev && prev !== "COMPLETED" && prev !== "DELIVERED" ? prev : "COMPLETED";
+      const target: OrderStatus = prev && ["PAID", "CONFIRMED", "PROCESSING", "READY_TO_SHIP", "SHIPPED"].includes(prev) ? prev : "COMPLETED";
       await transitionInternal(tx, d.vendorOrderId, target, { actorId: actor.userId, actorRole: "ADMIN", note: `Dispute resolved: ${resolution}` });
     }
     await tx.dispute.update({ where: { id: disputeId }, data: { status: "RESOLVED", resolution, refundAmount: resolvedRefundMinor !== null ? fromMinor(resolvedRefundMinor) : null, assignedAdminId: actor.userId, resolvedAt: new Date() } });
     await tx.disputeMessage.create({ data: { disputeId, authorId: actor.userId, kind: "STATUS_CHANGE", body: `Resolved (${outcome}): ${resolution}` } });
     await audit(tx, { actorId: actor.userId, action: "dispute.resolve", entityType: "dispute", entityId: disputeId, after: { outcome, resolution, refundMinor } });
-  });
+  }, GATEWAY_TX);
 }
 
 /** Background job: complete orders delivered more than `days` ago (buyer protection window). */

@@ -36,6 +36,7 @@ export const ADMIN_NAV: AdminSection[] = [
       { href: "/admin/trust", label: "Trust & reputation", permission: "reputation.manage" },
       { href: "/admin/support", label: "Support", permission: "support.handle" },
       { href: "/admin/assistant", label: "AI assistant", permission: "settings.manage" },
+      { href: "/admin/connectors", label: "Connectors", permission: "settings.manage" },
       { href: "/admin/broadcast", label: "Broadcast", permission: "marketing.manage" },
       { href: "/admin/settings", label: "Settings", permission: "settings.manage" },
       { href: "/admin/staff", label: "Staff & roles", permission: "role.manage" },

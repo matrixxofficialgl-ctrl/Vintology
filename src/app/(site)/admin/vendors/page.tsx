@@ -25,8 +25,8 @@ export default function Page({ searchParams }: { searchParams: Promise<{ status?
           <>
             <PageHeader title="Vendors" />
             <div className="mb-4 flex flex-wrap gap-1.5">
-              <Link href="/admin/vendors" className={cn("inline-flex min-h-9 items-center rounded-full px-3 text-[13px]", !status ? "bg-ink text-paper" : "border border-line bg-white")}>All</Link>
-              {STATUSES.map((t) => <Link key={t} href={`/admin/vendors?status=${t}`} className={cn("inline-flex min-h-9 items-center rounded-full px-3 text-[13px]", status === t ? "bg-ink text-paper" : "border border-line bg-white")}>{t.toLowerCase()}</Link>)}
+              <Link href="/admin/vendors" className={cn("tap inline-flex items-center py-2 justify-center rounded-full px-3 text-[13px]", !status ? "bg-ink text-paper" : "border border-line bg-white")}>All</Link>
+              {STATUSES.map((t) => <Link key={t} href={`/admin/vendors?status=${t}`} className={cn("tap inline-flex items-center py-2 justify-center rounded-full px-3 text-[13px]", status === t ? "bg-ink text-paper" : "border border-line bg-white")}>{t.toLowerCase()}</Link>)}
             </div>
             <Table>
               <thead><tr><Th>Store</Th><Th>Owner</Th><Th>Type</Th><Th>Status</Th><Th>Verification</Th><Th className="text-right">Listings / orders</Th><Th /></tr></thead>

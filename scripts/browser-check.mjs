@@ -12,7 +12,7 @@
  *     --chrome <path>                 Chrome/Edge executable (auto-detected on Windows)
  *     --viewports [w,w,...]           responsive pass (docs/RESPONSIVE.md): check every page at
  *                                     each width (default 320,375,768,1280,1920,2560) for
- *                                     horizontal overflow and, below 768px, small touch targets
+ *                                     horizontal overflow and, below 1024px, small touch targets
  *
  * Exit code 1 if any page has a CSP violation, an uncaught error, failed to
  * hydrate, has an accessibility error, or (with --viewports) overflows horizontally
@@ -164,7 +164,7 @@ const LAYOUT = `(() => {
     const top = culprits.filter((el) => !culprits.some((o) => o !== el && o.contains(el))).slice(0, 3);
     errors.push("horizontal overflow: page is " + document.documentElement.scrollWidth + "px wide in a " + vw + "px viewport" + (top.length ? "; widest: " + top.map(desc).join(" | ") : ""));
   }
-  if (vw < 768) {
+  if (vw < 1024) {
     // WCAG 2.2 SC 2.5.8 (AA): a target is fine if it is at least 24x24, OR if a 24px-diameter
     // circle centred on it doesn't intersect another target or another undersized target's circle.
     const targets = [];
@@ -185,11 +185,11 @@ const LAYOUT = `(() => {
       if (t.under) {
         const crowded = targets.some((o) => o !== t && !o.el.contains(t.el) && !t.el.contains(o.el) && (distToRect(t.cx, t.cy, o.r) < 12 || (o.under && Math.hypot(t.cx - o.cx, t.cy - o.cy) < 24)));
         if (crowded) tiny.push(desc(t.el) + " (" + Math.round(t.r.width) + "×" + Math.round(t.r.height) + ")");
-      } else if (t.r.width < 44 || t.r.height < 44) small.push(t.el);
+      } else if (t.r.width < 44 || t.r.height < 44) small.push(t);
     }
     for (const t of tiny.slice(0, 5)) errors.push("touch target under 24px with no spacing: " + t);
     if (tiny.length > 5) errors.push("…and " + (tiny.length - 5) + " more crowded targets under 24px");
-    if (small.length) warnings.push(small.length + " touch target(s) between 24 and 44px");
+    if (small.length) warnings.push(small.length + " touch target(s) between 24 and 44px: " + small.slice(0, 6).map(({ el, r }) => { return Math.round(r.width) + "×" + Math.round(r.height) + " " + (el.getAttribute("aria-label") || el.textContent.trim() || el.name || el.tagName).slice(0, 30); }).join(" | "));
   }
   return { errors, warnings };
 })()`;

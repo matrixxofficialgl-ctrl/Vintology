@@ -17,10 +17,10 @@ export function UserMenu({ name, notifications, hasStore, adminHref }: { name: s
     return () => { document.removeEventListener("click", close); document.removeEventListener("keydown", esc); };
   }, []);
   const initials = name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
-  const item = "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-ink-2 hover:bg-paper-2 hover:text-ink";
+  const item = "tap flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-ink-2 hover:bg-paper-2 hover:text-ink";
   return (
-    <div ref={ref} className="relative ml-1">
-      <button ref={btnRef} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="true" aria-label={notifications ? `Account menu, ${notifications} unread notifications` : "Account menu"} className="relative flex items-center gap-1.5 rounded-full p-1 pr-2 hover:bg-paper-2">
+    <div ref={ref} className="relative sm:ml-1">
+      <button ref={btnRef} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="true" aria-label={notifications ? `Account menu, ${notifications} unread notifications` : "Account menu"} className="relative flex items-center justify-center gap-1.5 rounded-full p-1 sm:pr-2 hover:bg-paper-2">
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ink font-display text-sm font-semibold text-gold-2">{initials}</span>
         <ChevronDown className="hidden h-4 w-4 text-ink-3 sm:block" />
         {notifications > 0 && <span className="absolute left-6 top-0 h-2.5 w-2.5 rounded-full border-2 border-paper bg-danger" />}

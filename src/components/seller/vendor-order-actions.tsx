@@ -1,4 +1,4 @@
-import { paymentAwareTransitions, ORDER_STATUS_LABEL, type OrderStatus, type OrderActor } from "@/domain/order-state";
+import { manualTransitions, ORDER_STATUS_LABEL, type OrderStatus, type OrderActor } from "@/domain/order-state";
 import { vendorOrderAction } from "@/app/actions/seller";
 import { adminOrderAction } from "@/app/actions/admin";
 import { ActionButton } from "@/components/ui/action-button";
@@ -20,8 +20,13 @@ const VERB: Partial<Record<OrderStatus, string>> = {
 /** Transition buttons for a vendor order, driven by the shared state machine. */
 export function VendorOrderActions({ id, status, deliveryMethod, paymentMethod, as = "SELLER" }: { id: string; status: OrderStatus; deliveryMethod: string; paymentMethod: string; as?: OrderActor }) {
   const action = as === "ADMIN" ? adminOrderAction : vendorOrderAction;
-  const next = paymentAwareTransitions(status, as, paymentMethod).filter((s) => s !== "DISPUTED");
-  if (!next.length) return <p className="text-sm text-ink-4">No actions available.</p>;
+  const next = manualTransitions(status, as, paymentMethod);
+  if (!next.length)
+    return (
+      <p className="text-sm text-ink-3">
+        {status === "DISPUTED" ? "This order is in dispute. Its status changes when the dispute is resolved." : status === "REFUND_REQUESTED" ? "Waiting for a decision on the refund." : "No actions available."}
+      </p>
+    );
   return (
     <div className="space-y-3">
       {next.map((to) =>

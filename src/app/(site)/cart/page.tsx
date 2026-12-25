@@ -39,7 +39,7 @@ async function Cart() {
       />
     );
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_360px]">
       <div className="space-y-6">
         {cart.groups.map((g) => (
           <section key={g.vendorId} className="card overflow-hidden">

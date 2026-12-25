@@ -40,7 +40,7 @@ export default function ListingsPage({ searchParams }: { searchParams: Promise<{
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
                 {TABS.map((t) => (
-                  <Link key={t} href={t ? `/seller/listings?status=${t}` : "/seller/listings"} className={cn("shrink-0 rounded-full px-3 py-1 text-[13px]", status === t ? "bg-ink text-paper" : "border border-line bg-white")}>
+                  <Link key={t} href={t ? `/seller/listings?status=${t}` : "/seller/listings"} className={cn("tap inline-flex shrink-0 items-center justify-center rounded-full px-3 py-1 text-[13px]", status === t ? "bg-ink text-paper" : "border border-line bg-white")}>
                     {t ? t.replace(/_/g, " ").toLowerCase() : "all"}
                   </Link>
                 ))}

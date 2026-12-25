@@ -85,12 +85,12 @@ async function Content({ params, searchParams }: Props) {
         {categories.length > 0 && (
           <div className="no-scrollbar flex gap-2 overflow-x-auto">
             {categories.map((c) => (
-              <Link key={c.slug} href={`/store/${store.slug}?category=${c.slug}`} className="shrink-0 rounded-full border border-line bg-white px-4 py-1.5 text-sm hover:border-gold">{c.name}</Link>
+              <Link key={c.slug} href={`/store/${store.slug}?category=${c.slug}`} className="tap inline-flex shrink-0 items-center rounded-full border border-line bg-white px-4 py-1.5 text-sm hover:border-gold">{c.name}</Link>
             ))}
           </div>
         )}
         <BrowseResults raw={await searchParams} preset={{ store: store.slug }} basePath={`/store/${store.slug}`} />
-        <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr]">
           <section>
             <h2 className="mb-4 text-2xl font-semibold">Customer reviews</h2>
             {reviews.length === 0 ? (

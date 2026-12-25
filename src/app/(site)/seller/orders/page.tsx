@@ -24,8 +24,8 @@ export default function SellerOrders({ searchParams }: { searchParams: Promise<{
           <>
             <PageHeader title="Orders" />
             <div className="no-scrollbar mb-4 flex gap-1.5 overflow-x-auto">
-              <Link href="/seller/orders" className={cn("shrink-0 rounded-full px-3 py-1 text-[13px]", !status ? "bg-ink text-paper" : "border border-line bg-white")}>All</Link>
-              {TABS.map((t) => <Link key={t} href={`/seller/orders?status=${t}`} className={cn("shrink-0 rounded-full px-3 py-1 text-[13px]", status === t ? "bg-ink text-paper" : "border border-line bg-white")}>{ORDER_STATUS_LABEL[t]}</Link>)}
+              <Link href="/seller/orders" className={cn("tap inline-flex shrink-0 items-center justify-center rounded-full px-3 py-1 text-[13px]", !status ? "bg-ink text-paper" : "border border-line bg-white")}>All</Link>
+              {TABS.map((t) => <Link key={t} href={`/seller/orders?status=${t}`} className={cn("tap inline-flex shrink-0 items-center justify-center rounded-full px-3 py-1 text-[13px]", status === t ? "bg-ink text-paper" : "border border-line bg-white")}>{ORDER_STATUS_LABEL[t]}</Link>)}
             </div>
             {rows.length === 0 ? (
               <EmptyState icon={<Package className="h-8 w-8" />} title="No orders" />

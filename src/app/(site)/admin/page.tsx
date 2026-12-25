@@ -38,7 +38,7 @@ export default function AdminHome() {
               <Link href="/admin/finance"><StatCard label="Refund requests" value={d.refunds} tone={d.refunds ? "warning" : undefined} /></Link>
               <Link href="/admin/disputes"><StatCard label="Open disputes" value={d.disputes} tone={d.disputes ? "danger" : undefined} /></Link>
             </div>
-            <div className="grid gap-6 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
               <Card className="p-5">
                 <h2 className="text-lg font-semibold">GMV per day</h2>
                 <p className="mb-3 text-[13px] text-ink-4">Order totals excluding cancellations (Rs)</p>
@@ -50,7 +50,7 @@ export default function AdminHome() {
                 <ColumnChart data={d.series.map((s) => ({ label: short(s.date), value: s.orders }))} valueLabel="Orders" valueFormat="count" ariaLabel="Daily orders, last 30 days" />
               </Card>
             </div>
-            <div className="grid gap-6 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
               <Card className="p-5">
                 <h2 className="text-lg font-semibold">Visitors per day</h2>
                 <p className="mb-3 text-[13px] text-ink-4">Unique visitors, counted without cookies (bots and prefetches excluded)</p>

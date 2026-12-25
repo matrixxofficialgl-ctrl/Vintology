@@ -142,7 +142,7 @@ export function ListingForm({
           <Field label="Title" error={err("title")} hint="Be specific: brand, model, size, colour.">
             <input className={input} value={v.title} maxLength={120} onChange={(e) => set("title", e.target.value)} placeholder={isService ? "e.g. Bespoke wedding sherwani tailoring" : "e.g. Vintage Seiko 5 automatic, 1978"} />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Category" error={err("categoryId")}>
               <select className={input} value={v.categoryId} onChange={(e) => set("categoryId", e.target.value)}>
                 <option value="">Choose a category</option>
@@ -231,7 +231,7 @@ export function ListingForm({
       {show(2) && (
         <section className="card space-y-5 p-6">
           <h2 className="text-2xl font-semibold">{sections[2].title}</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Currency" error={err("currency")} hint="Buyers are charged in this currency.">
               <select className={input} value={v.currency} onChange={(e) => set("currency", e.target.value)}>
                 <option value="PKR">PKR — Pakistani Rupee</option>
@@ -340,7 +340,7 @@ export function ListingForm({
               <h2 className="flex items-center gap-2 text-2xl font-semibold"><Handshake className="h-6 w-6 text-gold" /> Accept offers</h2>
               <p className="text-sm text-ink-3">Let buyers propose a price. You control every rule below.</p>
             </div>
-            <label className="relative inline-flex cursor-pointer items-center">
+            <label className="tap relative inline-flex shrink-0 cursor-pointer items-center">
               <input type="checkbox" className="peer sr-only" checked={v.bargain.enabled} onChange={(e) => set("bargain", { ...v.bargain, enabled: e.target.checked })} aria-label="Enable offers" />
               <span className="h-7 w-12 rounded-full bg-line-2 transition peer-checked:bg-gold" />
               <span className="absolute left-1 h-5 w-5 rounded-full bg-white shadow transition peer-checked:translate-x-5" />
@@ -351,7 +351,7 @@ export function ListingForm({
               <p className="flex gap-2 rounded-xl bg-info-wash p-3 text-[13px] text-info">
                 <Info className="h-4 w-4 shrink-0" /> These thresholds are private. Buyers never see your minimum or automatic rules.
               </p>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Field label="Minimum acceptable (Rs)" error={err("bargain.minAcceptable")} hint="Lowest price you'd consider.">
                   <input className={input} inputMode="decimal" value={v.bargain.minAcceptable} onChange={(e) => set("bargain", { ...v.bargain, minAcceptable: e.target.value })} />
                 </Field>

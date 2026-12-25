@@ -34,7 +34,7 @@ export default function SellerHome({ searchParams }: { searchParams: Promise<{ w
               <StatCard label="Rating" value={d.rating.count ? `${d.rating.avg.toFixed(1)} ★` : "—"} hint={`${d.rating.count} reviews · ${d.refunds} refunds`} />
             </div>
             <TrustPanel title="Your store's reputation" detail={trust} scopeNote="Earned from this store's completed orders, reviews, verification and dispute record only." />
-            <div className="grid gap-6 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
               <Card className="p-5">
                 <h2 className="text-lg font-semibold">Revenue per day</h2>
                 <p className="mb-3 text-[13px] text-ink-4">Order totals, excluding cancelled orders (Rs)</p>

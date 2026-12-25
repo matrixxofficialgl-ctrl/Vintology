@@ -260,8 +260,6 @@ export async function priceCart(tx: DbOrTx, userId: string, deliveryByVendor: Re
   };
 }
 
-export type PricedCart = Awaited<ReturnType<typeof priceCart>>;
-
 export async function cartCount(userId: string) {
   const r = await db.cartItem.aggregate({ where: { cart: { userId }, savedForLater: false }, _sum: { quantity: true } });
   return r._sum.quantity ?? 0;

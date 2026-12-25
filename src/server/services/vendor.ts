@@ -3,7 +3,10 @@ import { db } from "@/server/db";
 import { assertVendorMember, type Actor } from "@/server/auth/actor";
 import { invalid } from "@/server/errors";
 import { toMinor } from "@/lib/money";
+import { isMediaUrl } from "@/lib/media-url";
+import { audit } from "./audit";
 import { vendorBalances } from "./ledger";
+import { notifyVendor } from "./notifications";
 import type { Prisma } from "@/generated/prisma/client";
 
 /** Seller control centre statistics — strictly scoped to the given vendor. */
@@ -64,19 +67,26 @@ export async function updateStoreSettings(
   if (input.payoutIbanLast4 && !/^\d{4}$/.test(input.payoutIbanLast4)) throw invalid("Enter the last 4 digits of your account only.");
   const payoutMethod: Prisma.InputJsonValue | undefined =
     input.payoutBank && input.payoutTitle ? { type: "bank", bankName: input.payoutBank.slice(0, 60), accountTitle: input.payoutTitle.slice(0, 80), last4: input.payoutIbanLast4 ?? "" } : undefined;
-  const okUrl = (u?: string) => (u && (u.startsWith("/uploads/") || u.startsWith("/demo/")) ? u : undefined);
-  await db.$transaction([
-    db.store.update({
+  const okUrl = (u?: string) => (u && isMediaUrl(u) ? u : undefined);
+  await db.$transaction(async (tx) => {
+    const before = (await tx.vendorSettings.findUnique({ where: { vendorId }, select: { payoutMethod: true } }))?.payoutMethod as Record<string, string> | null | undefined;
+    await tx.store.update({
       where: { vendorId },
       data: { name: input.name.trim().slice(0, 60), tagline: input.tagline?.slice(0, 120), description: input.description?.slice(0, 3000), city: input.city?.slice(0, 60), logoUrl: okUrl(input.logoUrl), bannerUrl: okUrl(input.bannerUrl) },
-    }),
-    db.vendorSettings.upsert({
+    });
+    await tx.vendorSettings.upsert({
       where: { vendorId },
       create: { vendorId, returnPolicy: input.returnPolicy, shippingPolicy: input.shippingPolicy, handlingDays: input.handlingDays ?? 2, ...(payoutMethod ? { payoutMethod } : {}) },
       update: { returnPolicy: input.returnPolicy, shippingPolicy: input.shippingPolicy, handlingDays: input.handlingDays ?? 2, ...(payoutMethod ? { payoutMethod } : {}) },
-    }),
-    db.vendor.update({ where: { id: vendorId }, data: { contactPhone: input.contactPhone?.slice(0, 30) } }),
-  ]);
+    });
+    await tx.vendor.update({ where: { id: vendorId }, data: { contactPhone: input.contactPhone?.slice(0, 30) } });
+    // Where the money goes is worth a trail and a warning: a hijacked session would change exactly this.
+    const after = payoutMethod as Record<string, string> | undefined;
+    if (after && ["bankName", "accountTitle", "last4"].some((k) => (before?.[k] ?? "") !== after[k])) {
+      await audit(tx, { actorId: actor.userId, action: "vendor.payout_method", entityType: "vendor", entityId: vendorId, before: before ?? undefined, after });
+      await notifyVendor(tx, vendorId, { category: "PAYOUT", title: "Payout details changed", body: "The bank details for your payouts were changed. If this wasn't you, change your password and contact support right away.", link: "/seller/settings", email: true });
+    }
+  });
 }
 
 export async function submitVerification(actor: Actor, vendorId: string, input: { legalName: string; businessRegNo?: string; documents: { type: string; storageKey: string }[] }) {
@@ -115,8 +125,10 @@ export async function createVendorCoupon(actor: Actor, vendorId: string, input: 
   if (!actor.permissions.has("vendor.coupons")) throw invalid("Coupons are available to professional vendors.");
   const code = input.code.trim().toUpperCase();
   if (!/^[A-Z0-9-]{3,30}$/.test(code)) throw invalid("Use 3–30 letters, numbers or dashes.");
-  if (input.type === "PERCENT" && (input.value <= 0 || input.value > 90)) throw invalid("Percentage must be between 1 and 90.");
-  if (input.type === "FIXED" && input.value <= 0) throw invalid("Enter a discount amount.");
+  if (input.type === "PERCENT" && !(input.value >= 1 && input.value <= 90)) throw invalid("Percentage must be between 1 and 90.");
+  if (input.type === "FIXED" && !(input.value > 0)) throw invalid("Enter a discount amount.");
+  if (input.endsAt && !(input.endsAt.getTime() > Date.now())) throw invalid("Choose an end date in the future.");
+  if (input.usageLimit != null && !(Number.isInteger(input.usageLimit) && input.usageLimit > 0)) throw invalid("The usage limit must be a whole number above zero.");
   if (await db.coupon.findUnique({ where: { code } })) throw invalid("That code is already taken.");
   return db.coupon.create({
     data: {

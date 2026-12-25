@@ -40,7 +40,7 @@ function Hero() {
     // compact search row and the bottom nav), with the video loop behind the copy.
     <section className="relative flex min-h-[calc(100svh-12rem)] items-center overflow-hidden bg-ink text-paper md:min-h-[calc(100svh-8rem)] lg:min-h-[calc(100svh-9rem)]">
       <HeroVideo />
-      <div className="container-vt relative grid w-full gap-10 py-14 sm:py-20 lg:grid-cols-[1.25fr_1fr] lg:items-center">
+      <div className="container-vt relative grid grid-cols-1 w-full gap-10 py-14 sm:py-20 lg:grid-cols-[1.25fr_1fr] lg:items-center">
         <div>
           <p className="mb-4 text-xs font-semibold uppercase tracking-[0.3em] text-gold-2">Discover · Bargain · Buy · Sell</p>
           <h1 className="text-balance text-5xl font-semibold leading-[1.02] sm:text-6xl lg:text-7xl">
@@ -57,7 +57,7 @@ function Hero() {
           </div>
           <div className="mt-5 flex flex-wrap gap-2 pb-20 sm:pb-0">
             {CATEGORY_TREE.slice(0, 6).map((c) => (
-              <Link key={c.slug} href={`/category/${c.slug}`} className="rounded-full border border-white/15 px-3.5 py-1.5 text-sm text-paper/80 transition hover:border-gold hover:text-gold-2">
+              <Link key={c.slug} href={`/category/${c.slug}`} className="tap inline-flex items-center rounded-full border border-white/15 px-3.5 py-1.5 text-sm text-paper/80 transition hover:border-gold hover:text-gold-2">
                 {c.name}
               </Link>
             ))}
@@ -249,7 +249,7 @@ async function HomeSections() {
           </section>
         )}
 
-        <section className="grid gap-5 overflow-hidden rounded-3xl border border-gold/30 bg-gold-wash p-8 sm:grid-cols-[1fr_auto] sm:items-center sm:p-10">
+        <section className="grid grid-cols-1 gap-5 overflow-hidden rounded-3xl border border-gold/30 bg-gold-wash p-8 sm:grid-cols-[1fr_auto] sm:items-center sm:p-10">
           <div>
             <h2 className="text-3xl font-semibold sm:text-4xl">Have something to sell?</h2>
             <p className="mt-2 max-w-xl text-ink-3">List it in minutes. Choose a fixed price or let buyers make offers — you stay in control of your minimum.</p>

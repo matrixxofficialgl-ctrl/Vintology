@@ -26,7 +26,7 @@ export default function Page() {
               description="Who works on Vintology and what each role can do. Changes apply on the person's next page load. You can't change your own access, and Super Admin always keeps every permission."
             />
 
-            <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_22rem]">
               <Card className="p-6">
                 <h2 className="mb-4 text-xl font-semibold">Staff ({o.staff.length})</h2>
                 {o.staff.length === 0 ? <p className="text-sm text-ink-4">No staff yet.</p> : (
@@ -79,7 +79,7 @@ export default function Page() {
 
             <section className="space-y-4">
               <h2 className="text-2xl font-semibold">Roles</h2>
-              <div className="grid gap-6 xl:grid-cols-2">
+              <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
                 {o.roles.map((r) => <RoleCard key={r.key} role={r} />)}
                 <Card className="p-6">
                   <h3 className="text-lg font-semibold">New staff role</h3>
@@ -138,7 +138,7 @@ export default function Page() {
 
 function NameFields({ name, description }: { name?: string; description?: string | null }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label className="block text-sm">
         <span className="mb-1 block text-ink-3">Role name</span>
         <input name="name" required minLength={3} maxLength={40} defaultValue={name} className="h-10 w-full rounded-xl border border-line bg-white px-3 text-sm focus:border-gold focus:outline-none" />
@@ -153,7 +153,7 @@ function NameFields({ name, description }: { name?: string; description?: string
 
 function PermissionGrid({ grantable, selected }: { grantable: PermissionKey[]; selected: PermissionKey[] }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {PERMISSION_GROUPS.map((g) => (
         <fieldset key={g.title}>
           <legend className="mb-1.5 text-[12px] font-medium uppercase tracking-wide text-ink-4">{g.title}</legend>
@@ -161,8 +161,8 @@ function PermissionGrid({ grantable, selected }: { grantable: PermissionKey[]; s
             {g.keys.map((k) => {
               const allowed = grantable.includes(k);
               return (
-                <label key={k} className={`flex items-start gap-2 text-sm ${allowed ? "" : "text-ink-4"}`} title={allowed ? undefined : "Reserved for Super Admin"}>
-                  <input type="checkbox" name="perm" value={k} defaultChecked={selected.includes(k)} disabled={!allowed} className="mt-0.5 h-4 w-4 accent-[var(--color-gold)]" />
+                <label key={k} className={`tap flex items-center gap-2 text-sm ${allowed ? "" : "text-ink-4"}`} title={allowed ? undefined : "Reserved for Super Admin"}>
+                  <input type="checkbox" name="perm" value={k} defaultChecked={selected.includes(k)} disabled={!allowed} className="h-4 w-4 shrink-0 accent-[var(--color-gold)]" />
                   <span>{PERMISSIONS[k]}</span>
                 </label>
               );

@@ -21,7 +21,7 @@ export default function FollowingPage() {
             {rows.length === 0 ? (
               <EmptyState icon={<Store className="h-8 w-8" />} title="You're not following any stores" action={<ButtonLink href="/stores" size="sm">Browse stores</ButtonLink>} />
             ) : (
-              <ul className="grid gap-3 sm:grid-cols-2">
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {rows.map((f) => (
                   <li key={f.vendorId} className="card flex items-center justify-between gap-3 p-4">
                     <Link href={f.vendor.store ? `/store/${f.vendor.store.slug}` : "/stores"} className="flex min-w-0 items-center gap-3">

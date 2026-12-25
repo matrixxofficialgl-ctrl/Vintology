@@ -81,7 +81,7 @@ export default function AboutPage() {
 
       {/* Mission */}
       <section className="container-vt max-w-6xl py-16">
-        <div className="grid gap-10 md:grid-cols-2 md:items-center">
+        <div className="grid grid-cols-1 gap-10 md:grid-cols-2 md:items-center">
           <div>
             <p className="font-mono text-xs uppercase tracking-[0.25em] text-gold-ink">Our mission</p>
             <h2 className="mt-3 text-4xl font-semibold">Making commerce human again.</h2>
@@ -110,7 +110,7 @@ export default function AboutPage() {
       <section id="ceo-message" className="relative scroll-mt-24 overflow-hidden border-y border-line bg-card">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,rgba(184,146,74,0.10),transparent_55%)]" />
         <div className="container-vt relative max-w-5xl py-16 md:py-24">
-          <div className="grid gap-10 md:grid-cols-[260px_1fr] md:items-start">
+          <div className="grid grid-cols-1 gap-10 md:grid-cols-[260px_1fr] md:items-start">
             <div className="mx-auto w-full max-w-[260px]">
               <div className="overflow-hidden rounded-3xl border border-line bg-paper">
                 <div className="grid aspect-[4/5] place-items-center bg-gradient-to-b from-gold-wash to-paper text-center">
@@ -174,7 +174,7 @@ export default function AboutPage() {
           <h2 className="mt-3 text-4xl font-semibold">The Vintology principles</h2>
           <p className="mx-auto mt-3 max-w-xl text-ink-3">Six commitments that shape every decision we make.</p>
         </div>
-        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {PRINCIPLES.map(({ icon: Icon, title, body }) => (
             <div key={title} className="card p-6">
               <div className="grid size-11 place-items-center rounded-xl bg-gold-wash">

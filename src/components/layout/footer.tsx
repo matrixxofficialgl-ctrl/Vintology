@@ -14,18 +14,18 @@ export function Footer() {
   return (
     <footer className="mt-20 bg-ink pb-24 text-paper/70 lg:pb-0">
       <div className="gold-rule" />
-      <div className="container-vt grid gap-10 py-14 md:grid-cols-[1.4fr_repeat(4,1fr)]">
-        <div>
+      <div className="container-vt grid grid-cols-2 gap-x-6 gap-y-10 py-14 md:grid-cols-[1.4fr_repeat(4,1fr)]">
+        <div className="col-span-2 md:col-span-1">
           <Logo dark size={44} />
           <p className="mt-4 max-w-xs text-sm leading-6">Discover. Bargain. Buy. Sell. A premium marketplace for new and pre-loved goods, trusted stores and local services.</p>
-        <p className="mt-3 text-sm">Official email: <a href="mailto:support@vintology.shop" className="text-gold-2 hover:underline">support@vintology.shop</a></p>
+        <p className="mt-3 text-sm">Official email: <a href="mailto:support@vintology.shop" className="tap inline-flex items-center text-gold-2 hover:underline">support@vintology.shop</a></p>
         <div className="mt-4 flex flex-wrap gap-2 text-sm">
-          <Link href="/account/support" className="inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-1.5 hover:border-gold hover:text-paper">
+          <Link href="/account/support" className="tap inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-1.5 hover:border-gold hover:text-paper">
             {/* eslint-disable-next-line @next/next/no-img-element -- tiny static icon */}
             <img src={MESSAGE_ICON} alt="" aria-hidden width={20} height={20} className="h-5 w-5 rounded-full object-cover" />
             Message support
           </Link>
-          <Link href="/contact" className="inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-1.5 hover:border-gold hover:text-paper">
+          <Link href="/contact" className="tap inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-1.5 hover:border-gold hover:text-paper">
             {/* eslint-disable-next-line @next/next/no-img-element -- tiny static icon */}
             <img src={CALL_ICON} alt="" aria-hidden width={20} height={20} className="h-5 w-5 rounded-full object-cover" />
             Contact us
@@ -38,7 +38,7 @@ export function Footer() {
             <ul className="space-y-0.5 text-sm">
               {c.links.map(([label, href]) => (
                 <li key={href}>
-                  <Link href={href} className="inline-block py-1 hover:text-paper">
+                  <Link href={href} className="tap inline-flex items-center py-1 hover:text-paper">
                     {label}
                   </Link>
                 </li>

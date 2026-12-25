@@ -26,7 +26,7 @@ export default function SavedSearchesPage() {
                   const qs = new URLSearchParams(s.query as Record<string, string>).toString();
                   return (
                     <li key={s.id} className="flex items-center justify-between gap-3 p-4">
-                      <Link href={`/search?${qs}`} className="min-w-0">
+                      <Link href={`/search?${qs}`} className="tap flex min-w-0 flex-col justify-center">
                         <p className="truncate font-medium hover:text-gold-ink">{s.name}</p>
                         <p className="truncate text-[12px] text-ink-4">{qs || "All listings"} · saved {formatDate(s.createdAt)}</p>
                       </Link>

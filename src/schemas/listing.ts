@@ -1,3 +1,4 @@
+import { isMediaUrl } from "@/lib/media-url";
 import { z } from "zod";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 
@@ -33,7 +34,7 @@ const imageUrl = z
   .string()
   .trim()
   .max(500)
-  .refine((u) => u.startsWith("/uploads/") || u.startsWith("/demo/") || /^https:\/\//.test(u), "Invalid image URL.");
+  .refine((u) => isMediaUrl(u), "Invalid image URL.");
 
 export const variantInput = z.object({
   id: z.string().optional(),

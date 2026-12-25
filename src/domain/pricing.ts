@@ -100,5 +100,3 @@ export function deliveryFeeMinor(method: DeliveryMethod, currency: string): numb
 export function freeShippingThresholdMinor(currency: string): number {
   return FREE_SHIPPING_THRESHOLDS_MINOR[currency] ?? FREE_SHIPPING_THRESHOLDS_MINOR.PKR;
 }
-/** @deprecated PKR-only; use freeShippingThresholdMinor(currency). */
-export const FREE_SHIPPING_THRESHOLD_MINOR = FREE_SHIPPING_THRESHOLDS_MINOR.PKR;

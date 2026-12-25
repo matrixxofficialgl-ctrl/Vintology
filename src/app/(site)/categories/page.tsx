@@ -23,7 +23,7 @@ async function Tree() {
   await connection();
   const tree = await getCategoryTree();
   return (
-    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {tree.map((c) => (
         <section key={c.id} className="card p-6">
           <Link href={`/category/${c.slug}`} className="group flex items-center gap-3">
@@ -35,7 +35,7 @@ async function Tree() {
           <ul className="mt-4 space-y-0.5 text-sm">
             {c.children.map((ch) => (
               <li key={ch.id}>
-                <Link href={`/category/${ch.slug}`} className="inline-block py-1 font-medium text-ink-2 hover:text-gold-ink">{ch.name}</Link>
+                <Link href={`/category/${ch.slug}`} className="tap inline-flex items-center py-1 font-medium text-ink-2 hover:text-gold-ink">{ch.name}</Link>
                 {ch.children.length > 0 && (
                   <span className="text-ink-4">
                     {" — "}

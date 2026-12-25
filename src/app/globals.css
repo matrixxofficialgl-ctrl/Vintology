@@ -101,6 +101,20 @@
   input, select, textarea, button {
     font: inherit;
   }
+  /* 44px touch targets (docs/RESPONSIVE.md) wherever a finger is likely. :where() keeps
+     this at zero specificity, so a component can still set its own minimum. */
+  @media (max-width: 1023px), (pointer: coarse) {
+    :where(button, select, summary, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])) { min-height: 2.75rem; }
+    :where(button, summary) { min-width: 2.75rem; }
+  }
+}
+
+/* Links and labels that act as controls: same rule, opt in with this class. */
+@utility tap {
+  @media (max-width: 1023px), (pointer: coarse) {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
 }
 
 @layer components {

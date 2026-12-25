@@ -31,18 +31,10 @@ export async function getCategoryBySlug(slug: string) {
 
 /** Category ancestry, child → root. Used for commission resolution and breadcrumbs. */
 export async function categoryPath(categoryId: string): Promise<{ id: string; slug: string; name: string }[]> {
-  const path: { id: string; slug: string; name: string }[] = [];
-  let current: string | null = categoryId;
-  for (let i = 0; current && i < 5; i++) {
-    const c: { id: string; slug: string; name: string; parentId: string | null } | null = await db.category.findUnique({
-      where: { id: current },
-      select: { id: true, slug: true, name: true, parentId: true },
-    });
-    if (!c) break;
-    path.push({ id: c.id, slug: c.slug, name: c.name });
-    current = c.parentId;
-  }
-  return path;
+  const select = { id: true, slug: true, name: true } as const;
+  // Three levels at most (saveCategory enforces it), so one query covers the whole path.
+  const c = await db.category.findUnique({ where: { id: categoryId }, select: { ...select, parent: { select: { ...select, parent: { select } } } } });
+  return [c, c?.parent, c?.parent?.parent].flatMap((x) => (x ? [{ id: x.id, slug: x.slug, name: x.name }] : []));
 }
 
 const section = (where: Prisma.ListingWhereInput, orderBy: Prisma.ListingOrderByWithRelationInput[], take = 10) =>
@@ -237,55 +229,7 @@ export async function getStoreBySlug(slug: string) {
   return { store, reviews, categories };
 }
 
-export async function listBrands() {
-  return db.brand.findMany({ where: { isActive: true }, orderBy: { name: "asc" } });
-}
-
-export async function allCategoriesFlat() {
-  return db.category.findMany({ where: { isActive: true }, orderBy: [{ depth: "asc" }, { sortOrder: "asc" }], select: { id: true, name: true, parentId: true, depth: true, slug: true } });
-}
-
 // ------------------------------------------------------------------ tag-filtered catalog
-
-/**
- * Paginated listings filtered by one or more tag slugs (AND logic by default).
- * Used by the /tag/[slug] page and admin tag stats.
- */
-export async function listingsByTags(
-  tagSlugs: string[],
-  opts: { page?: number; perPage?: number; logic?: "AND" | "OR" } = {},
-) {
-  const { page = 1, perPage = 24, logic = "OR" } = opts;
-  if (tagSlugs.length === 0) return { listings: [], total: 0, page, perPage, pages: 0 };
-
-  const tags = await db.tag.findMany({ where: { slug: { in: tagSlugs }, isActive: true }, select: { id: true, name: true, slug: true, color: true } });
-  if (tags.length === 0) return { listings: [], total: 0, page, perPage, pages: 0 };
-
-  const tagIds = tags.map((t) => t.id);
-
-  // Build filter: OR = any tag matches, AND = all tags match
-  const tagFilter =
-    logic === "AND"
-      ? tagIds.map((id) => ({ tags: { some: { tagId: id } } }))
-      : [{ tags: { some: { tagId: { in: tagIds } } } }];
-
-  const where: import("@/generated/prisma/client").Prisma.ListingWhereInput = {
-    AND: [PUBLIC_LISTING_WHERE, { AND: tagFilter }],
-  };
-
-  const [total, listings] = await Promise.all([
-    db.listing.count({ where }),
-    db.listing.findMany({
-      where,
-      orderBy: [{ publishedAt: "desc" }],
-      skip: (page - 1) * perPage,
-      take: perPage,
-      select: publicListingSelect,
-    }),
-  ]);
-
-  return { tags, listings, total, page, perPage, pages: Math.ceil(total / perPage) };
-}
 
 /**
  * Include tags in a listing detail fetch (used by getListingBySlug to surface badge data).

@@ -28,7 +28,7 @@ export default function Page() {
               actions={<ActionButton action={reputationRecomputeAction} fields={{}} variant="primary" size="md">Recalculate everyone</ActionButton>}
             />
 
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <Card className="p-5">
                 <h2 className="text-lg font-semibold">Trust levels</h2>
                 <table className="mt-3 w-full text-sm">
@@ -51,7 +51,7 @@ export default function Page() {
               </Card>
             </div>
 
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <Card className="p-5">
                 <h2 className="text-lg font-semibold">Manual adjustment</h2>
                 <p className="mb-3 text-[13px] text-ink-4">Adds an ADMIN_ADJUSTMENT event (−100 to +100). Events are never edited or deleted; every adjustment is audited with your reason.</p>

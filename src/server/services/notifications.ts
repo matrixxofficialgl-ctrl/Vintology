@@ -73,8 +73,3 @@ export async function unreadCounts(userId: string) {
 export async function markAllRead(actor: Actor) {
   await db.notification.updateMany({ where: { userId: actor.userId, readAt: null }, data: { readAt: new Date() } });
 }
-
-export async function markRead(actor: Actor, id: string) {
-  // ownership enforced in the where clause
-  await db.notification.updateMany({ where: { id, userId: actor.userId }, data: { readAt: new Date() } });
-}

@@ -29,7 +29,7 @@ export default function Page() {
               description="Online payments are confirmed only by a signed webhook or a server-to-server status check, never by the shopper's browser. Anything that doesn't add up is held here for a person to check."
             />
 
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <StatCard label="Awaiting payment" value={o.pending} hint="Open checkout sessions" />
               <StatCard label="Needs review" value={o.review.length} tone={o.review.length ? "warning" : undefined} />
               <StatCard label="Failed webhook events" value={o.failedEvents} tone={o.failedEvents ? "danger" : undefined} hint="The gateway retries these" />
@@ -41,7 +41,7 @@ export default function Page() {
                   <h2 className="text-xl font-semibold">{g.label}</h2>
                   {g.configured ? <Badge tone="success">Live at checkout</Badge> : <Badge tone="warning">Not configured: hidden at checkout</Badge>}
                 </div>
-                <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-[180px_1fr]">
+                <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-[180px_1fr]">
                   <dt className="text-ink-3">Webhook URL</dt>
                   <dd className="break-all font-mono text-[13px]">{g.webhookUrl}</dd>
                   <dt className="text-ink-3">Credentials</dt>

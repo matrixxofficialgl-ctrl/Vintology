@@ -19,7 +19,7 @@ export default function Page({ searchParams }: { searchParams: Promise<{ status?
         return (
           <>
             <PageHeader title="Reviews" description="Hide abusive or off-topic reviews. Ratings are recalculated automatically." />
-            <div className="mb-4 flex gap-1.5">{(["FLAGGED", "PUBLISHED", "HIDDEN"] as const).map((t) => <Link key={t} href={`/admin/reviews?status=${t}`} className={cn("rounded-full px-3 py-1 text-[13px]", status === t ? "bg-ink text-paper" : "border border-line bg-white")}>{t.toLowerCase()}</Link>)}</div>
+            <div className="mb-4 flex flex-wrap gap-1.5">{(["FLAGGED", "PUBLISHED", "HIDDEN"] as const).map((t) => <Link key={t} href={`/admin/reviews?status=${t}`} className={cn("tap inline-flex items-center justify-center rounded-full px-3 py-1 text-[13px]", status === t ? "bg-ink text-paper" : "border border-line bg-white")}>{t.toLowerCase()}</Link>)}</div>
             <Table>
               <thead><tr><Th>Review</Th><Th>About</Th><Th>Author</Th><Th /></tr></thead>
               <tbody>

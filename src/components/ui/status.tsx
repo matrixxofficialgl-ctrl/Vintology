@@ -55,39 +55,6 @@ export function ListingStatusBadge({ status }: { status: string }) {
   return <Badge tone={LISTING[status] ?? "neutral"}>{titleCase(status)}</Badge>;
 }
 
-const GENERIC: Record<string, Tone> = {
-  PENDING: "warning",
-  UNDER_REVIEW: "warning",
-  APPROVED: "success",
-  PROCESSING: "info",
-  PAID: "success",
-  REJECTED: "danger",
-  SUSPENDED: "danger",
-  VERIFIED: "success",
-  UNVERIFIED: "neutral",
-  SUBMITTED: "info",
-  ACTIVE: "success",
-  OPEN: "warning",
-  OPENED: "warning",
-  RESOLVED: "success",
-  DISMISSED: "neutral",
-  CLOSED: "neutral",
-  REQUESTED: "warning",
-  PROCESSED: "success",
-  QUOTED: "gold",
-  ACCEPTED: "success",
-  IN_PROGRESS: "info",
-  DELIVERED: "success",
-  COMPLETED: "success",
-  DECLINED: "danger",
-  CANCELLED: "neutral",
-  PUBLISHED: "success",
-  HIDDEN: "neutral",
-};
-export function StatusBadge({ status }: { status: string }) {
-  return <Badge tone={GENERIC[status] ?? "neutral"}>{titleCase(status)}</Badge>;
-}
-
 export function VerifiedBadge({ status, compact }: { status: string; compact?: boolean }) {
   if (status !== "VERIFIED") return null;
   return (

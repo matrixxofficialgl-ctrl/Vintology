@@ -74,7 +74,7 @@ async function Content({ params }: Props) {
             <p className="mt-2 text-[13px] text-ink-4">{DELIVERY_METHODS[vo.deliveryMethod as DeliveryMethod]?.label ?? vo.deliveryMethod}</p>
           </div>
         ))}
-        <div className="grid gap-4 p-5 text-sm sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 p-5 text-sm sm:grid-cols-2">
           <div>
             <p className="font-semibold">Delivering to</p>
             <p className="text-ink-3">{addr.fullName}<br />{addr.line1}, {addr.city}<br />{addr.phone}</p>

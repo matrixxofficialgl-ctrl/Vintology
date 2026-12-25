@@ -10,7 +10,7 @@ type Variant = "primary" | "gold" | "outline" | "ghost" | "danger" | "subtle";
 type Size = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-full font-medium transition-all duration-200 disabled:pointer-events-none disabled:opacity-50 select-none whitespace-nowrap";
+  "tap inline-flex items-center justify-center gap-2 rounded-full font-medium transition-all duration-200 disabled:pointer-events-none disabled:opacity-50 select-none whitespace-nowrap";
 const variants: Record<Variant, string> = {
   primary: "bg-ink text-paper hover:bg-ink-2 shadow-sm hover:shadow-md",
   gold: "bg-gold text-ink hover:bg-gold-2 shadow-sm hover:shadow-md",
@@ -25,10 +25,6 @@ export function buttonClass(variant: Variant = "primary", size: Size = "md", cla
   return cn(base, variants[variant], sizes[size], className);
 }
 
-export function Button({ variant = "primary", size = "md", className, ...props }: ComponentProps<"button"> & { variant?: Variant; size?: Size }) {
-  return <button className={buttonClass(variant, size, className)} {...props} />;
-}
-
 export function ButtonLink({ variant = "primary", size = "md", className, ...props }: ComponentProps<typeof Link> & { variant?: Variant; size?: Size }) {
   return <Link className={buttonClass(variant, size, className)} {...props} />;
 }
@@ -41,9 +37,7 @@ const fieldBase =
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={cn(fieldBase, "h-11", className)} {...props} />;
 }
-export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
-  return <textarea className={cn(fieldBase, "min-h-28 py-2.5 leading-6", className)} {...props} />;
-}
+
 export function Select({ className, children, ...props }: ComponentProps<"select">) {
   return (
     <select className={cn(fieldBase, "h-11 appearance-none bg-[length:12px] bg-[right_14px_center] bg-no-repeat pr-9", className)} style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2357534c' stroke-width='1.6'/%3E%3C/svg%3E\")" }} {...props}>
@@ -64,15 +58,6 @@ export function Field({ label, hint, error, children, className, htmlFor }: { la
       {children}
       {err ? <p className="text-[13px] text-danger">{err}</p> : hint ? <p className="text-[13px] text-ink-4">{hint}</p> : null}
     </div>
-  );
-}
-
-export function Checkbox({ label, className, ...props }: ComponentProps<"input"> & { label: ReactNode }) {
-  return (
-    <label className={cn("flex cursor-pointer items-start gap-2.5 text-sm text-ink-2", className)}>
-      <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 rounded border-line-2 accent-ink" {...props} />
-      <span>{label}</span>
-    </label>
   );
 }
 
@@ -234,20 +219,6 @@ export function TableSkeleton({ rows = 6 }: { rows?: number }) {
           <Skeleton className="h-4 w-20" />
         </div>
       ))}
-    </div>
-  );
-}
-
-export function DashSkeleton() {
-  return (
-    <div>
-      <Skeleton className="mb-6 h-10 w-64" />
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-28 rounded-2xl" />
-        ))}
-      </div>
-      <TableSkeleton />
     </div>
   );
 }

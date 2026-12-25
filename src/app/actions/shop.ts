@@ -12,6 +12,7 @@ import * as engagement from "@/server/services/engagement";
 import * as messaging from "@/server/services/messaging";
 import * as notifications from "@/server/services/notifications";
 import * as orders from "@/server/services/orders";
+import * as support from "@/server/services/support";
 import { maybeSupportAiFirstAnswer } from "@/server/services/assistant";
 import { placeOrder } from "@/server/services/checkout";
 import { retryHostedPayment } from "@/server/services/payments";
@@ -269,16 +270,19 @@ export async function profileAction(_: Prev, fd: FormData) {
 
 export async function ticketAction(_: Prev, fd: FormData) {
   return runAction(async () => {
-    const a = await actor();
-    const ticketId = str(fd, "ticketId");
-    if (ticketId) await engagement.replyTicket(a, ticketId, String(fd.get("body") ?? ""));
-    else {
-      const ticket = await engagement.openTicket(a, String(fd.get("subject") ?? ""), String(fd.get("category") ?? "General"), String(fd.get("body") ?? ""));
-      // Automated AI first answer after the response; silent if unavailable,
-      // skipped for sensitive topics, and the ticket stays open for a human.
-      after(() => maybeSupportAiFirstAnswer(ticket.id));
-    }
+    const ticket = await support.openTicket(await actor(), String(fd.get("subject") ?? ""), String(fd.get("category") ?? ""), String(fd.get("body") ?? ""), str(fd, "orderId"));
+    // Automated AI first answer after the response; silent if unavailable,
+    // skipped for sensitive topics, and the ticket stays open for a human.
+    after(() => maybeSupportAiFirstAnswer(ticket.id));
   }, "Message sent to support.");
+}
+
+export async function ticketReplyAction(_: Prev, fd: FormData) {
+  return runAction(async () => support.replyAsCustomer(await actor(), String(fd.get("ticketId")), String(fd.get("body") ?? "")), "Reply sent.");
+}
+
+export async function ticketResolveAction(_: Prev, fd: FormData) {
+  return runAction(async () => support.resolveMyTicket(await actor(), String(fd.get("ticketId"))), "Marked as resolved.");
 }
 
 export async function deleteSavedSearchAction(_: Prev, fd: FormData) {

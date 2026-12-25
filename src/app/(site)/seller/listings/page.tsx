@@ -61,7 +61,7 @@ export default function ListingsPage({ searchParams }: { searchParams: Promise<{
                           <div className="flex items-center gap-3">
                             <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-paper-2">{l.images[0] && <Image src={l.images[0].url} alt="" fill sizes="48px" className="object-cover" />}</div>
                             <div className="min-w-0">
-                              <Link href={`/seller/listings/${l.id}`} className="line-clamp-1 py-1 font-medium hover:text-gold-ink">{l.title}</Link>
+                              <Link href={`/seller/listings/${l.id}`} className="tap flex items-center font-medium hover:text-gold-ink"><span className="line-clamp-1">{l.title}</span></Link>
                               <p className="text-[12px] text-ink-4">{l.category.name} · {l.kind.toLowerCase()}{l.bargainEnabled ? " · offers on" : ""} · updated {timeAgo(l.updatedAt)}</p>
                               {l.moderationNote && <p className="text-[12px] text-danger">{l.moderationNote}</p>}
                             </div>
@@ -74,7 +74,7 @@ export default function ListingsPage({ searchParams }: { searchParams: Promise<{
                         <Td>
                           <div className="flex flex-wrap justify-end gap-1.5">
                             {(NEXT[l.status] ?? []).map((n) => <ActionButton key={n.to} action={listingStatusAction} fields={{ listingId: l.id, to: n.to }} variant="ghost">{n.label}</ActionButton>)}
-                            {l.status === "ACTIVE" && <Link href={listingHref(l)} className="px-2 py-1 text-[13px] text-ink-3 hover:underline">View</Link>}
+                            {l.status === "ACTIVE" && <Link href={listingHref(l)} className="tap inline-flex items-center justify-center px-2 py-1 text-[13px] text-ink-3 hover:underline">View</Link>}
                             <ActionButton action={deleteListingAction} fields={{ listingId: l.id }} variant="ghost" confirm="Delete this listing? This can't be undone.">Delete</ActionButton>
                           </div>
                         </Td>

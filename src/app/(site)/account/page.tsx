@@ -48,7 +48,7 @@ export default function AccountHome() {
             <section>
               <div className="mb-3 flex items-end justify-between">
                 <h2 className="text-2xl font-semibold">Active orders</h2>
-                <Link href="/account/orders" className="text-sm text-gold-ink hover:underline">All orders</Link>
+                <Link href="/account/orders" className="tap inline-flex items-center text-sm text-gold-ink hover:underline">All orders</Link>
               </div>
               {orders.length === 0 ? (
                 <EmptyState icon={<Package className="h-8 w-8" />} title="No active orders" action={<ButtonLink href="/" size="sm">Browse the marketplace</ButtonLink>} />

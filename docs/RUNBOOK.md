@@ -68,6 +68,14 @@ How it behaves: the server verifies each Firebase ID token itself (Google's keys
 
 To switch it off: clear FIREBASE_AUTH_DOMAIN (or any of the four) and redeploy.
 
+### Muse / MCP connector
+
+Administrators with `settings.manage` create keys at **Admin → Connectors**. The agent connects to `https://vintology.shop/api/mcp` with `Authorization: Bearer <key>`.
+- The key is shown once; only its hash is stored. Keys last 30 to 365 days, and at most 10 are active.
+- To cut an agent off, revoke its key on the same page. It takes effect at once and needs no deploy.
+- Every call is in **Admin → Audit log**. What a key can read, including support conversations, goes to the connected service.
+- With `STAGING_ACCESS_TOKEN` set, staging's password gate also uses the `Authorization` header, so the connector cannot be tested there.
+
 ## 2. Release checklist
 
 This is the Phase 12 exit gate. Copy it into the PR or release note and tick every line.

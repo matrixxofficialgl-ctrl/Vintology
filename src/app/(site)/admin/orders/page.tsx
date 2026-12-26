@@ -22,7 +22,7 @@ export default function Page({ searchParams }: { searchParams: Promise<{ status?
           <>
             <PageHeader title="Orders" description="Admin transitions are audited." />
             <form className="mb-4 flex gap-2">
-              <select name="status" defaultValue={status ?? ""} className="h-10 rounded-full border border-line bg-white px-3 text-sm">
+              <select name="status" aria-label="Order status" defaultValue={status ?? ""} className="h-10 rounded-full border border-line bg-white px-3 text-sm">
                 <option value="">All statuses</option>
                 {Object.entries(ORDER_STATUS_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </select>

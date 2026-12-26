@@ -41,7 +41,7 @@ export default function TrustPage() {
         <section>
           <p className="font-mono text-xs uppercase tracking-[0.25em] text-gold-ink">Levels</p>
           <h2 className="mt-2 text-3xl">Four trust levels</h2>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {LEVELS.map((l) => (
               <div key={l.key} className="card p-5">
                 <TrustBadge level={l.key} badges={[]} size="sm" />
@@ -75,7 +75,7 @@ export default function TrustPage() {
         <section>
           <p className="font-mono text-xs uppercase tracking-[0.25em] text-gold-ink">Badges</p>
           <h2 className="mt-2 text-3xl">Badges and exactly how to earn them</h2>
-          <div className="mt-6 grid gap-4 md:grid-cols-2">
+          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
             {(Object.keys(BADGE_INFO) as BadgeKey[]).map((b) => (
               <div key={b} className="card p-5">
                 <TrustBadge level="NEW" badges={[b]} size="xs" />

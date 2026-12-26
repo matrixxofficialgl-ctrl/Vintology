@@ -2,7 +2,7 @@ import { Logo } from "@/components/layout/logo";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[1fr_1.1fr]">
+    <div className="grid grid-cols-1 min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <aside className="relative hidden overflow-hidden bg-ink p-12 text-paper lg:flex lg:flex-col lg:justify-between">
         <div className="pointer-events-none absolute inset-0 opacity-[0.14]" style={{ backgroundImage: "radial-gradient(circle at 25% 25%, var(--color-gold) 0, transparent 45%), radial-gradient(circle at 80% 85%, var(--color-gold-2) 0, transparent 35%)" }} />
         {/* Logo is itself a link home: don't wrap it in another <a> (nested links break hydration) */}

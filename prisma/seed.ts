@@ -20,7 +20,8 @@ import { placeOrder } from "@/server/services/checkout";
 import { makeOffer, respondToOffer } from "@/server/services/offers";
 import { requestReturn, transitionVendorOrder } from "@/server/services/orders";
 import { sendMessage, startConversation } from "@/server/services/messaging";
-import { fileReport, openTicket, requestService, toggleFollow, toggleWishlist, updateServiceRequest, writeReview } from "@/server/services/engagement";
+import { openTicket } from "@/server/services/support";
+import { fileReport, requestService, toggleFollow, toggleWishlist, updateServiceRequest, writeReview } from "@/server/services/engagement";
 import { requestPayout } from "@/server/services/payouts";
 import { vendorBalances } from "@/server/services/ledger";
 import { slugify } from "@/lib/slug";
@@ -334,7 +335,7 @@ async function main() {
   await db.savedSearch.create({ data: { userId: ayesha.userId, name: "Linen in Lahore", query: { q: "linen", city: "Lahore" } } });
   for (const t of ["Quillon 14\" Ultrabook", "Brass Table Lamp", "Mirrorless Camera with 2 Lenses"]) await db.recentlyViewed.create({ data: { userId: ayesha.userId, listingId: L(t).id } }).catch(() => undefined);
 
-  await openTicket(omar, "Question about my return", "Orders", "How long does a return usually take to be reviewed? (demo ticket)");
+  await openTicket(omar, "Question about my return", "Order", "How long does a return usually take to be reviewed? (demo ticket)");
   await fileReport(ayesha, { targetType: "LISTING", targetId: L("Aviator Sunglasses").id, reason: "Suspected counterfeit", details: "Demo report for the moderation queue." });
 
   // A payout request for the busiest vendor

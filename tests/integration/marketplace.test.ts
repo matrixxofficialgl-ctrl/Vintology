@@ -242,7 +242,8 @@ describe("checkout, commission and ledger", () => {
 
     const commission = 160_000; // 8% of 20,000
     const reversal = 80_000;
-    expect((await vendorBalances(v.vendor.id)).pendingMinor).toBe(2_000_000 - commission - (1_000_000 - reversal));
+    // REFUNDED is final, so what the seller keeps is released instead of staying pending for good
+    expect(await vendorBalances(v.vendor.id)).toMatchObject({ pendingMinor: 0, availableMinor: 2_000_000 - commission - (1_000_000 - reversal) });
     expect((await platformTotals()).commissionMinor).toBe(commission - reversal);
     expect(await ledgerIsBalanced()).toBe(true);
     expect((await db.vendorOrder.findUniqueOrThrow({ where: { id: vo.id } })).status).toBe("REFUNDED");

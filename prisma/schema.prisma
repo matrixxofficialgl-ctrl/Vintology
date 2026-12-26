@@ -75,6 +75,8 @@ model User {
   tickets            SupportTicket[]           @relation("TicketOwner")
   assignedTickets    SupportTicket[]           @relation("TicketAssignee")
   ticketMessages     SupportMessage[]
+  ticketNotes        SupportNote[]
+  connectorKeys      ConnectorKey[]
   reportsFiled       Report[]                  @relation("Reporter")
   reportsHandled     Report[]                  @relation("ReportHandler")
   moderationActions  ModerationAction[]
@@ -789,6 +791,7 @@ model Order {
   vendorOrders    VendorOrder[]
   payments        Payment[]
   redemptions     CouponRedemption[]
+  supportTickets SupportTicket[]
 
   @@index([buyerId, placedAt])
   @@map("orders")
@@ -1472,22 +1475,66 @@ enum TicketStatus {
 }
 
 model SupportTicket {
-  id         String           @id @default(cuid())
-  userId     String
-  subject    String
-  category   String
-  status     TicketStatus     @default(OPEN)
-  priority   String           @default("NORMAL")
-  assigneeId String?
-  createdAt  DateTime         @default(now())
-  updatedAt  DateTime         @updatedAt
-  user       User             @relation("TicketOwner", fields: [userId], references: [id])
-  assignee   User?            @relation("TicketAssignee", fields: [assigneeId], references: [id])
-  messages   SupportMessage[]
+  id              String           @id @default(cuid())
+  userId          String
+  subject         String
+  category        String
+  status          TicketStatus     @default(OPEN)
+  priority        String           @default("NORMAL") // LOW | NORMAL | HIGH | URGENT (src/domain/support.ts)
+  assigneeId      String?
+  orderId         String? // the customer's own order this is about, if they picked one
+  // Set when the customer's oldest unanswered message arrived; null once a
+  // person has answered. Drives the "waiting" order and the overdue flag.
+  waitingSince    DateTime?
+  firstResponseAt DateTime? // first reply by a person (automated messages don't count)
+  resolvedAt      DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  user            User             @relation("TicketOwner", fields: [userId], references: [id])
+  assignee        User?            @relation("TicketAssignee", fields: [assigneeId], references: [id])
+  order           Order?           @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  messages        SupportMessage[]
+  notes           SupportNote[]
 
   @@index([status, updatedAt])
+  @@index([status, waitingSince])
+  @@index([assigneeId, status])
   @@index([userId])
   @@map("support_tickets")
+}
+
+// Staff-only notes. A separate table on purpose: customer-facing queries read
+// support_messages, so a note can never leak through a forgotten filter.
+model SupportNote {
+  id        String        @id @default(cuid())
+  ticketId  String
+  authorId  String
+  body      String
+  createdAt DateTime      @default(now())
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author    User          @relation(fields: [authorId], references: [id])
+
+  @@index([ticketId, createdAt])
+  @@map("support_notes")
+}
+
+// Keys for the admin connector (/api/mcp), e.g. for Muse. Only the sha256 of
+// the key is stored; a call never has more access than its creator has now.
+model ConnectorKey {
+  id          String    @id @default(cuid())
+  name        String
+  tokenHash   String    @unique
+  hint        String // last 4 characters, to tell keys apart
+  scopes      String[]
+  createdById String
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+  createdBy   User      @relation(fields: [createdById], references: [id])
+
+  @@index([createdById])
+  @@map("connector_keys")
 }
 
 model SupportMessage {

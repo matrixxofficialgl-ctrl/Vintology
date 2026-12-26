@@ -1,0 +1,57 @@
+"use client";
+
+import { useState } from "react";
+import { toast } from "sonner";
+import { ActionForm, FieldError, SubmitButton } from "@/components/ui/action-form";
+import { Field, Input, Select, buttonClass } from "@/components/ui/primitives";
+import { connectorKeyCreateAction } from "@/app/actions/admin";
+import { CONNECTOR_KEY_DAYS, CONNECTOR_SCOPES, type ConnectorScope } from "@/domain/connector";
+
+/** Creates a key and shows it once: only its hash is stored on the server. */
+export function ConnectorKeyForm({ scopes }: { scopes: ConnectorScope[] }) {
+  const [token, setToken] = useState<string | null>(null);
+  if (token) {
+    return (
+      <div role="status" className="space-y-4">
+        <p className="text-[15px]"><strong>Copy this key now.</strong> You won&apos;t be able to see it again.</p>
+        <code className="block break-all rounded-xl border border-gold/40 bg-gold-wash p-4 font-mono text-sm">{token}</code>
+        <div className="flex flex-wrap gap-3">
+          <button type="button" className={buttonClass("primary", "md", "min-h-11")} onClick={() => navigator.clipboard.writeText(token).then(() => toast.success("Key copied."), () => toast.error("Couldn't copy. Select the key and copy it by hand."))}>
+            Copy key
+          </button>
+          <button type="button" className={buttonClass("outline", "md", "min-h-11")} onClick={() => setToken(null)}>I&apos;ve saved it</button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <ActionForm action={connectorKeyCreateAction} successToast={false} onSuccess={(d) => setToken((d as { token: string }).token)} className="space-y-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="Name" htmlFor="key-name">
+          <Input id="key-name" name="name" required maxLength={60} placeholder="Muse" />
+          <FieldError name="name" />
+        </Field>
+        <Field label="Lasts for" htmlFor="key-days">
+          <Select id="key-days" name="days" defaultValue="90">
+            {CONNECTOR_KEY_DAYS.map((d) => <option key={d} value={d}>{d} days</option>)}
+          </Select>
+          <FieldError name="days" />
+        </Field>
+      </div>
+      <fieldset>
+        <legend className="mb-1 text-[13px] font-medium text-ink-2">This key may</legend>
+        {scopes.map((s) => (
+          <label key={s} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl py-2">
+            <input type="checkbox" name="scopes" value={s} defaultChecked={!CONNECTOR_SCOPES[s].write} className="mt-0.5 h-5 w-5 shrink-0 accent-ink" />
+            <span className="text-sm">
+              <span className="block font-medium">{CONNECTOR_SCOPES[s].label}</span>
+              <span className="block text-ink-3">{CONNECTOR_SCOPES[s].detail}</span>
+            </span>
+          </label>
+        ))}
+        <FieldError name="scopes" />
+      </fieldset>
+      <SubmitButton className="min-h-11">Create key</SubmitButton>
+    </ActionForm>
+  );
+}

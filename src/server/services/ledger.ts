@@ -62,15 +62,14 @@ export async function loadCommissionRules(tx: DbOrTx): Promise<CommissionRuleInp
   }));
 }
 
-export async function categoryIdPath(tx: DbOrTx, categoryId: string) {
-  const ids: string[] = [];
-  let cur: string | null = categoryId;
-  for (let i = 0; cur && i < 5; i++) {
-    ids.push(cur);
-    const c: { parentId: string | null } | null = await tx.category.findUnique({ where: { id: cur }, select: { parentId: true } });
-    cur = c?.parentId ?? null;
-  }
-  return ids;
+/** Every category's ancestry (child → root), from one query. */
+async function categoryPaths(tx: DbOrTx) {
+  const parents = new Map((await tx.category.findMany({ select: { id: true, parentId: true } })).map((c) => [c.id, c.parentId]));
+  return (id: string) => {
+    const ids: string[] = [];
+    for (let cur: string | null | undefined = id; cur && ids.length < 5; cur = parents.get(cur)) ids.push(cur);
+    return ids;
+  };
 }
 
 /**
@@ -85,11 +84,12 @@ export async function computeVendorOrderCommission(
   commissionBaseMinor: number,
 ) {
   const rules = await loadCommissionRules(tx);
+  const pathOf = await categoryPaths(tx);
   const subtotal = lines.reduce((s, l) => s + l.lineMinor, 0);
   let total = 0;
   let dominant: { rule: CommissionRuleInput | null; weight: number } = { rule: null, weight: -1 };
   for (const l of lines) {
-    const rule = resolveCommissionRule(rules, { vendorId, categoryPath: await categoryIdPath(tx, l.categoryId), isService: l.kind === "SERVICE" });
+    const rule = resolveCommissionRule(rules, { vendorId, categoryPath: pathOf(l.categoryId), isService: l.kind === "SERVICE" });
     const share = subtotal > 0 ? Math.round((commissionBaseMinor * l.lineMinor) / subtotal) : 0;
     if (rule && rule.type !== "FIXED") total += computeCommission({ ...rule, type: "PERCENT", fixedMinor: 0 }, share);
     if (l.lineMinor > dominant.weight) dominant = { rule, weight: l.lineMinor };
@@ -164,22 +164,6 @@ export async function recordRefund(tx: Tx, refundId: string, actorId: string | n
 }
 
 // ------------------------------------------------------------------ balances
-
-/** Balances are per-currency: USD earnings must never merge into a PKR
- * withdrawable balance. vendorBalances() is the PKR payout view. */
-export async function vendorBalancesByCurrency(vendorId: string, tx: DbOrTx = db) {
-  const rows = await tx.ledgerEntry.groupBy({ by: ["currency", "account"], where: { vendorId }, _sum: { amount: true } });
-  const out: Record<string, { pendingMinor: number; availableMinor: number; onHoldMinor: number; withdrawnMinor: number }> = {};
-  for (const r of rows) {
-    out[r.currency] ??= { pendingMinor: 0, availableMinor: 0, onHoldMinor: 0, withdrawnMinor: 0 };
-    const v = toMinor(r._sum.amount ?? 0);
-    if (r.account === "VENDOR_PENDING") out[r.currency].pendingMinor = v;
-    if (r.account === "VENDOR_AVAILABLE") out[r.currency].availableMinor = v;
-    if (r.account === "VENDOR_PAYOUT_HOLD") out[r.currency].onHoldMinor = v;
-    if (r.account === "VENDOR_WITHDRAWN") out[r.currency].withdrawnMinor = v;
-  }
-  return out;
-}
 
 export async function vendorBalances(vendorId: string, tx: DbOrTx = db, currency = "PKR") {
   const rows = await tx.ledgerEntry.groupBy({ by: ["account"], where: { vendorId, currency }, _sum: { amount: true } });

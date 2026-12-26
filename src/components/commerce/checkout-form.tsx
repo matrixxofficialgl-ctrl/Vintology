@@ -29,12 +29,12 @@ export function CheckoutForm({ groups, addresses, methods, subtotalMinor, discou
   const total = subtotalMinor + shipping - discountMinor;
 
   return (
-    <ActionForm action={checkoutAction} successToast={false} className="grid gap-8 lg:grid-cols-[1fr_380px]">
+    <ActionForm action={checkoutAction} successToast={false} className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
       <input type="hidden" name="idempotencyKey" value={idem} />
       <div className="space-y-6">
         <section className="card p-6">
           <h2 className="mb-4 text-2xl font-semibold">1. Delivery address</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {addresses.map((a) => (
               <label key={a.id} className={cn("cursor-pointer rounded-2xl border p-4 text-sm transition focus-within:ring-2 focus-within:ring-gold-ink focus-within:ring-offset-2", addressId === a.id ? "border-ink bg-paper-2" : "border-line hover:border-ink-4")}>
                 <input type="radio" name="addressId" value={a.id} checked={addressId === a.id} onChange={() => setAddressId(a.id)} className="sr-only" />
@@ -48,7 +48,7 @@ export function CheckoutForm({ groups, addresses, methods, subtotalMinor, discou
             </label>
           </div>
           {addressId === "new" && (
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Text name="fullName" label="Full name" autoComplete="name" />
               <Text name="phone" label="Phone" autoComplete="tel" inputMode="tel" placeholder="03XX XXXXXXX" />
               <Text name="line1" label="Address" autoComplete="address-line1" className="sm:col-span-2" />
@@ -81,7 +81,7 @@ export function CheckoutForm({ groups, addresses, methods, subtotalMinor, discou
                     </li>
                   ))}
                 </ul>
-                <div className="grid gap-2 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   {(Object.keys(DELIVERY_METHODS) as DeliveryMethod[]).map((m) => {
                     const fee = m === "STANDARD" && g.subtotalMinor >= freeShippingThresholdMinor(currency) ? 0 : deliveryFeeMinor(m, currency);
                     const on = delivery[g.vendorId] === m;

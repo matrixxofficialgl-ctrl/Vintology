@@ -34,17 +34,6 @@ const labelInput = z.object({
 
 // ------------------------------------------------------------------ label definitions (admin CRUD)
 
-export async function listLabels(includeInactive = false) {
-  return db.customerLabel.findMany({
-    where: includeInactive ? undefined : { isActive: true },
-    orderBy: { name: "asc" },
-    select: {
-      id: true, slug: true, name: true, color: true, description: true, isActive: true,
-      _count: { select: { assignments: { where: { removedAt: null } } } },
-    },
-  });
-}
-
 export async function createLabel(actor: Actor, input: z.infer<typeof labelInput>) {
   requirePermission(actor, "user.manage");
   const data = labelInput.parse(input);
@@ -53,19 +42,6 @@ export async function createLabel(actor: Actor, input: z.infer<typeof labelInput
   const label = await db.customerLabel.create({ data });
   await audit(db, { actorId: actor.userId, action: "label.create", entityType: "customer_label", entityId: label.id, after: data });
   return label;
-}
-
-export async function updateLabel(actor: Actor, labelId: string, input: Partial<z.infer<typeof labelInput>> & { isActive?: boolean }) {
-  requirePermission(actor, "user.manage");
-  const label = await db.customerLabel.findUnique({ where: { id: labelId } });
-  if (!label) throw notFound("Label");
-  if (input.slug && input.slug !== label.slug) {
-    const dup = await db.customerLabel.findUnique({ where: { slug: input.slug }, select: { id: true } });
-    if (dup) throw conflict("A label with this slug already exists.");
-  }
-  const updated = await db.customerLabel.update({ where: { id: labelId }, data: input });
-  await audit(db, { actorId: actor.userId, action: "label.update", entityType: "customer_label", entityId: labelId, before: label, after: input });
-  return updated;
 }
 
 // ------------------------------------------------------------------ assignment
@@ -116,23 +92,3 @@ export async function removeLabel(actor: Actor, userId: string, labelId: string)
 }
 
 // ------------------------------------------------------------------ list users by label (admin)
-
-export async function getUsersByLabel(actor: Actor, labelSlug: string, page = 1, perPage = 50) {
-  requirePermission(actor, "user.manage");
-  const label = await db.customerLabel.findUnique({ where: { slug: labelSlug }, select: { id: true, name: true, slug: true } });
-  if (!label) throw notFound("Label");
-  const skip = (page - 1) * perPage;
-  const [total, rows] = await Promise.all([
-    db.customerLabelAssignment.count({ where: { labelId: label.id, removedAt: null } }),
-    db.customerLabelAssignment.findMany({
-      where: { labelId: label.id, removedAt: null },
-      orderBy: { assignedAt: "desc" },
-      skip, take: perPage,
-      select: {
-        assignedAt: true, note: true,
-        user: { select: { id: true, name: true, email: true, status: true, createdAt: true } },
-      },
-    }),
-  ]);
-  return { label, users: rows.map((r) => ({ ...r.user, assignedAt: r.assignedAt, note: r.note })), total, page, perPage };
-}

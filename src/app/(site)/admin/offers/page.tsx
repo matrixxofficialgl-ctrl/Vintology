@@ -20,7 +20,7 @@ export default function Page({ searchParams }: { searchParams: Promise<{ view?: 
         return (
           <>
             <PageHeader title="Bargains" description="Read-only monitoring of negotiations across the marketplace." />
-            <div className="mb-4 flex gap-1.5">{(["live", "closed"] as const).map((v) => <Link key={v} href={`/admin/offers?view=${v}`} className={cn("rounded-full px-3 py-1 text-[13px]", view === v ? "bg-ink text-paper" : "border border-line bg-white")}>{v}</Link>)}</div>
+            <div className="mb-4 flex flex-wrap gap-1.5">{(["live", "closed"] as const).map((v) => <Link key={v} href={`/admin/offers?view=${v}`} className={cn("tap inline-flex items-center justify-center rounded-full px-3 py-1 text-[13px]", view === v ? "bg-ink text-paper" : "border border-line bg-white")}>{v}</Link>)}</div>
             <Table>
               <thead><tr><Th>Listing</Th><Th>Buyer → Store</Th><Th className="text-right">Current</Th><Th className="text-right">List</Th><Th>Status</Th><Th className="text-right">Events</Th></tr></thead>
               <tbody>

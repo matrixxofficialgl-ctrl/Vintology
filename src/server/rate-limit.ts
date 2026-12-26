@@ -82,6 +82,9 @@ export const LIMITS = {
   assistantGlobalDaily: { limit: 3000, windowMs: 24 * 60 * 60_000 },
   // Automated first answers on support tickets, per ticket owner per day.
   supportAiDaily: { limit: 5, windowMs: 24 * 60 * 60_000 },
+  // Admin connector (/api/mcp): calls per key, and failed keys per IP.
+  connector: { limit: 120, windowMs: 60_000 },
+  connectorAuth: { limit: 20, windowMs: 15 * 60_000 },
   coupon: { limit: 20, windowMs: 60 * 60_000 }, // coupon-code guessing
 } as const;
 

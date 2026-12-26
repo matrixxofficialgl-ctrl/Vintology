@@ -21,6 +21,8 @@ export default function WishlistPage() {
             {rows.length === 0 ? (
               <EmptyState icon={<Heart className="h-8 w-8" />} title="Nothing saved yet" action={<ButtonLink href="/" size="sm">Discover items</ButtonLink>} />
             ) : (
+              <>
+              <h2 className="sr-only">Saved items</h2>
               <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 xl:grid-cols-4">
                 {rows.map(({ listing, priceAtSave }) => {
                   const now = Number(listing.salePrice ?? listing.price);
@@ -35,6 +37,7 @@ export default function WishlistPage() {
                   );
                 })}
               </div>
+              </>
             )}
           </>
         );

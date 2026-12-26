@@ -153,7 +153,7 @@ export async function getConversation(actor: Actor, conversationId: string) {
     include: {
       listing: { select: { id: true, title: true, slug: true, price: true, salePrice: true, currency: true, images: { take: 1, orderBy: { sortOrder: "asc" }, select: { url: true } } } },
       participants: { include: { user: { select: { id: true, name: true } } } },
-      messages: { where: { deletedAt: null }, orderBy: { createdAt: "asc" }, take: 500, include: { sender: { select: { id: true, name: true } } } },
+      messages: { where: { deletedAt: null }, orderBy: { createdAt: "desc" }, take: 500, include: { sender: { select: { id: true, name: true } } } },
     },
   });
   await db.conversationParticipant.update({ where: { conversationId_userId: { conversationId, userId: actor.userId } }, data: { lastReadAt: new Date() } });
@@ -172,6 +172,7 @@ export async function getConversation(actor: Actor, conversationId: string) {
     const t = p.vendorId ? vendors.find((v) => v.id === p.vendorId) : users.find((u) => u.id === p.userId);
     if (t) trust[p.userId] = { level: t.trustLevel, badges: t.trustBadges };
   }
+  convo.messages.reverse(); // fetched newest first so a long thread keeps its latest messages
   return { ...convo, blockedIds: blocked.map((b) => b.blockedId), trust };
 }
 

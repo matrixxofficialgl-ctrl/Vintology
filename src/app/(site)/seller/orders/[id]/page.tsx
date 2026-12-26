@@ -23,7 +23,7 @@ export default function SellerOrder({ params }: { params: Promise<{ id: string }
         return (
           <div className="space-y-6">
             <PageHeader eyebrow={<Link href="/seller/orders" className="hover:underline">← Orders</Link>} title={`Order ${vo.order.number}`} description={`${formatDate(vo.order.placedAt, true)} · ${vo.order.paymentMethod.replace("_", " ")} · ${DELIVERY_METHODS[vo.deliveryMethod as DeliveryMethod]?.label ?? vo.deliveryMethod}`} actions={<OrderStatusBadge status={vo.status} />} />
-            <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
               <Card className="divide-y divide-line">
                 {vo.items.map((i) => (
                   <div key={i.id} className="flex justify-between gap-4 p-4 text-sm">

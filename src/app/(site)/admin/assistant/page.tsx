@@ -36,7 +36,7 @@ export default function Page() {
               description="Cloudflare Workers AI, called server-side only. The model never queries the database: it gets the user's own order, offer and store summaries, never seller minimums, payment details, documents or ledgers."
             />
 
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <Card className="p-5">
                 <h2 className="text-lg font-semibold">Settings</h2>
                 <p className="mb-3 text-[13px] text-ink-4">Turning it off shows shoppers a link to the Help Centre instead. Nothing else on the site depends on the assistant.</p>
@@ -63,7 +63,7 @@ export default function Page() {
 
             <Card className="p-5">
               <h2 className="text-lg font-semibold">Last {u.days} days</h2>
-              <div className="mt-3 grid gap-4 sm:grid-cols-4">
+              <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-4">
                 <Stat label="Requests" value={total} />
                 <Stat label="Answered" value={count("OK")} />
                 <Stat label="Failure rate" value={total ? `${Math.round((failed / total) * 100)}%` : "—"} />

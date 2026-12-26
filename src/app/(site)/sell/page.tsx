@@ -29,7 +29,7 @@ export default function SellLanding() {
         </div>
       </section>
       <div className="container-vt space-y-16 py-16">
-        <div className="grid gap-5 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
           {WAYS.map(({ icon: Icon, title, body, href, cta }) => (
             <div key={title} className="card flex flex-col p-7">
               <Icon className="h-8 w-8 text-gold" strokeWidth={1.5} />
@@ -39,7 +39,7 @@ export default function SellLanding() {
             </div>
           ))}
         </div>
-        <div className="grid gap-8 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
           {[
             { icon: Handshake, t: "Bargaining you control", d: "Set a private minimum, auto-accept and auto-decline rules. Buyers never see your thresholds." },
             { icon: ShieldCheck, t: "Protected payments", d: "Buyers pay Vintology; your earnings are released when the order completes." },

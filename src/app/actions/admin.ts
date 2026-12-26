@@ -12,6 +12,8 @@ import * as assistant from "@/server/services/assistant";
 import * as brands from "@/server/services/brands";
 import * as staff from "@/server/services/staff";
 import * as payments from "@/server/services/payments";
+import * as support from "@/server/services/support";
+import * as connector from "@/server/services/connector";
 import { moneyInput } from "@/schemas/listing";
 import { str } from "@/lib/utils";
 import type { CommissionScope, CommissionType, PayoutStatus, VendorStatus, VerificationStatus } from "@/generated/prisma/client";
@@ -128,8 +130,31 @@ export async function broadcastAction(_: Prev, fd: FormData) {
   }, "Notification sent.");
 }
 
-export async function ticketReplyAction(_: Prev, fd: FormData) {
-  return runAction(async () => engagement.replyTicket(await actor(), String(fd.get("ticketId")), String(fd.get("body") ?? "")), "Reply sent.");
+// ------------------------------------------------------------------ support desk
+
+export async function supportReplyAction(_: Prev, fd: FormData) {
+  return runAction(async () => support.replyAsStaff(await actor(), String(fd.get("ticketId")), String(fd.get("body") ?? ""), { resolve: fd.get("resolve") === "on" }), "Reply sent.");
+}
+
+export async function supportNoteAction(_: Prev, fd: FormData) {
+  return runAction(async () => support.addTicketNote(await actor(), String(fd.get("ticketId")), String(fd.get("body") ?? "")), "Note added.");
+}
+
+export async function supportUpdateAction(_: Prev, fd: FormData) {
+  return runAction(async () => {
+    const assignee = fd.get("assigneeId");
+    await support.updateTicket(await actor(), String(fd.get("ticketId")), { status: str(fd, "status"), priority: str(fd, "priority"), assigneeId: assignee === null ? undefined : String(assignee) || null });
+  }, "Ticket updated.");
+}
+
+// ------------------------------------------------------------------ connectors
+
+export async function connectorKeyCreateAction(_: Prev, fd: FormData) {
+  return runAction(async () => connector.createConnectorKey(await actor(), { name: String(fd.get("name") ?? ""), scopes: fd.getAll("scopes").map(String), days: Number(fd.get("days")) }), "Key created.");
+}
+
+export async function connectorKeyRevokeAction(_: Prev, fd: FormData) {
+  return runAction(async () => connector.revokeConnectorKey(await actor(), String(fd.get("id"))), "Key revoked.");
 }
 
 // ------------------------------------------------------------------ trust & reputation
@@ -224,92 +249,4 @@ export async function staffRoleAction(_: Prev, fd: FormData) {
 
 export async function paymentReviewResolveAction(_: Prev, fd: FormData) {
   return runAction(async () => payments.resolvePaymentReview(await actor(), String(fd.get("paymentId")), str(fd, "note") ?? ""), "Marked as handled.");
-}
-
-// ------------------------------------------------------------------ tags (admin server actions)
-
-import * as tags from "@/server/services/tags";
-import * as labels from "@/server/services/customer-labels";
-
-export async function createTagAction(_: Prev, fd: FormData) {
-  return runAction(async () => {
-    return tags.createTag(await actor(), {
-      name: String(fd.get("name")),
-      slug: String(fd.get("slug")),
-      color: str(fd, "color") ?? null,
-      description: str(fd, "description") ?? null,
-      sortOrder: Number(fd.get("sortOrder") ?? 0),
-    });
-  }, "Tag created.");
-}
-
-export async function updateTagAction(_: Prev, fd: FormData) {
-  return runAction(async () => {
-    return tags.updateTag(await actor(), String(fd.get("tagId")), {
-      name: str(fd, "name") ?? undefined,
-      slug: str(fd, "slug") ?? undefined,
-      color: str(fd, "color") ?? null,
-      description: str(fd, "description") ?? null,
-      sortOrder: fd.get("sortOrder") != null ? Number(fd.get("sortOrder")) : undefined,
-      isActive: fd.get("isActive") === "true",
-    });
-  }, "Tag updated.");
-}
-
-export async function deleteTagAction(_: Prev, fd: FormData) {
-  return runAction(async () => {
-    await tags.deleteTag(await actor(), String(fd.get("tagId")), fd.get("force") === "true");
-  }, "Tag deleted.");
-}
-
-export async function setListingTagsAction(_: Prev, fd: FormData) {
-  return runAction(async () => {
-    const tagIds = fd.getAll("tagIds").map(String).filter(Boolean);
-    await tags.setListingTags(await actor(), String(fd.get("listingId")), tagIds);
-  }, "Tags updated.");
-}
-
-export async function customerAccountStatsAction() {
-  return runAction(async () => admin.customerAccountStats(await actor()));
-}
-
-export async function taggedProductStatsAction() {
-  return runAction(async () => admin.taggedProductStats(await actor()));
-}
-
-// ------------------------------------------------------------------ customer labels (admin server actions)
-
-export async function createLabelAction(_: Prev, fd: FormData) {
-  return runAction(async () => {
-    return labels.createLabel(await actor(), {
-      name: String(fd.get("name")),
-      slug: String(fd.get("slug")),
-      color: str(fd, "color") ?? null,
-      description: str(fd, "description") ?? null,
-    });
-  }, "Label created.");
-}
-
-export async function updateLabelAction(_: Prev, fd: FormData) {
-  return runAction(async () => {
-    return labels.updateLabel(await actor(), String(fd.get("labelId")), {
-      name: str(fd, "name") ?? undefined,
-      slug: str(fd, "slug") ?? undefined,
-      color: str(fd, "color") ?? null,
-      description: str(fd, "description") ?? null,
-      isActive: fd.get("isActive") === "true",
-    });
-  }, "Label updated.");
-}
-
-export async function assignLabelAction(_: Prev, fd: FormData) {
-  return runAction(async () => {
-    await labels.assignLabel(await actor(), String(fd.get("userId")), String(fd.get("labelId")), str(fd, "note") ?? undefined);
-  }, "Label assigned.");
-}
-
-export async function removeLabelAction(_: Prev, fd: FormData) {
-  return runAction(async () => {
-    await labels.removeLabel(await actor(), String(fd.get("userId")), String(fd.get("labelId")));
-  }, "Label removed.");
 }

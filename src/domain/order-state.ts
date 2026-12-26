@@ -71,7 +71,10 @@ const T: Partial<Record<OrderStatus, Rule[]>> = {
     { to: "DISPUTED", by: ["BUYER"] },
   ],
   RETURNED: [{ to: "REFUND_REQUESTED", by: ["BUYER", "SELLER", "ADMIN", "SYSTEM"] }],
-  REFUND_REQUESTED: [{ to: "REFUNDED", by: ["ADMIN", "SYSTEM"] }],
+  REFUND_REQUESTED: [
+    { to: "REFUNDED", by: ["ADMIN", "SYSTEM"] },
+    { to: "COMPLETED", by: ["SYSTEM"] }, // refund declined (decideRefund)
+  ],
   COMPLETED: [{ to: "DISPUTED", by: ["BUYER"] }],
   DISPUTED: [
     { to: "COMPLETED", by: ["ADMIN"] },
@@ -113,6 +116,16 @@ export function paymentAwareTransitions(from: OrderStatus, actor: OrderActor, pa
 
 export function canTransitionWithPayment(from: OrderStatus, to: OrderStatus, actor: OrderActor, paymentMethod: string): boolean {
   return paymentAwareTransitions(from, actor, paymentMethod).includes(to);
+}
+
+/**
+ * Transitions someone may make with a plain status button. Disputes and
+ * refunds are excluded: they must go through openDispute, resolveDispute and
+ * decideRefund, which move the money and close the case along with the status.
+ */
+export function manualTransitions(from: OrderStatus, actor: OrderActor, paymentMethod: string): OrderStatus[] {
+  if (from === "DISPUTED" || from === "REFUND_REQUESTED") return [];
+  return paymentAwareTransitions(from, actor, paymentMethod).filter((to) => to !== "DISPUTED" && to !== "REFUNDED");
 }
 
 /** Statuses in which stock has been committed and should be returned on cancellation. */

@@ -76,10 +76,10 @@ export function ActionForm({
   );
 }
 
-export function FieldError({ name }: { name: string }) {
+export function FieldError({ name, id }: { name: string; id?: string }) {
   const err = useFieldError(name);
   return err ? (
-    <p id={`${name}-error`} role="alert" className="mt-1 text-[13px] text-danger">
+    <p id={id ?? `${name}-error`} role="alert" className="mt-1 text-[13px] text-danger">
       {err}
     </p>
   ) : null;

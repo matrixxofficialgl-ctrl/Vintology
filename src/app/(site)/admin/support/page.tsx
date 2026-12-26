@@ -1,34 +1,83 @@
 import type { Metadata } from "next";
+import Link from "@/components/ui/link";
 import { Gate } from "@/components/layout/gate";
-import { staffTickets } from "@/server/services/admin";
-import { ticketReplyAction } from "@/app/actions/admin";
-import { SimpleForm } from "@/components/ui/simple-form";
-import { Badge, Card, PageHeader } from "@/components/ui/primitives";
-import { formatDate } from "@/lib/utils";
+import { ticketQueue, ticketStats } from "@/server/services/support";
+import { Pager } from "@/components/ui/pager";
+import { Badge, ButtonLink, EmptyState, Input, PageHeader, Select, StatCard, buttonClass } from "@/components/ui/primitives";
+import { isOverdue, PRIORITY_LABEL, STAFF_STATUS_LABEL, STATUS_TONE, TICKET_CATEGORIES, TICKET_PRIORITIES, TICKET_STATUSES, type TicketPriority } from "@/domain/support";
+import { timeAgo } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Support", robots: { index: false } };
+export const metadata: Metadata = { title: "Support desk", robots: { index: false } };
 
-export default function Page() {
+type Params = { status?: string; priority?: string; category?: string; assignee?: string; q?: string; page?: string };
+
+export default function Page({ searchParams }: { searchParams: Promise<Params> }) {
   return (
     <Gate path="/admin/support" permission="support.handle">
       {async (actor) => {
-        const rows = await staffTickets(actor);
+        const { page: pageParam, ...f } = await searchParams;
+        const [queue, stats] = await Promise.all([ticketQueue(actor, { ...f, page: Number(pageParam) }), ticketStats(actor)]);
+        const filtered = Object.values(f).some(Boolean);
+        const median = stats.medianFirstResponseHours;
         return (
           <>
-            <PageHeader title="Support tickets" />
-            <div className="space-y-4">
-              {rows.length === 0 && <p className="text-sm text-ink-4">No tickets.</p>}
-              {rows.map((t) => (
-                <Card key={t.id} className="p-5">
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-semibold">{t.subject} <span className="font-normal text-ink-4">· {t.category} · {t.user.name}</span></p>
-                    <Badge tone={t.status === "OPEN" ? "warning" : "neutral"}>{t.status.toLowerCase()}</Badge>
-                  </div>
-                  <ul className="space-y-2">{t.messages.map((m) => <li key={m.id} className={m.isStaff ? "rounded-xl bg-gold-wash p-3 text-sm" : "rounded-xl bg-paper-2 p-3 text-sm"}><p className="flex items-center gap-2 text-[12px] text-ink-4"><span>{m.isStaff ? "Staff" : t.user.name} · {formatDate(m.createdAt, true)}</span>{m.isAutomated && <Badge tone="info">Automated</Badge>}</p><p className="whitespace-pre-line">{m.body}</p></li>)}</ul>
-                  {t.status !== "CLOSED" && <div className="mt-3"><SimpleForm action={ticketReplyAction} hidden={{ ticketId: t.id }} columns={1} resetOnSuccess submit="Reply" fields={[{ name: "body", label: "Reply", type: "textarea", rows: 2, required: true }]} /></div>}
-                </Card>
-              ))}
+            <PageHeader title="Support desk" description="Customers who have waited longest come first." />
+            <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <StatCard label="Needs reply" value={stats.needsReply} hint={stats.waitedOverADay ? `${stats.waitedOverADay} waiting over 24 h` : "None waiting over 24 h"} tone={stats.waitedOverADay ? "danger" : undefined} />
+              <StatCard label="Urgent" value={stats.urgent} tone={stats.urgent ? "danger" : undefined} />
+              <StatCard label="Unassigned" value={stats.unassigned} hint={`${stats.mine} assigned to you`} />
+              <StatCard label="First reply" value={median === null ? "–" : median < 1 ? "< 1 h" : `${Math.round(median)} h`} hint="Median, last 30 days" />
             </div>
+
+            <form role="search" className="card mb-6 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_auto]">
+              <Input type="search" name="q" defaultValue={f.q} aria-label="Search tickets" placeholder="Subject, customer or order" maxLength={80} />
+              <Select name="status" defaultValue={f.status ?? ""} aria-label="Status">
+                <option value="">Still open</option>
+                {TICKET_STATUSES.map((s) => <option key={s} value={s}>{STAFF_STATUS_LABEL[s]}</option>)}
+                <option value="ALL">All tickets</option>
+              </Select>
+              <Select name="priority" defaultValue={f.priority ?? ""} aria-label="Priority">
+                <option value="">Any priority</option>
+                {TICKET_PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}
+              </Select>
+              <Select name="category" defaultValue={f.category ?? ""} aria-label="Topic">
+                <option value="">Any topic</option>
+                {TICKET_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+              </Select>
+              <Select name="assignee" defaultValue={f.assignee ?? ""} aria-label="Assigned to">
+                <option value="">Anyone</option>
+                <option value="me">Assigned to me</option>
+                <option value="none">Unassigned</option>
+              </Select>
+              <button className={buttonClass("primary", "md", "min-h-11")}>Filter</button>
+            </form>
+
+            {queue.rows.length === 0 ? (
+              <EmptyState title={filtered ? "No matching tickets" : "All caught up"} description={filtered ? "Try fewer filters." : "New customer requests will appear here."} action={filtered ? <ButtonLink href="/admin/support" variant="outline">Clear filters</ButtonLink> : undefined} />
+            ) : (
+              <ul className="card divide-y divide-line overflow-hidden">
+                {queue.rows.map((t) => (
+                  <li key={t.id}>
+                    <Link href={`/admin/support/${t.id}`} className="grid grid-cols-1 gap-2 px-4 py-4 transition hover:bg-paper-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-5">
+                      <span className="min-w-0">
+                        <span className="block break-words font-medium">{t.subject}</span>
+                        <span className="block break-words text-[13px] text-ink-3">
+                          {t.user.name} · {t.category} · {t.assignee ? t.assignee.name : "Unassigned"}
+                          {t._count.notes > 0 && ` · ${t._count.notes} ${t._count.notes === 1 ? "note" : "notes"}`}
+                        </span>
+                      </span>
+                      <span className="flex flex-wrap items-center gap-2 sm:justify-end">
+                        {(t.priority === "URGENT" || t.priority === "HIGH") && <Badge tone={t.priority === "URGENT" ? "danger" : "gold"}>{PRIORITY_LABEL[t.priority as TicketPriority]}</Badge>}
+                        {isOverdue(t) && <Badge tone="danger">Overdue</Badge>}
+                        <Badge tone={STATUS_TONE[t.status]}>{STAFF_STATUS_LABEL[t.status]}</Badge>
+                        <span className="text-[13px] text-ink-3">{t.waitingSince ? `waiting ${timeAgo(t.waitingSince).replace(" ago", "")}` : `updated ${timeAgo(t.updatedAt)}`}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Pager path="/admin/support" page={queue.page} pages={queue.pages} params={f} />
           </>
         );
       }}

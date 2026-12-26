@@ -21,8 +21,8 @@ export default function Page({ searchParams }: { searchParams: Promise<{ q?: str
           <>
             <PageHeader title="Users" />
             <form className="mb-4 flex flex-wrap gap-2">
-              <input name="q" defaultValue={sp.q} placeholder="Name or email" className="h-10 rounded-full border border-line bg-white px-4 text-sm" />
-              <select name="role" defaultValue={role ?? ""} className="h-10 rounded-full border border-line bg-white px-3 text-sm">
+              <input name="q" type="search" aria-label="Search users by name or email" defaultValue={sp.q} placeholder="Name or email" className="h-10 rounded-full border border-line bg-white px-4 text-sm" />
+              <select name="role" aria-label="Role" defaultValue={role ?? ""} className="h-10 rounded-full border border-line bg-white px-3 text-sm">
                 <option value="">All roles</option>
                 {ROLE_KEYS.map((r) => <option key={r} value={r}>{r.replace("_", " ")}</option>)}
               </select>

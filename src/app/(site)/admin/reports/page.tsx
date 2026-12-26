@@ -25,7 +25,7 @@ export default function Page({ searchParams }: { searchParams: Promise<{ status?
                 <ul className="space-y-1 text-sm">{flags.map((f) => <li key={f.id}><Badge tone="danger">{f.severity.toLowerCase()}</Badge> {f.targetType} <code className="text-[12px]">{f.targetId}</code> — {f.reason} <span className="text-ink-4">· {timeAgo(f.createdAt)}</span></li>)}</ul>
               </Card>
             )}
-            <div className="flex gap-1.5">{(["OPEN", "RESOLVED", "DISMISSED"] as const).map((t) => <Link key={t} href={`/admin/reports?status=${t}`} className={cn("rounded-full px-3 py-1 text-[13px]", status === t ? "bg-ink text-paper" : "border border-line bg-white")}>{t.toLowerCase()}</Link>)}</div>
+            <div className="flex gap-1.5">{(["OPEN", "RESOLVED", "DISMISSED"] as const).map((t) => <Link key={t} href={`/admin/reports?status=${t}`} className={cn("tap inline-flex items-center justify-center rounded-full px-3 py-1 text-[13px]", status === t ? "bg-ink text-paper" : "border border-line bg-white")}>{t.toLowerCase()}</Link>)}</div>
             <Table>
               <thead><tr><Th>Target</Th><Th>Reason</Th><Th>Reporter</Th><Th>When</Th><Th /></tr></thead>
               <tbody>

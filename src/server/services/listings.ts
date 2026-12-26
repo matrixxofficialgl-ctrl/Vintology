@@ -1,7 +1,7 @@
 import "server-only";
-import { db, type Tx } from "@/server/db";
+import { db, type DbOrTx, type Tx } from "@/server/db";
 import { assertVendorMember, requirePermission, type Actor } from "@/server/auth/actor";
-import { AppError, forbidden, invalid, notFound } from "@/server/errors";
+import { AppError, conflict, forbidden, invalid, notFound } from "@/server/errors";
 import { validateBargainConfig } from "@/domain/bargain";
 import { screenListingText, type ScreeningCategory } from "@/domain/listing-screening";
 import { fromMinor } from "@/lib/money";
@@ -250,6 +250,12 @@ export async function updateListing(actor: Actor, listingId: string, input: List
 }
 
 /** Seller-initiated status changes. Approval is admin-only (see moderation service). */
+/** Change status only if it is still what the caller checked: a moderator may have acted in between. */
+async function moveListing(tx: DbOrTx, id: string, from: ListingStatus, to: ListingStatus) {
+  const r = await tx.listing.updateMany({ where: { id, status: from, deletedAt: null }, data: { status: to } });
+  if (r.count !== 1) throw conflict("This listing was just updated. Refresh and try again.");
+}
+
 export async function setListingStatus(actor: Actor, listingId: string, to: "PAUSED" | "ACTIVE" | "SOLD" | "PENDING_REVIEW") {
   const l = await db.listing.findUnique({ where: { id: listingId }, include: { vendor: true } });
   if (!l || l.deletedAt) throw notFound("Listing");
@@ -276,14 +282,15 @@ export async function setListingStatus(actor: Actor, listingId: string, to: "PAU
     if (screening.length) {
       target = "PENDING_REVIEW";
       await db.$transaction(async (tx) => {
-        await tx.listing.update({ where: { id: listingId }, data: { status: target } });
+        await moveListing(tx, listingId, l.status, target);
         await recordScreeningFlag(tx, listingId, screening);
       });
       await search.removeListing(listingId);
       return db.listing.findUniqueOrThrow({ where: { id: listingId } });
     }
   }
-  const updated = await db.listing.update({ where: { id: listingId }, data: { status: target } });
+  await moveListing(db, listingId, l.status, target);
+  const updated = await db.listing.findUniqueOrThrow({ where: { id: listingId } });
   if (to === "ACTIVE") await search.indexListing(listingId);
   else await search.removeListing(listingId);
   return updated;
@@ -339,8 +346,10 @@ export async function adjustStock(actor: Actor, variantId: string, newStock: num
   if (!v) throw notFound("Variant");
   assertVendorMember(actor, v.listing.vendorId);
   await db.$transaction(async (tx) => {
+    // lock the row: a sale landing now must not skew the recorded difference
+    const [{ stock }] = await tx.$queryRaw<{ stock: number }[]>`SELECT stock FROM listing_variants WHERE id = ${variantId} FOR UPDATE`;
     await tx.listingVariant.update({ where: { id: variantId }, data: { stock: newStock } });
-    await tx.inventoryMovement.create({ data: { variantId, delta: newStock - v.stock, reason: "ADJUSTMENT", actorId: actor.userId } });
+    await tx.inventoryMovement.create({ data: { variantId, delta: newStock - stock, reason: "ADJUSTMENT", actorId: actor.userId } });
     if (newStock > 0 && v.listing.status === "OUT_OF_STOCK") await tx.listing.update({ where: { id: v.listingId }, data: { status: "ACTIVE" } });
   });
 }

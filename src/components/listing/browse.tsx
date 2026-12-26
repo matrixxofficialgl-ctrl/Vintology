@@ -7,8 +7,20 @@ import { ListingGrid } from "./listing-card";
 import { CATEGORY_TREE } from "@/domain/categories";
 import { CITIES } from "@/domain/cities";
 import { EmptyState, buttonClass } from "@/components/ui/primitives";
+import { FilterPanel } from "./filter-panel";
 import { SaveSearchButton } from "./save-search";
 import { cn } from "@/lib/utils";
+
+const CHIP_NAME: Record<string, string> = { q: "Search", category: "Category", kind: "Type", brand: "Brand", condition: "Condition", city: "City", min: "From Rs", max: "Up to Rs", rating: "Rating", delivery: "Delivery", store: "Store" };
+const CHIP_FLAG: Record<string, string> = { bargain: "Accepts offers", deals: "On sale", verified: "Verified sellers" };
+const CHIP_VALUE: Record<string, string> = {
+  ...CONDITION_LABEL, PRODUCT: "Store products", CLASSIFIED: "Classifieds", SERVICE: "Services", DELIVERY: "Home delivery", COLLECTION: "Collection", ONLINE: "Online / remote", ON_SITE: "On-site service",
+  ...Object.fromEntries(CATEGORY_TREE.flatMap((c) => [c, ...(c.children ?? [])]).map((c) => [c.slug, c.name])),
+};
+function chipLabel(key: string, value: string) {
+  if (CHIP_FLAG[key]) return CHIP_FLAG[key];
+  return `${CHIP_NAME[key]}: ${key === "rating" ? `${value}★ & up` : ["condition", "kind", "delivery", "category"].includes(key) ? (CHIP_VALUE[value] ?? value) : value}`;
+}
 
 export type RawParams = Record<string, string | string[] | undefined>;
 
@@ -70,12 +82,13 @@ export async function BrowseResults({
   const pageSize = 24;
   const [result, actor] = await Promise.all([search.search(q, pageSize), getActor()]);
   const pages = Math.max(1, Math.ceil(result.total / pageSize));
-  const activeChips = Object.entries(current).filter(([k]) => !["sort", "page"].includes(k) && !(k in preset));
+  const activeChips = Object.entries(current).filter(([k]) => (k in CHIP_NAME || k in CHIP_FLAG) && !(k in preset));
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[250px_1fr]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-8">
       <aside aria-label="Filters">
-        <form method="get" action={basePath} className="card sticky top-36 space-y-5 p-5 text-sm">
+        <FilterPanel active={activeChips.filter(([k]) => k !== "q").length}>
+        <form method="get" action={basePath} className="card space-y-5 p-5 text-sm">
           {q.q && <input type="hidden" name="q" value={q.q} />}
           {current.sort && <input type="hidden" name="sort" value={current.sort} />}
           {!hide.includes("category") && (
@@ -160,6 +173,7 @@ export async function BrowseResults({
             </Link>
           </div>
         </form>
+        </FilterPanel>
       </aside>
 
       <section aria-live="polite">
@@ -173,14 +187,14 @@ export async function BrowseResults({
               </>
             )}
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 max-w-full items-center gap-2 max-lg:w-full max-lg:flex-wrap">
             {actor && <SaveSearchButton query={current} />}
-            <div className="flex flex-wrap gap-1 rounded-full border border-line bg-white p-1 text-[13px]">
+            <div role="group" aria-label="Sort results" className="no-scrollbar flex min-w-0 gap-1 overflow-x-auto rounded-full border border-line bg-white p-1 text-[13px]">
               {SORTS.map(([key, label]) => (
                 <Link
                   key={key}
                   href={hrefWith(basePath, current, { sort: key === "recommended" ? null : key })}
-                  className={cn("rounded-full px-3 py-1", q.sort === key ? "bg-ink text-paper" : "text-ink-3 hover:text-ink")}
+                  className={cn("tap inline-flex shrink-0 items-center justify-center rounded-full px-3 py-1", q.sort === key ? "bg-ink text-paper" : "text-ink-3 hover:text-ink")}
                   aria-current={q.sort === key ? "true" : undefined}
                 >
                   {label}
@@ -192,8 +206,8 @@ export async function BrowseResults({
         {activeChips.length > 0 && (
           <div className="mb-4 flex flex-wrap gap-2">
             {activeChips.map(([k, v]) => (
-              <Link key={k} href={hrefWith(basePath, current, { [k]: null })} className="rounded-full bg-gold-wash px-3 py-1 text-[13px] text-gold-ink hover:bg-gold/20">
-                {k}: {v} ✕
+              <Link key={k} href={hrefWith(basePath, current, { [k]: null })} aria-label={`Remove filter ${chipLabel(k, v)}`} className="tap inline-flex items-center gap-1.5 rounded-full bg-gold-wash px-3 py-1 text-[13px] text-gold-ink hover:bg-gold/20">
+                {chipLabel(k, v)} <span aria-hidden>✕</span>
               </Link>
             ))}
           </div>

@@ -50,9 +50,3 @@ export function newToken(bytes = 32) {
 export function sha256(value: string) {
   return createHash("sha256").update(value).digest("hex");
 }
-
-export function safeEqual(a: string, b: string) {
-  const ab = Buffer.from(a);
-  const bb = Buffer.from(b);
-  return ab.length === bb.length && timingSafeEqual(ab, bb);
-}

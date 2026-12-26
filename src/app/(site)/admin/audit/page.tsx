@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Gate } from "@/components/layout/gate";
 import { auditLogs } from "@/server/services/admin";
-import { PageHeader, Table, Td, Th } from "@/components/ui/primitives";
+import { buttonClass, EmptyState, PageHeader, Table, Td, Th } from "@/components/ui/primitives";
 import { formatDate } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Audit log", robots: { index: false } };
@@ -15,8 +15,11 @@ export default function Page({ searchParams }: { searchParams: Promise<{ q?: str
         return (
           <>
             <PageHeader title="Audit log" description="Append-only record of sensitive actions." />
-            <form className="mb-4"><input name="q" defaultValue={q} placeholder="Action, entity type or id" className="h-10 w-80 rounded-full border border-line bg-white px-4 text-sm" /></form>
-            <Table>
+            <form role="search" className="mb-4 flex max-w-md gap-2">
+              <input name="q" type="search" aria-label="Search the audit log" defaultValue={q} placeholder="Action, entity type or id" className="h-11 min-w-0 flex-1 rounded-full border border-line bg-white px-4 text-sm" />
+              <button className={buttonClass("outline", "md")}>Search</button>
+            </form>
+            {rows.length === 0 ? <EmptyState title={q ? `Nothing matches “${q}”` : "No activity yet"} description="Try an action such as payout.paid, or paste an id." /> : <Table>
               <thead><tr><Th>When</Th><Th>Actor</Th><Th>Action</Th><Th>Entity</Th><Th>Change</Th></tr></thead>
               <tbody>
                 {rows.map((r) => (
@@ -29,7 +32,7 @@ export default function Page({ searchParams }: { searchParams: Promise<{ q?: str
                   </tr>
                 ))}
               </tbody>
-            </Table>
+            </Table>}
           </>
         );
       }}

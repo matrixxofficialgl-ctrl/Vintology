@@ -24,7 +24,7 @@ async function Content({ searchParams }: Props) {
   const actor = await requirePageActor("/messages");
   const { q } = await searchParams;
   return (
-    <div className="card grid h-[70vh] overflow-hidden md:grid-cols-[340px_1fr]">
+    <div className="card grid grid-cols-1 h-[70vh] overflow-hidden md:grid-cols-[340px_minmax(0,1fr)]">
       <div className="border-line md:border-r">
         <Inbox actor={actor} q={q?.slice(0, 80)} />
       </div>

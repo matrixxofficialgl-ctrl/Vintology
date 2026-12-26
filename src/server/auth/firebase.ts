@@ -47,8 +47,8 @@ const failed = () => new AppError("GOOGLE_SIGN_IN_FAILED", "Google sign-in faile
 
 async function loadKeys(fetchImpl: typeof fetch, force: boolean) {
   if (!force && keyCache && keyCache.expires > Date.now()) return keyCache.keys;
-  const res = await fetchImpl(FIREBASE_JWKS_URL);
-  if (!res.ok) throw new AppError("GOOGLE_SIGN_IN_UNAVAILABLE", "Google sign-in is unavailable right now. Please try again shortly.", 503);
+  const res = await fetchImpl(FIREBASE_JWKS_URL, { signal: AbortSignal.timeout(5_000) }).catch(() => null);
+  if (!res?.ok) throw new AppError("GOOGLE_SIGN_IN_UNAVAILABLE", "Google sign-in is unavailable right now. Please try again shortly.", 503);
   const body = (await res.json()) as { keys?: Jwk[] };
   const keys = new Map<string, CryptoKey>();
   for (const k of body.keys ?? []) {

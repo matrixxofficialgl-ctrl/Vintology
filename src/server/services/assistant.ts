@@ -6,7 +6,7 @@ import { can, loadActor, requirePermission, type Actor } from "@/server/auth/act
 import { AppError, invalid } from "@/server/errors";
 import { rateLimit } from "@/server/rate-limit";
 import { vendorBalances } from "./ledger";
-import { openTicket } from "./engagement";
+import { openTicket } from "./support";
 import { notifyUsers } from "./notifications";
 import { audit } from "./audit";
 import { formatMoney, fromMinor } from "@/lib/money";
@@ -35,8 +35,6 @@ import {
  *   (metadata only). Any provider problem becomes a helpful fallback; the
  *   marketplace never depends on the assistant.
  */
-
-export type ChatMessage = { role: "user" | "assistant"; content: string };
 
 /** Streams model output as text deltas. Injected in tests. */
 export type ModelRunner = (model: string, messages: { role: "system" | "user" | "assistant"; content: string }[], opts: { maxTokens: number; signal: AbortSignal }) => Promise<AsyncIterable<string>>;
@@ -93,12 +91,14 @@ export function aiBindingPresent(): boolean {
   }
 }
 
+const neonAiGatewayConfigured = () => !!(process.env.NEON_AI_GATEWAY_BASE_URL && process.env.NEON_AI_GATEWAY_TOKEN && process.env.NEON_AI_GATEWAY_MODEL);
+
 export async function assistantBootstrap(actor: Actor | null) {
   const s = await assistantSettings();
   const { role } = resolveAssistant(actor);
-  // Don't advertise the assistant where it cannot answer (no AI binding,
-  // e.g. the AWS/Node runtime): the widget stays hidden instead of failing.
-  return { enabled: s.enabled && aiBindingPresent(), signedIn: !!actor, suggestions: SUGGESTIONS[role] };
+  // Don't advertise the assistant where it cannot answer: the widget stays
+  // hidden unless this runtime's provider (see defaultModelRunner) is set up.
+  return { enabled: s.enabled && (onCloudflare ? aiBindingPresent() : neonAiGatewayConfigured()), signedIn: !!actor, suggestions: SUGGESTIONS[role] };
 }
 
 // ------------------------------------------------------------------ verified context
@@ -480,7 +480,7 @@ const AUTOMATED_ANSWER_PREFIX = "[Automated answer]";
  * Idempotent: a ticket that already has an automated answer (or a human
  * staff reply) is left alone.
  */
-export async function maybeSupportAiFirstAnswer(ticketId: string, runner: ModelRunner = workersAiRunner): Promise<void> {
+export async function maybeSupportAiFirstAnswer(ticketId: string, runner: ModelRunner = defaultModelRunner): Promise<void> {
   const started = Date.now();
   let settings: Awaited<ReturnType<typeof assistantSettings>> | null = null;
   let userId: string | null = null;
@@ -573,7 +573,7 @@ export async function maybeSupportAiFirstAnswer(ticketId: string, runner: ModelR
         category: "SECURITY",
         title: "Automated answer on your support ticket",
         body: ticket.subject,
-        link: "/account/support",
+        link: `/account/support/${ticketId}`,
       });
     });
     await logUsage({

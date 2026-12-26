@@ -46,13 +46,14 @@ const NEXT: Record<string, PayoutStatus[]> = {
 export async function updatePayoutStatus(actor: Actor, payoutId: string, to: PayoutStatus, opts: { reference?: string; note?: string } = {}) {
   requirePermission(actor, "payout.approve");
   await db.$transaction(async (tx) => {
-    const p = await tx.payout.findUnique({ where: { id: payoutId }, include: { vendor: { select: { verificationStatus: true } } } });
+    const p = await tx.payout.findUnique({ where: { id: payoutId }, include: { vendor: { select: { verificationStatus: true, status: true } } } });
     if (!p) throw notFound("Payout");
     if (!NEXT[p.status]?.includes(to)) throw invalid(`Can't move a ${p.status.toLowerCase()} payout to ${to.toLowerCase()}.`);
     if (to === "PAID" && !opts.reference?.trim()) throw invalid("Enter the bank/transfer reference.");
     // KYC gate at the point money leaves, not just at request time: a vendor
     // suspended/unverified after requesting must not be paid out.
     if (to === "PAID" && p.vendor.verificationStatus !== "VERIFIED") throw forbidden("This vendor has not completed identity verification (KYC), so the payout cannot be marked paid.");
+    if (to === "PAID" && p.vendor.status !== "APPROVED") throw forbidden("This vendor's account is not active, so the payout cannot be marked paid.");
     const r = await tx.payout.updateMany({
       where: { id: payoutId, status: p.status },
       data: { status: to, reviewedById: actor.userId, reviewedAt: new Date(), reference: opts.reference ?? p.reference, note: opts.note ?? p.note, ...(to === "PAID" ? { paidAt: new Date() } : {}) },

@@ -26,7 +26,7 @@ export default function OrdersPage({ searchParams }: { searchParams: Promise<{ t
             <PageHeader title="Orders" />
             <div className="no-scrollbar mb-5 flex gap-2 overflow-x-auto">
               {TABS.map(([k, l]) => (
-                <Link key={k} href={`/account/orders?tab=${k}`} className={cn("shrink-0 rounded-full px-4 py-1.5 text-sm", filter === k ? "bg-ink text-paper" : "border border-line bg-white")}>{l}</Link>
+                <Link key={k} href={`/account/orders?tab=${k}`} className={cn("tap inline-flex shrink-0 items-center justify-center rounded-full px-4 py-1.5 text-sm", filter === k ? "bg-ink text-paper" : "border border-line bg-white")}>{l}</Link>
               ))}
             </div>
             {orders.length === 0 ? (

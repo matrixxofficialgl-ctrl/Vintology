@@ -4,7 +4,8 @@ import { can } from "@/server/auth/actor";
 import { clientIpFrom } from "@/server/auth/client-ip";
 import { PostgresStore } from "@/server/rate-limit";
 import { createListing, setListingStatus, updateListing } from "@/server/services/listings";
-import { moderateListing, moderationQueue, staffTickets } from "@/server/services/admin";
+import { ticketQueue } from "@/server/services/support";
+import { moderateListing, moderationQueue } from "@/server/services/admin";
 import { getListingBySlug } from "@/server/services/catalog";
 import { listingInput } from "@/schemas/listing";
 import { cat, makeListing, makeUser, makeVendor, resetDb } from "../support/factories";
@@ -63,12 +64,12 @@ describe("support role", () => {
     expect(support.isStaff).toBe(true);
     expect(can(support, "support.handle")).toBe(true);
     for (const p of ["admin.dashboard", "listing.moderate", "finance.view", "user.manage", "refund.decide", "payout.approve"] as const) expect(can(support, p)).toBe(false);
-    await expect(staffTickets(support)).resolves.toEqual([]);
+    await expect(ticketQueue(support)).resolves.toMatchObject({ rows: [], total: 0 });
     await expect(moderationQueue(support)).rejects.toMatchObject({ code: "FORBIDDEN" });
 
     const moderator = await makeUser(["moderator"]);
     expect(can(moderator, "support.handle")).toBe(false);
-    await expect(staffTickets(moderator)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(ticketQueue(moderator)).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });
 

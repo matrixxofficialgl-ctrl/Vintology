@@ -26,8 +26,8 @@ export default function Page({ searchParams }: { searchParams: Promise<{ status?
         return (
           <>
             <PageHeader title="Listing moderation" description="Oldest first. Rejections and suspensions require a reason that is shown to the seller." />
-            <div className="mb-4 flex gap-1.5">
-              {TABS.map((t) => <Link key={t} href={`/admin/listings?status=${t}`} className={cn("rounded-full px-3 py-1 text-[13px]", status === t ? "bg-ink text-paper" : "border border-line bg-white")}>{t.replace("_", " ").toLowerCase()}</Link>)}
+            <div className="mb-4 flex flex-wrap gap-1.5">
+              {TABS.map((t) => <Link key={t} href={`/admin/listings?status=${t}`} className={cn("tap inline-flex items-center justify-center rounded-full px-3 py-1 text-[13px]", status === t ? "bg-ink text-paper" : "border border-line bg-white")}>{t.replace("_", " ").toLowerCase()}</Link>)}
             </div>
             {rows.length === 0 ? <EmptyState icon={<CheckCircle2 className="h-8 w-8" />} title="Queue is clear" /> : (
               <div className="space-y-3">

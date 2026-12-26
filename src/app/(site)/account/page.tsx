@@ -48,7 +48,7 @@ export default function AccountHome() {
             <section>
               <div className="mb-3 flex items-end justify-between">
                 <h2 className="text-2xl font-semibold">Active orders</h2>
-                <Link href="/account/orders" className="text-sm text-gold-ink hover:underline">All orders</Link>
+                <Link href="/account/orders" className="tap inline-flex items-center text-sm text-gold-ink hover:underline">All orders</Link>
               </div>
               {orders.length === 0 ? (
                 <EmptyState icon={<Package className="h-8 w-8" />} title="No active orders" action={<ButtonLink href="/" size="sm">Browse the marketplace</ButtonLink>} />
@@ -72,7 +72,7 @@ export default function AccountHome() {
                 </ul>
               )}
             </section>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Card className="p-5"><Handshake className="mb-2 h-6 w-6 text-gold" /><p className="font-semibold">Bargain Zone</p><p className="mb-3 text-[13px] text-ink-3">Items whose sellers accept offers.</p><ButtonLink href="/bargain" size="sm" variant="outline">Explore</ButtonLink></Card>
               <Card className="p-5"><Heart className="mb-2 h-6 w-6 text-gold" /><p className="font-semibold">Your wishlist</p><p className="mb-3 text-[13px] text-ink-3">Keep an eye on price drops.</p><ButtonLink href="/account/wishlist" size="sm" variant="outline">Open</ButtonLink></Card>
               <Card className="p-5"><Bell className="mb-2 h-6 w-6 text-gold" /><p className="font-semibold">{isSeller ? "Seller Centre" : "Start selling"}</p><p className="mb-3 text-[13px] text-ink-3">{isSeller ? "Manage listings, orders and payouts." : "Turn what you own into income."}</p><ButtonLink href={isSeller ? "/seller" : "/sell"} size="sm" variant="outline">{isSeller ? "Go" : "Learn more"}</ButtonLink></Card>

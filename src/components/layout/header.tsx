@@ -41,7 +41,7 @@ async function HeaderActions() {
   if (!actor) {
     return (
       <div className="flex items-center gap-1.5">
-        <Link href="/login" className="hidden px-3 text-sm font-medium text-ink-2 hover:text-ink sm:inline">
+        <Link href="/login" className="tap hidden items-center px-3 text-sm font-medium text-ink-2 hover:text-ink sm:inline-flex">
           Login
         </Link>
         {/* cn() is plain clsx: a "hidden" passed to buttonClass loses to its base inline-flex,
@@ -51,7 +51,7 @@ async function HeaderActions() {
             Register
           </Link>
         </span>
-        <Link href="/login?next=/cart" aria-label="Cart" className="relative rounded-full p-2.5 text-ink-2 hover:bg-paper-2">
+        <Link href="/login?next=/cart" aria-label="Cart" className="tap relative inline-flex items-center justify-center rounded-full p-2.5 text-ink-2 hover:bg-paper-2">
           <ShoppingBag className="h-5 w-5" />
         </Link>
       </div>
@@ -60,14 +60,14 @@ async function HeaderActions() {
   const [cart, unread, vendor] = await Promise.all([cartCount(actor.userId), unreadCounts(actor.userId), primaryVendorFor(actor)]);
   return (
     <div className="flex items-center gap-0.5">
-      <Link href="/account/wishlist" aria-label="Wishlist" className="relative hidden rounded-full p-2.5 text-ink-2 hover:bg-paper-2 sm:inline-flex">
+      <Link href="/account/wishlist" aria-label="Wishlist" className="tap relative hidden items-center justify-center rounded-full p-2.5 text-ink-2 hover:bg-paper-2 sm:inline-flex">
         <Heart className="h-5 w-5" />
       </Link>
-      <Link href="/messages" aria-label={unread.conversations ? `Messages, ${unread.conversations} unread` : "Messages"} className="relative hidden rounded-full p-2.5 text-ink-2 hover:bg-paper-2 sm:inline-flex">
+      <Link href="/messages" aria-label={unread.conversations ? `Messages, ${unread.conversations} unread` : "Messages"} className="tap relative hidden items-center justify-center rounded-full p-2.5 text-ink-2 hover:bg-paper-2 sm:inline-flex">
         <MessageCircle className="h-5 w-5" />
         <CountDot n={unread.conversations} />
       </Link>
-      <Link href="/cart" aria-label={cart ? `Cart, ${cart} item${cart === 1 ? "" : "s"}` : "Cart"} className="relative rounded-full p-2.5 text-ink-2 hover:bg-paper-2">
+      <Link href="/cart" aria-label={cart ? `Cart, ${cart} item${cart === 1 ? "" : "s"}` : "Cart"} className="tap relative inline-flex items-center justify-center rounded-full p-2.5 text-ink-2 hover:bg-paper-2">
         <ShoppingBag className="h-5 w-5" />
         <CountDot n={cart} />
       </Link>
@@ -80,25 +80,25 @@ export function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur-md">
       <div className="hidden bg-ink text-[12px] text-paper/80 sm:block">
-        <div className="container-vt flex h-8 items-center justify-between">
-          <p>
+        <div className="container-vt flex h-11 items-center justify-end lg:h-8 lg:justify-between">
+          <p className="hidden lg:block">
             <span className="text-gold-2">Discover. Bargain. Buy. Sell.</span> — Make an offer on thousands of items.
           </p>
           <div className="flex items-center gap-5">
             <CurrencySwitcher />
-            <Link href="/sell" className="hover:text-paper">Sell on Vintology</Link>
-            <Link href="/help" className="hover:text-paper">Help Centre</Link>
-            <Link href="/buyer-protection" className="hover:text-paper">Buyer Protection</Link>
+            <Link href="/sell" className="tap inline-flex items-center whitespace-nowrap hover:text-paper">Sell on Vintology</Link>
+            <Link href="/help" className="tap inline-flex items-center whitespace-nowrap hover:text-paper">Help Centre</Link>
+            <Link href="/buyer-protection" className="tap inline-flex items-center whitespace-nowrap hover:text-paper">Buyer Protection</Link>
           </div>
         </div>
       </div>
-      <div className="container-vt flex h-16 items-center gap-2 sm:gap-3 lg:gap-6">
+      <div className="container-vt flex h-16 items-center gap-1 min-[360px]:gap-2 sm:gap-3 lg:gap-6">
         <Suspense fallback={<MobileMenu nav={NAV} />}>
           <MobileMenuWithUser />
         </Suspense>
         <Logo className="shrink-0" withWordmark size={38} responsive />
-        {/* min-w-0: lets the search bar shrink at tablet widths instead of pushing the header past the viewport */}
-        <div className="hidden min-w-0 flex-1 md:block">
+        {/* Below lg the search bar has its own row: beside the logo and buttons it had no room to type in. */}
+        <div className="hidden min-w-0 flex-1 lg:block">
           <Suspense fallback={<div className="h-12 w-full rounded-full border border-line bg-white" />}>
             <SearchBar />
           </Suspense>
@@ -109,9 +109,9 @@ export function Header() {
           </Suspense>
         </div>
       </div>
-      <div className="container-vt pb-3 md:hidden">
+      <div className="container-vt pb-3 lg:hidden">
         <Suspense fallback={<div className="h-12 w-full rounded-full border border-line bg-white" />}>
-          <SearchBar compact />
+          <SearchBar />
         </Suspense>
       </div>
       <nav aria-label="Primary" className="relative hidden border-t border-line/70 lg:block">

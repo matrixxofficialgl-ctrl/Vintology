@@ -113,8 +113,8 @@ export function RegisterForm({ initialIntent, next }: { initialIntent: string; n
       {needsStore && <Text name="storeName" label={intent === "service" ? "Business name" : "Store name"} required />}
       {intent !== "shopper" && <Text name="phone" label="Phone (optional)" type="tel" autoComplete="tel" />}
       <PasswordField autoComplete="new-password" hint="At least 10 characters, with letters and a number or symbol." />
-      <label className="flex items-start gap-2 text-[13px] text-ink-3">
-        <input type="checkbox" name="acceptTerms" required className="mt-0.5 h-4 w-4 accent-[var(--color-gold)]" />
+      <label className="tap flex items-start gap-2.5 text-[13px] text-ink-3">
+        <input type="checkbox" name="acceptTerms" required className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-gold)]" />
         <span>
           I agree to the <Link href="/terms" className="underline">Terms of Service</Link> and <Link href="/privacy" className="underline">Privacy Policy</Link>
           {intent !== "shopper" && <> and the <Link href="/seller-guidelines" className="underline">Seller Guidelines</Link></>}.

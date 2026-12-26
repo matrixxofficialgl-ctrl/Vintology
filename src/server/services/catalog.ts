@@ -31,50 +31,24 @@ export async function getCategoryBySlug(slug: string) {
 
 /** Category ancestry, child → root. Used for commission resolution and breadcrumbs. */
 export async function categoryPath(categoryId: string): Promise<{ id: string; slug: string; name: string }[]> {
-  const path: { id: string; slug: string; name: string }[] = [];
-  let current: string | null = categoryId;
-  for (let i = 0; current && i < 5; i++) {
-    const c: { id: string; slug: string; name: string; parentId: string | null } | null = await db.category.findUnique({
-      where: { id: current },
-      select: { id: true, slug: true, name: true, parentId: true },
-    });
-    if (!c) break;
-    path.push({ id: c.id, slug: c.slug, name: c.name });
-    current = c.parentId;
-  }
-  return path;
+  const select = { id: true, slug: true, name: true } as const;
+  // Three levels at most (saveCategory enforces it), so one query covers the whole path.
+  const c = await db.category.findUnique({ where: { id: categoryId }, select: { ...select, parent: { select: { ...select, parent: { select } } } } });
+  return [c, c?.parent, c?.parent?.parent].flatMap((x) => (x ? [{ id: x.id, slug: x.slug, name: x.name }] : []));
 }
 
 const section = (where: Prisma.ListingWhereInput, orderBy: Prisma.ListingOrderByWithRelationInput[], take = 10) =>
   db.listing.findMany({ where: { AND: [PUBLIC_LISTING_WHERE, where] }, orderBy, take, select: publicListingSelect });
 
 export async function getHomeData() {
-  const now = new Date();
-  const [
-    categories,
-    flashDeals,
-    trending,
-    recent,
-    bargain,
-    used,
-    newest,
-    services,
-    sponsored,
-    topRated,
-    featuredStores,
-    topSellers,
-    banners,
-  ] = await Promise.all([
+  // Consolidated to 5 queries: the previous 13 parallel section queries (each with
+  // relation loads) exceeded the Workers Free 50-subrequest limit per invocation,
+  // throwing "Too many subrequests" and replacing the homepage with the error
+  // boundary. Sections are derived in memory from two listing pools.
+  const [categories, recentPool, popularPool, featuredStores, topSellers] = await Promise.all([
     db.category.findMany({ where: { parentId: null, isActive: true }, orderBy: { sortOrder: "asc" }, take: 12 }),
-    section({ salePrice: { not: null } }, [{ salesCount: "desc" }]),
-    section({}, [{ viewCount: "desc" }, { salesCount: "desc" }]),
-    section({ kind: { in: ["CLASSIFIED", "PRODUCT"] } }, [{ publishedAt: "desc" }]),
-    section({ bargainEnabled: true }, [{ publishedAt: "desc" }]),
-    section({ condition: { in: ["USED", "LIKE_NEW", "REFURBISHED"] } }, [{ publishedAt: "desc" }]),
-    section({ condition: "NEW", kind: "PRODUCT" }, [{ publishedAt: "desc" }]),
-    section({ kind: "SERVICE" }, [{ ratingAvg: "desc" }], 8),
-    section({ isSponsored: true }, [{ publishedAt: "desc" }], 6),
-    section({ ratingCount: { gt: 0 } }, [{ ratingAvg: "desc" }, { ratingCount: "desc" }]),
+    section({}, [{ publishedAt: "desc" }], 60),
+    section({}, [{ viewCount: "desc" }, { salesCount: "desc" }], 30),
     db.store.findMany({
       where: { vendor: { status: "APPROVED", deletedAt: null, type: { in: ["BUSINESS", "SERVICE"] } } },
       orderBy: [{ isPromoted: "desc" }, { followersCount: "desc" }],
@@ -87,13 +61,25 @@ export async function getHomeData() {
       take: 6,
       include: { store: true },
     }),
-    db.promotion.findMany({
-      where: { type: "BANNER", isActive: true, startsAt: { lte: now }, endsAt: { gte: now } },
-      orderBy: { sortOrder: "asc" },
-      take: 3,
-    }),
   ]);
-  return { categories, flashDeals, trending, recent, bargain, used, newest, services, sponsored, topRated, featuredStores, topSellers, banners };
+  const byId = new Map([...recentPool, ...popularPool].map((l) => [l.id, l]));
+  const pool = [...byId.values()];
+  const pick = (fn: (l: (typeof pool)[number]) => boolean, take = 10) => pool.filter(fn).slice(0, take);
+  return {
+    categories,
+    flashDeals: pick((l) => l.salePrice != null).sort((a, b) => b.salesCount - a.salesCount),
+    trending: popularPool.slice(0, 10),
+    recent: recentPool.filter((l) => l.kind === "CLASSIFIED" || l.kind === "PRODUCT").slice(0, 10),
+    bargain: pick((l) => l.bargainEnabled),
+    used: pick((l) => ["USED", "LIKE_NEW", "REFURBISHED"].includes(l.condition)),
+    newest: pick((l) => l.condition === "NEW" && l.kind === "PRODUCT"),
+    services: pick((l) => l.kind === "SERVICE", 8).sort((a, b) => b.ratingAvg - a.ratingAvg),
+    sponsored: pick((l) => l.isSponsored, 6),
+    topRated: pick((l) => l.ratingCount > 0).sort((a, b) => b.ratingAvg - a.ratingAvg || b.ratingCount - a.ratingCount),
+    featuredStores,
+    topSellers,
+    banners: [],
+  };
 }
 
 /** Full public product page model. Bargain thresholds are NOT selected. */
@@ -237,55 +223,7 @@ export async function getStoreBySlug(slug: string) {
   return { store, reviews, categories };
 }
 
-export async function listBrands() {
-  return db.brand.findMany({ where: { isActive: true }, orderBy: { name: "asc" } });
-}
-
-export async function allCategoriesFlat() {
-  return db.category.findMany({ where: { isActive: true }, orderBy: [{ depth: "asc" }, { sortOrder: "asc" }], select: { id: true, name: true, parentId: true, depth: true, slug: true } });
-}
-
 // ------------------------------------------------------------------ tag-filtered catalog
-
-/**
- * Paginated listings filtered by one or more tag slugs (AND logic by default).
- * Used by the /tag/[slug] page and admin tag stats.
- */
-export async function listingsByTags(
-  tagSlugs: string[],
-  opts: { page?: number; perPage?: number; logic?: "AND" | "OR" } = {},
-) {
-  const { page = 1, perPage = 24, logic = "OR" } = opts;
-  if (tagSlugs.length === 0) return { listings: [], total: 0, page, perPage, pages: 0 };
-
-  const tags = await db.tag.findMany({ where: { slug: { in: tagSlugs }, isActive: true }, select: { id: true, name: true, slug: true, color: true } });
-  if (tags.length === 0) return { listings: [], total: 0, page, perPage, pages: 0 };
-
-  const tagIds = tags.map((t) => t.id);
-
-  // Build filter: OR = any tag matches, AND = all tags match
-  const tagFilter =
-    logic === "AND"
-      ? tagIds.map((id) => ({ tags: { some: { tagId: id } } }))
-      : [{ tags: { some: { tagId: { in: tagIds } } } }];
-
-  const where: import("@/generated/prisma/client").Prisma.ListingWhereInput = {
-    AND: [PUBLIC_LISTING_WHERE, { AND: tagFilter }],
-  };
-
-  const [total, listings] = await Promise.all([
-    db.listing.count({ where }),
-    db.listing.findMany({
-      where,
-      orderBy: [{ publishedAt: "desc" }],
-      skip: (page - 1) * perPage,
-      take: perPage,
-      select: publicListingSelect,
-    }),
-  ]);
-
-  return { tags, listings, total, page, perPage, pages: Math.ceil(total / perPage) };
-}
 
 /**
  * Include tags in a listing detail fetch (used by getListingBySlug to surface badge data).

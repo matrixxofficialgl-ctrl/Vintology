@@ -136,6 +136,11 @@ export async function supportReplyAction(_: Prev, fd: FormData) {
   return runAction(async () => support.replyAsStaff(await actor(), String(fd.get("ticketId")), String(fd.get("body") ?? ""), { resolve: fd.get("resolve") === "on" }), "Reply sent.");
 }
 
+/** For enquiries from our other websites: staff already answered by email or WhatsApp. */
+export async function supportRecordAction(_: Prev, fd: FormData) {
+  return runAction(async () => support.replyAsStaff(await actor(), String(fd.get("ticketId")), String(fd.get("body") ?? ""), { resolve: fd.get("resolve") === "on" }), "Reply recorded.");
+}
+
 export async function supportNoteAction(_: Prev, fd: FormData) {
   return runAction(async () => support.addTicketNote(await actor(), String(fd.get("ticketId")), String(fd.get("body") ?? "")), "Note added.");
 }

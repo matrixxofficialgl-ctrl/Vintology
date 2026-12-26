@@ -490,8 +490,9 @@ export async function maybeSupportAiFirstAnswer(ticketId: string, runner: ModelR
       where: { id: ticketId },
       include: { messages: { orderBy: { createdAt: "asc" } } },
     });
-    if (!ticket || ticket.status !== "OPEN") return;
-    userId = ticket.userId;
+    if (!ticket?.userId || ticket.status !== "OPEN") return; // outside enquiries have no account to answer
+    const ownerId = ticket.userId;
+    userId = ownerId;
     const first = ticket.messages.find((m) => !m.isStaff);
     if (!first) return;
     if (ticket.messages.some((m) => m.isAutomated && m.body.startsWith(AUTOMATED_ANSWER_PREFIX))) return;
@@ -500,7 +501,7 @@ export async function maybeSupportAiFirstAnswer(ticketId: string, runner: ModelR
 
     settings = await assistantSettings();
     if (!settings.enabled) return;
-    const actor = await loadActor(ticket.userId);
+    const actor = await loadActor(ownerId);
     if (!actor) return;
     const resolved = resolveAssistant(actor);
     role = resolved.role;
@@ -508,7 +509,7 @@ export async function maybeSupportAiFirstAnswer(ticketId: string, runner: ModelR
     const guidance = resolved.guidance.filter((g) => !g.endsWith("_STAFF"));
 
     try {
-      await rateLimit("supportAiDaily", ticket.userId);
+      await rateLimit("supportAiDaily", ownerId);
       await rateLimit("assistantGlobalDaily", "global");
     } catch (e) {
       if (e instanceof AppError && e.code === "RATE_LIMITED") {
@@ -562,14 +563,14 @@ export async function maybeSupportAiFirstAnswer(ticketId: string, runner: ModelR
       await tx.supportMessage.create({
         data: {
           ticketId,
-          authorId: ticket.userId,
+          authorId: ownerId,
           isStaff: true,
           isAutomated: true,
           body: `${AUTOMATED_ANSWER_PREFIX} ${text}\n\nThis automated answer is for information only and may not cover your exact case. A member of our support team will review your ticket and reply here — you don't need to open another ticket.`,
         },
       });
       // Ticket deliberately stays OPEN for the human agent.
-      await notifyUsers(tx, [ticket.userId], {
+      await notifyUsers(tx, [ownerId], {
         category: "SECURITY",
         title: "Automated answer on your support ticket",
         body: ticket.subject,

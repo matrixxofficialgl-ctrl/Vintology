@@ -4,12 +4,12 @@ import { Gate } from "@/components/layout/gate";
 import { ticketQueue, ticketStats } from "@/server/services/support";
 import { Pager } from "@/components/ui/pager";
 import { Badge, ButtonLink, EmptyState, Input, PageHeader, Select, StatCard, buttonClass } from "@/components/ui/primitives";
-import { isOverdue, PRIORITY_LABEL, STAFF_STATUS_LABEL, STATUS_TONE, TICKET_CATEGORIES, TICKET_PRIORITIES, TICKET_STATUSES, type TicketPriority } from "@/domain/support";
+import { ENQUIRY_SOURCES, isEnquirySource, isOverdue, PRIORITY_LABEL, STAFF_STATUS_LABEL, STATUS_TONE, TICKET_CATEGORIES, TICKET_PRIORITIES, TICKET_STATUSES, ticketCustomer, type TicketPriority } from "@/domain/support";
 import { timeAgo } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Support desk", robots: { index: false } };
 
-type Params = { status?: string; priority?: string; category?: string; assignee?: string; q?: string; page?: string };
+type Params = { status?: string; priority?: string; category?: string; assignee?: string; source?: string; q?: string; page?: string };
 
 export default function Page({ searchParams }: { searchParams: Promise<Params> }) {
   return (
@@ -29,8 +29,8 @@ export default function Page({ searchParams }: { searchParams: Promise<Params> }
               <StatCard label="First reply" value={median === null ? "–" : median < 1 ? "< 1 h" : `${Math.round(median)} h`} hint="Median, last 30 days" />
             </div>
 
-            <form role="search" className="card mb-6 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_auto]">
-              <Input type="search" name="q" defaultValue={f.q} aria-label="Search tickets" placeholder="Subject, customer or order" maxLength={80} />
+            <form role="search" className="card mb-6 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Input type="search" name="q" defaultValue={f.q} aria-label="Search tickets" placeholder="Subject, customer or order" maxLength={80} className="lg:col-span-2" />
               <Select name="status" defaultValue={f.status ?? ""} aria-label="Status">
                 <option value="">Still open</option>
                 {TICKET_STATUSES.map((s) => <option key={s} value={s}>{STAFF_STATUS_LABEL[s]}</option>)}
@@ -43,6 +43,11 @@ export default function Page({ searchParams }: { searchParams: Promise<Params> }
               <Select name="category" defaultValue={f.category ?? ""} aria-label="Topic">
                 <option value="">Any topic</option>
                 {TICKET_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+              </Select>
+              <Select name="source" defaultValue={f.source ?? ""} aria-label="Website">
+                <option value="">All websites</option>
+                <option value="VINTOLOGY">Vintology</option>
+                {Object.entries(ENQUIRY_SOURCES).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
               </Select>
               <Select name="assignee" defaultValue={f.assignee ?? ""} aria-label="Assigned to">
                 <option value="">Anyone</option>
@@ -62,7 +67,7 @@ export default function Page({ searchParams }: { searchParams: Promise<Params> }
                       <span className="min-w-0">
                         <span className="block break-words font-medium">{t.subject}</span>
                         <span className="block break-words text-[13px] text-ink-3">
-                          {t.user.name} · {t.category} · {t.assignee ? t.assignee.name : "Unassigned"}
+                          {ticketCustomer(t)} · {isEnquirySource(t.source) ? `${ENQUIRY_SOURCES[t.source].label} enquiry` : t.category} · {t.assignee ? t.assignee.name : "Unassigned"}
                           {t._count.notes > 0 && ` · ${t._count.notes} ${t._count.notes === 1 ? "note" : "notes"}`}
                         </span>
                       </span>

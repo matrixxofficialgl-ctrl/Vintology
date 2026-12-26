@@ -83,7 +83,8 @@ export function TurnstileWidget({ onSuccess, onError, onExpire, action, siteKey 
         widgetId = window.turnstile.render(containerRef.current, {
           sitekey: key,
           action,
-          size: "flexible",
+          // "flexible" never goes below 300px, which overflows a 320px phone
+          size: containerRef.current.clientWidth < 300 ? "compact" : "flexible",
           theme: "auto",
           callback: (token: string) => callbacksRef.current.onSuccess(token),
           "error-callback": () => callbacksRef.current.onError?.(),

@@ -92,6 +92,7 @@ This is the Phase 12 exit gate. Copy it into the PR or release note and tick eve
   DATABASE_URL="$STAGING_URL" npx prisma migrate deploy
   ```
 - [ ] Build once with `npm run cf:build`, then deploy staging: `npx wrangler deploy --env staging`.
+  - Set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in the shell **before building**. It is copied into the browser code at build time; without it the sign-in, sign-up and password forms have no Turnstile widget and production rejects them. Check: `grep -rl "$NEXT_PUBLIC_TURNSTILE_SITE_KEY" .open-next/assets` must list files.
 - [ ] Run the checks against staging:
   ```bash
   npm run smoke -- <staging-url> --staging
@@ -117,6 +118,9 @@ This is the Phase 12 exit gate. Copy it into the PR or release note and tick eve
 **Production**
 - [ ] Apply migrations to production. It's the same command with the production URL, retried if Neon is waking up (P1001).
 - [ ] Deploy the **same build**: `npx wrangler deploy`. Write down the new version id.
+  - If your default Wrangler login is a different Cloudflare account, use a saved profile. `wrangler deploy` hands over to OpenNext, which ignores `--profile`; `OPEN_NEXT_DEPLOY=true` skips that step (nothing is lost, because this project has no incremental cache):
+    `OPEN_NEXT_DEPLOY=true CLOUDFLARE_ACCOUNT_ID=<account id> npx wrangler deploy --profile <profile> --env=""`
+  - A deploy that ends in `fetch failed` has not released anything. Confirm with `npx wrangler deployments list`, then run it again.
 - [ ] Run the checks against production:
   ```bash
   npm run smoke -- https://vintology.shop

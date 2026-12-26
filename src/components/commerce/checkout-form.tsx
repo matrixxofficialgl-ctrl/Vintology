@@ -29,7 +29,7 @@ export function CheckoutForm({ groups, addresses, methods, subtotalMinor, discou
   const total = subtotalMinor + shipping - discountMinor;
 
   return (
-    <ActionForm action={checkoutAction} successToast={false} className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_380px]">
+    <ActionForm action={checkoutAction} successToast={false} className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
       <input type="hidden" name="idempotencyKey" value={idem} />
       <div className="space-y-6">
         <section className="card p-6">

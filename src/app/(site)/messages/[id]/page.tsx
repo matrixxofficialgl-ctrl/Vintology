@@ -36,7 +36,7 @@ async function Content({ params }: Props) {
   const other = others[0]?.user;
   const iBlocked = other ? c.blockedIds.includes(other.id) : false;
   return (
-    <div className="card grid grid-cols-1 h-[78vh] overflow-hidden md:grid-cols-[340px_1fr]">
+    <div className="card grid grid-cols-1 h-[78vh] overflow-hidden md:grid-cols-[340px_minmax(0,1fr)]">
       <LiveRefresh conversationId={c.id} />
       <div className="hidden border-r border-line md:block">
         <Inbox actor={actor} activeId={c.id} />

@@ -110,7 +110,7 @@ export default function AboutPage() {
       <section id="ceo-message" className="relative scroll-mt-24 overflow-hidden border-y border-line bg-card">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,rgba(184,146,74,0.10),transparent_55%)]" />
         <div className="container-vt relative max-w-5xl py-16 md:py-24">
-          <div className="grid grid-cols-1 gap-10 md:grid-cols-[260px_1fr] md:items-start">
+          <div className="grid grid-cols-1 gap-10 md:grid-cols-[260px_minmax(0,1fr)] md:items-start">
             <div className="mx-auto w-full max-w-[260px]">
               <div className="overflow-hidden rounded-3xl border border-line bg-paper">
                 <div className="grid aspect-[4/5] place-items-center bg-gradient-to-b from-gold-wash to-paper text-center">

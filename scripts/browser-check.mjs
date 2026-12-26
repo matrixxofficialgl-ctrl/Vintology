@@ -228,18 +228,29 @@ async function checkPage(page, url) {
   const HYDRATED = `Object.keys(document.documentElement).some((k) => k.startsWith("__reactFiber") || k.startsWith("__reactContainer")) || Object.keys(document.body).some((k) => k.startsWith("__reactFiber"))`;
   for (let i = 0; i < 40; i++) {
     const h = await page.send("Runtime.evaluate", { expression: HYDRATED, returnByValue: true });
-    if (h.result.value) break;
+    if (h.result?.value) break;
     await sleep(200);
   }
   await sleep(800);
-  const { result } = await page.send("Runtime.evaluate", { expression: AUDIT, returnByValue: true });
+  // A redirect or late stream can swap the document mid-check: wait for React's hidden streaming
+  // containers to go, and ask again if an evaluation came back empty.
+  const evaluate = async (expression) => {
+    for (let i = 0; i < 5; i++) {
+      const value = (await page.send("Runtime.evaluate", { expression, returnByValue: true })).result?.value;
+      if (value !== undefined) return value;
+      await sleep(500);
+    }
+    return { hydrated: false, errors: ["page could not be inspected"], warnings: [], unnonced: 0, bareScripts: [] };
+  };
+  for (let i = 0; i < 25 && (await evaluate(`!!document.querySelector('div[hidden][id^="S:"]')`)) === true; i++) await sleep(200);
+  const audit = await evaluate(AUDIT);
   if (currentViewport) {
-    const layout = (await page.send("Runtime.evaluate", { expression: LAYOUT, returnByValue: true })).result.value;
-    result.value.errors.push(...layout.errors.map((e) => "layout: " + e));
-    result.value.warnings.push(...layout.warnings.map((w) => "layout: " + w));
+    const layout = await evaluate(LAYOUT);
+    audit.errors.push(...layout.errors.map((e) => "layout: " + e));
+    audit.warnings.push(...layout.warnings.map((w) => "layout: " + w));
   }
   const nonceCsp = /'nonce-/.test(docCsp ?? "");
-  return { url, status, events, ...result.value, unnonced: nonceCsp ? result.value.unnonced : 0, bareScripts: nonceCsp ? result.value.bareScripts : [] };
+  return { url, status, events, ...audit, unnonced: nonceCsp ? audit.unnonced : 0, bareScripts: nonceCsp ? audit.bareScripts : [] };
 }
 
 let failed = false;

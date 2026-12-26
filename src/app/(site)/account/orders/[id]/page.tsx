@@ -69,7 +69,7 @@ export default function OrderDetail({ params }: { params: Promise<{ id: string }
                       );
                     })}
                   </ul>
-                  <div className="grid grid-cols-1 gap-6 border-t border-line p-5 md:grid-cols-[1fr_auto]">
+                  <div className="grid grid-cols-1 gap-6 border-t border-line p-5 md:grid-cols-[minmax(0,1fr)_auto]">
                     <ol className="space-y-2 text-sm">
                       {vo.history.map((h) => (
                         <li key={h.id} className="flex gap-3">

@@ -14,7 +14,7 @@ export function Footer() {
   return (
     <footer className="mt-20 bg-ink pb-24 text-paper/70 lg:pb-0">
       <div className="gold-rule" />
-      <div className="container-vt grid grid-cols-2 gap-x-6 gap-y-10 py-14 md:grid-cols-[1.4fr_repeat(4,1fr)]">
+      <div className="container-vt grid grid-cols-2 gap-x-6 gap-y-10 py-14 md:grid-cols-[minmax(0,1.4fr)_repeat(4,1fr)]">
         <div className="col-span-2 md:col-span-1">
           <Logo dark size={44} />
           <p className="mt-4 max-w-xs text-sm leading-6">Discover. Bargain. Buy. Sell. A premium marketplace for new and pre-loved goods, trusted stores and local services.</p>

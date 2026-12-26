@@ -26,7 +26,7 @@ export default function Page() {
               description="Who works on Vintology and what each role can do. Changes apply on the person's next page load. You can't change your own access, and Super Admin always keeps every permission."
             />
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_22rem]">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
               <Card className="p-6">
                 <h2 className="mb-4 text-xl font-semibold">Staff ({o.staff.length})</h2>
                 {o.staff.length === 0 ? <p className="text-sm text-ink-4">No staff yet.</p> : (

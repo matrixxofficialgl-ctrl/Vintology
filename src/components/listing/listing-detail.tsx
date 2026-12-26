@@ -124,7 +124,7 @@ export async function ListingDetail({ params, kind }: { params: Promise<{ slug: 
         ))}
       </nav>
 
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.1fr_1fr]">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <Gallery images={l.images} title={l.title} />
 
         <div className="space-y-6">
@@ -207,7 +207,7 @@ export async function ListingDetail({ params, kind }: { params: Promise<{ slug: 
         </div>
       </div>
 
-      <div className="mt-14 grid grid-cols-1 gap-10 lg:grid-cols-[1.6fr_1fr]">
+      <div className="mt-14 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <section>
           <h2 className="mb-4 text-3xl font-semibold">Description</h2>
           <div className="prose-vt whitespace-pre-line text-[15px] leading-7 text-ink-2">{l.description}</div>

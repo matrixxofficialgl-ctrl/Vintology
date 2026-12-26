@@ -271,11 +271,11 @@ export function ListingForm({
             <div>
               <p className="mb-2 text-sm font-medium">Options & stock</p>
               <div className="space-y-2">
-                <div className="hidden grid-cols-[1.3fr_1fr_1fr_.7fr_auto] gap-2 text-[12px] text-ink-4 sm:grid">
+                <div className="hidden grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,.7fr)_auto] gap-2 text-[12px] text-ink-4 sm:grid">
                   <span>Option name</span><span>SKU</span><span>Price override</span><span>Stock</span><span />
                 </div>
                 {v.variants.map((x, i) => (
-                  <div key={i} className="grid grid-cols-2 gap-2 sm:grid-cols-[1.3fr_1fr_1fr_.7fr_auto]">
+                  <div key={i} className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,.7fr)_auto]">
                     <input className={input} aria-label="Option name" placeholder="e.g. Large / Black" value={x.name} onChange={(e) => set("variants", v.variants.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)))} />
                     <input className={input} aria-label="SKU" value={x.sku} onChange={(e) => set("variants", v.variants.map((y, j) => (j === i ? { ...y, sku: e.target.value } : y)))} />
                     <input className={input} aria-label="Price override" placeholder="Same as price" inputMode="decimal" value={x.price} onChange={(e) => set("variants", v.variants.map((y, j) => (j === i ? { ...y, price: e.target.value } : y)))} />

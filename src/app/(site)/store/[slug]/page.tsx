@@ -90,7 +90,7 @@ async function Content({ params, searchParams }: Props) {
           </div>
         )}
         <BrowseResults raw={await searchParams} preset={{ store: store.slug }} basePath={`/store/${store.slug}`} />
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <section>
             <h2 className="mb-4 text-2xl font-semibold">Customer reviews</h2>
             {reviews.length === 0 ? (

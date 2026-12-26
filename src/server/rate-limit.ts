@@ -85,6 +85,8 @@ export const LIMITS = {
   // Admin connector (/api/mcp): calls per key, and failed keys per IP.
   connector: { limit: 120, windowMs: 60_000 },
   connectorAuth: { limit: 20, windowMs: 15 * 60_000 },
+  enquiry: { limit: 120, windowMs: 60_000 }, // per website, not per customer
+  enquiryAuth: { limit: 20, windowMs: 15 * 60_000 },
   coupon: { limit: 20, windowMs: 60 * 60_000 }, // coupon-code guessing
 } as const;
 

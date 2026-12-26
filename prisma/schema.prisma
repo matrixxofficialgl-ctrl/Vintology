@@ -1476,7 +1476,14 @@ enum TicketStatus {
 
 model SupportTicket {
   id              String           @id @default(cuid())
-  userId          String
+  userId          String? // null for enquiries from our other websites (see source)
+  // Enquiries from another Vintology website (src/server/services/enquiries.ts).
+  // The sender has no account here, so their contact details live on the ticket.
+  source          String? // key in ENQUIRY_SOURCES (src/domain/support.ts); null = a Vintology customer
+  externalRef     String? // that website's own reference
+  contactName     String?
+  contactEmail    String?
+  contactPhone    String?
   subject         String
   category        String
   status          TicketStatus     @default(OPEN)
@@ -1490,12 +1497,13 @@ model SupportTicket {
   resolvedAt      DateTime?
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
-  user            User             @relation("TicketOwner", fields: [userId], references: [id])
+  user            User?            @relation("TicketOwner", fields: [userId], references: [id], onDelete: Restrict)
   assignee        User?            @relation("TicketAssignee", fields: [assigneeId], references: [id])
   order           Order?           @relation(fields: [orderId], references: [id], onDelete: SetNull)
   messages        SupportMessage[]
   notes           SupportNote[]
 
+  @@unique([source, externalRef])
   @@index([status, updatedAt])
   @@index([status, waitingSince])
   @@index([assigneeId, status])
@@ -1540,7 +1548,7 @@ model ConnectorKey {
 model SupportMessage {
   id        String        @id @default(cuid())
   ticketId  String
-  authorId  String
+  authorId  String? // null: written by someone without an account (ticket.contactName)
   body      String
   isStaff   Boolean       @default(false)
   // Automated first response / AI first answer — rendered with an
@@ -1548,7 +1556,7 @@ model SupportMessage {
   isAutomated Boolean     @default(false)
   createdAt DateTime      @default(now())
   ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  author    User          @relation(fields: [authorId], references: [id])
+  author    User?         @relation(fields: [authorId], references: [id], onDelete: Restrict)
 
   @@index([ticketId, createdAt])
   @@map("support_messages")

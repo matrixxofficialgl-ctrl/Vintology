@@ -2,8 +2,20 @@
 
 /** Topics a customer can choose. "Assistant" tickets are opened by the chat handoff only. */
 export const TICKET_TOPICS = ["Order", "Payment", "Bargaining", "Account", "Selling", "Other"] as const;
-export const TICKET_CATEGORIES = [...TICKET_TOPICS, "Assistant"] as const;
+/** "Enquiry" is for requests from our other websites. */
+export const TICKET_CATEGORIES = [...TICKET_TOPICS, "Assistant", "Enquiry"] as const;
 export type TicketCategory = (typeof TICKET_CATEGORIES)[number];
+
+/** Our other websites that send their enquiries to this desk. */
+export const ENQUIRY_SOURCES = {
+  CNC: { label: "Vintology CNC", adminUrl: (ref: string) => `https://cncvintology.shop/admin/#${encodeURIComponent(ref)}` },
+  THRIFT: { label: "Vinto Thrift", adminUrl: null },
+} as const satisfies Record<string, { label: string; adminUrl: ((ref: string) => string) | null }>;
+export type EnquirySource = keyof typeof ENQUIRY_SOURCES;
+/** Who a ticket is from: a Vintology account, or the contact an outside enquiry gave. */
+export const ticketCustomer = (t: { user: { name: string } | null; contactName: string | null }) => t.user?.name ?? t.contactName ?? "Customer";
+
+export const isEnquirySource = (v: unknown): v is EnquirySource => typeof v === "string" && Object.hasOwn(ENQUIRY_SOURCES, v);
 
 export const TICKET_STATUSES = ["OPEN", "PENDING", "RESOLVED", "CLOSED"] as const;
 export type TicketStatusKey = (typeof TICKET_STATUSES)[number];

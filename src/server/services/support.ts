@@ -3,7 +3,7 @@ import { db, type DbOrTx } from "@/server/db";
 import { requirePermission, type Actor } from "@/server/auth/actor";
 import { conflict, forbidden, invalid, notFound } from "@/server/errors";
 import { rateLimit } from "@/server/rate-limit";
-import { isTicketCategory, isTicketPriority, isTicketStatus, REPLY_TARGET_MS, type TicketPriority, type TicketStatusKey } from "@/domain/support";
+import { isEnquirySource, isTicketCategory, isTicketPriority, isTicketStatus, REPLY_TARGET_MS, type TicketPriority, type TicketStatusKey } from "@/domain/support";
 import { notifyUsers } from "./notifications";
 import { audit } from "./audit";
 import type { Prisma } from "@/generated/prisma/client";
@@ -13,6 +13,10 @@ import type { Prisma } from "@/generated/prisma/client";
  * other's access:
  *  - customer: own tickets only, never sees staff notes or who is assigned
  *  - staff:    needs support.handle, and can't work on their own ticket
+ *
+ * Tickets with a `source` are enquiries from our other websites (./enquiries.ts).
+ * Their sender has no account, so nothing here can reach them: staff answer by
+ * email or WhatsApp and record what they sent.
  *
  * Status: OPEN = our turn, PENDING = customer's turn, RESOLVED = done (a new
  * customer reply reopens it), CLOSED = final.
@@ -35,8 +39,8 @@ const canHandle: Prisma.UserWhereInput = {
   roles: { some: { role: { OR: [{ key: "super_admin" }, { permissions: { some: { permission: { key: "support.handle" } } } }] } } },
 };
 
-async function agentIds(tx: DbOrTx, exceptUserId: string) {
-  const staff = await tx.user.findMany({ where: { ...canHandle, id: { not: exceptUserId } }, select: { id: true } });
+export async function agentIds(tx: DbOrTx, exceptUserId?: string) {
+  const staff = await tx.user.findMany({ where: { ...canHandle, ...(exceptUserId ? { id: { not: exceptUserId } } : {}) }, select: { id: true } });
   return staff.map((s) => s.id);
 }
 
@@ -174,6 +178,7 @@ export interface TicketFilter {
   priority?: string;
   category?: string;
   assignee?: string; // "me" | "none"
+  source?: string; // an enquiry source, or "VINTOLOGY" for our own customers
   q?: string;
   page?: number;
 }
@@ -184,6 +189,7 @@ function queueWhere(actor: Actor, f: TicketFilter): Prisma.SupportTicketWhereInp
     status: isTicketStatus(f.status) ? f.status : f.status === "ALL" ? undefined : { in: ["OPEN", "PENDING"] },
     priority: isTicketPriority(f.priority) ? f.priority : undefined,
     category: isTicketCategory(f.category) ? f.category : undefined,
+    source: isEnquirySource(f.source) ? f.source : f.source === "VINTOLOGY" ? null : undefined,
     assigneeId: f.assignee === "me" ? actor.userId : f.assignee === "none" ? null : undefined,
     ...(q
       ? {
@@ -192,6 +198,10 @@ function queueWhere(actor: Actor, f: TicketFilter): Prisma.SupportTicketWhereInp
             { subject: { contains: q, mode: "insensitive" } },
             { user: { name: { contains: q, mode: "insensitive" } } },
             { user: { email: { contains: q, mode: "insensitive" } } },
+            { contactName: { contains: q, mode: "insensitive" } },
+            { contactEmail: { contains: q, mode: "insensitive" } },
+            { contactPhone: { contains: q } },
+            { externalRef: { contains: q, mode: "insensitive" } },
             { order: { number: { contains: q, mode: "insensitive" } } },
           ],
         }
@@ -212,7 +222,7 @@ export async function ticketQueue(actor: Actor, f: TicketFilter = {}) {
       skip: (p - 1) * TICKETS_PER_PAGE,
       take: TICKETS_PER_PAGE,
       select: {
-        id: true, subject: true, category: true, status: true, priority: true, waitingSince: true, createdAt: true, updatedAt: true,
+        id: true, subject: true, category: true, status: true, priority: true, waitingSince: true, createdAt: true, updatedAt: true, source: true, contactName: true,
         user: { select: { name: true } },
         assignee: { select: { id: true, name: true } },
         _count: { select: { messages: true, notes: true } },
@@ -222,19 +232,21 @@ export async function ticketQueue(actor: Actor, f: TicketFilter = {}) {
   return { rows, total, page: p, pages: Math.max(1, Math.ceil(total / TICKETS_PER_PAGE)) };
 }
 
-export async function ticketStats(actor: Actor) {
+/** `customersOnly` leaves out enquiries from our other websites. */
+export async function ticketStats(actor: Actor, { customersOnly = false } = {}) {
   requirePermission(actor, "support.handle");
   const since = new Date(Date.now() - 30 * 86_400_000);
-  const active = { status: { in: ["OPEN", "PENDING"] as TicketStatusKey[] } };
+  const from = customersOnly ? { source: null } : {};
+  const active = { ...from, status: { in: ["OPEN", "PENDING"] as TicketStatusKey[] } };
   const [needsReply, urgent, unassigned, mine, waitedOverADay, response] = await Promise.all([
-    db.supportTicket.count({ where: { status: "OPEN" } }),
+    db.supportTicket.count({ where: { ...from, status: "OPEN" } }),
     db.supportTicket.count({ where: { ...active, priority: "URGENT" } }),
     db.supportTicket.count({ where: { ...active, assigneeId: null } }),
     db.supportTicket.count({ where: { ...active, assigneeId: actor.userId } }),
-    db.supportTicket.count({ where: { status: "OPEN", waitingSince: { lt: new Date(Date.now() - REPLY_TARGET_MS) } } }),
+    db.supportTicket.count({ where: { ...from, status: "OPEN", waitingSince: { lt: new Date(Date.now() - REPLY_TARGET_MS) } } }),
     db.$queryRaw<{ hours: number | null }[]>`
       SELECT (percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM ("firstResponseAt" - "createdAt")) / 3600))::float8 AS hours
-      FROM support_tickets WHERE "createdAt" >= ${since} AND "firstResponseAt" IS NOT NULL`,
+      FROM support_tickets WHERE "createdAt" >= ${since} AND "firstResponseAt" IS NOT NULL AND (NOT ${customersOnly}::boolean OR source IS NULL)`,
   ]);
   return { needsReply, urgent, unassigned, mine, waitedOverADay, medianFirstResponseHours: response[0]?.hours ?? null };
 }
@@ -287,7 +299,7 @@ export async function replyAsStaff(actor: Actor, ticketId: string, body: string,
     if (!r.count) throw conflict("This ticket is closed. Reopen it before replying.");
     const m = await tx.supportMessage.create({ data: { ticketId, authorId: actor.userId, body: text, isStaff: true, createdAt: now } });
     await audit(tx, { actorId: actor.userId, action: "support.reply", entityType: "support_ticket", entityId: ticketId, after: { messageId: m.id, resolved: !!opts.resolve, ...(opts.via ? { via: opts.via } : {}) } });
-    await notifyUsers(tx, [t.userId], {
+    if (t.userId) await notifyUsers(tx, [t.userId], {
       category: "SECURITY",
       title: opts.resolve ? "Support replied and resolved your request" : "Support replied",
       body: t.subject,
@@ -343,7 +355,7 @@ export async function updateTicket(actor: Actor, ticketId: string, change: { sta
     if (typeof after.assigneeId === "string" && after.assigneeId !== actor.userId) {
       await notifyUsers(tx, [after.assigneeId], { category: "SECURITY", title: "Support ticket assigned to you", body: t.subject, link: `/admin/support/${ticketId}` });
     }
-    if (after.status === "RESOLVED" || after.status === "CLOSED") {
+    if (t.userId && (after.status === "RESOLVED" || after.status === "CLOSED")) {
       await notifyUsers(tx, [t.userId], { category: "SECURITY", title: `Support request ${after.status === "RESOLVED" ? "resolved" : "closed"}`, body: t.subject, link: `/account/support/${ticketId}` });
     }
   });

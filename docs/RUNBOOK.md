@@ -36,6 +36,7 @@ Payment webhooks stay reachable. They are authenticated by their own signatures.
 | Secret | Where | Purpose |
 |---|---|---|
 | `SAFEPAY_API_KEY`, `SAFEPAY_SECRET_KEY`, `SAFEPAY_WEBHOOK_SECRET` (+ optional `SAFEPAY_WEBHOOK_SECRET_PREVIOUS`) | production (and staging, with **sandbox** keys only) | hosted card payments |
+| `ENQUIRY_KEY_CNC`, `ENQUIRY_KEY_THRIFT` | production | let our other websites send enquiries to the support desk ([ENQUIRIES.md](ENQUIRIES.md)) |
 | `STAGING_ACCESS_TOKEN` | staging | staging password gate |
 
 Variables (not secret) are in `wrangler.jsonc`:

@@ -30,7 +30,7 @@ export default function WishlistPage() {
                   return (
                     <div key={listing.id} className="space-y-2">
                       <ListingCard listing={listing} />
-                      {dropped && <p className="rounded-full bg-success-wash px-3 py-1 text-center text-[12px] font-semibold text-success">Price dropped from {formatMoney(priceAtSave!)}</p>}
+                      {dropped && <p className="rounded-full bg-success-wash px-3 py-1 text-center text-[12px] font-semibold text-success">Price dropped from {formatMoney(priceAtSave!, listing.currency)}</p>}
                       {listing.status !== "ACTIVE" && <p className="text-center text-[12px] text-ink-4">No longer available</p>}
                       <ActionButton action={toggleWishlistAction} fields={{ listingId: listing.id }} variant="ghost" className="w-full">Remove</ActionButton>
                     </div>

@@ -39,8 +39,8 @@ export default function SellerOrders({ searchParams }: { searchParams: Promise<{
                       <Td>{vo.order.buyer.name}</Td>
                       <Td className="max-w-64 truncate">{vo.items.map((i) => `${i.quantity}× ${i.titleSnapshot}`).join(", ")}</Td>
                       <Td><OrderStatusBadge status={vo.status} /></Td>
-                      <Td className="text-right tabular-nums">{formatMoney(vo.total)}</Td>
-                      <Td className="text-right tabular-nums">{formatMoney(vo.sellerEarnings)}</Td>
+                      <Td className="text-right tabular-nums">{formatMoney(vo.total, vo.order.currency)}</Td>
+                      <Td className="text-right tabular-nums">{formatMoney(vo.sellerEarnings, vo.order.currency)}</Td>
                     </tr>
                   ))}
                 </tbody>

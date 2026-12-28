@@ -264,7 +264,9 @@ export async function profileAction(_: Prev, fd: FormData) {
     const a = await actor();
     const name = str(fd, "name");
     if (!name || name.length < 2) throw invalid("Enter your name.");
-    await db.user.update({ where: { id: a.userId }, data: { name: name.slice(0, 80), profile: { upsert: { create: { displayName: name, city: str(fd, "city"), bio: str(fd, "bio")?.slice(0, 500) }, update: { displayName: name, city: str(fd, "city"), bio: str(fd, "bio")?.slice(0, 500) } } } } });
+    // null, not undefined: Prisma skips undefined, so an emptied field would keep its old value
+    const profile = { displayName: name, city: str(fd, "city") ?? null, bio: str(fd, "bio")?.slice(0, 500) ?? null };
+    await db.user.update({ where: { id: a.userId }, data: { name: name.slice(0, 80), profile: { upsert: { create: profile, update: profile } } } });
   }, "Profile saved.");
 }
 

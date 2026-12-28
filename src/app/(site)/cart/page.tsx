@@ -67,8 +67,8 @@ async function Cart() {
                         )}
                       </div>
                       <div className="text-right">
-                        <p className="font-semibold tabular-nums">{formatMoney(fromMinor(l.lineMinor), cart.currency)}</p>
-                        {l.unitMinor < l.listUnitMinor && <p className="text-[12px] text-ink-4 line-through">{formatMoney(fromMinor(l.listUnitMinor * l.quantity), cart.currency)}</p>}
+                        <p className="font-semibold tabular-nums">{formatMoney(fromMinor(l.lineMinor), l.currency)}</p>
+                        {l.unitMinor < l.listUnitMinor && <p className="text-[12px] text-ink-4 line-through">{formatMoney(fromMinor(l.listUnitMinor * l.quantity), l.currency)}</p>}
                       </div>
                     </div>
                     {l.issue && (
@@ -99,7 +99,7 @@ async function Cart() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <Link href={listingHref(l)} className="line-clamp-1 font-medium">{l.title}</Link>
-                    <p className="text-sm tabular-nums text-ink-3">{formatMoney(fromMinor(l.unitMinor), cart.currency)}</p>
+                    <p className="text-sm tabular-nums text-ink-3">{formatMoney(fromMinor(l.unitMinor), l.currency)}</p>
                   </div>
                   <LineActions itemId={l.itemId} saved />
                 </li>
@@ -113,10 +113,10 @@ async function Cart() {
         <aside className="card h-fit space-y-4 p-6 lg:sticky lg:top-36">
           <h2 className="text-2xl font-semibold">Order summary</h2>
           <div className="space-y-2">
-            <SummaryRow label={`Subtotal (${cart.itemCount} items)`} minor={cart.subtotalMinor} />
-            <SummaryRow label="Estimated delivery" minor={cart.shippingMinor} />
-            {cart.discountMinor > 0 && <SummaryRow label="Discounts" minor={cart.discountMinor} negative />}
-            <SummaryRow label="Total" minor={cart.grandTotalMinor} strong />
+            <SummaryRow label={`Subtotal (${cart.itemCount} items)`} minor={cart.subtotalMinor} currency={cart.currency} />
+            <SummaryRow label="Estimated delivery" minor={cart.shippingMinor} currency={cart.currency} />
+            {cart.discountMinor > 0 && <SummaryRow label="Discounts" minor={cart.discountMinor} currency={cart.currency} negative />}
+            <SummaryRow label="Total" minor={cart.grandTotalMinor} currency={cart.currency} strong />
           </div>
           <CouponForm applied={cart.appliedCoupons} />
           {cart.hasIssues && <p className="rounded-xl bg-danger-wash p-3 text-[13px] text-danger">Some items need your attention before checkout.</p>}

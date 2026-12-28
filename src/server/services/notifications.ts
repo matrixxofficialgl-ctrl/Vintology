@@ -1,6 +1,7 @@
 import "server-only";
 import { db, type DbOrTx } from "@/server/db";
 import type { Actor } from "@/server/auth/actor";
+import { appUrl } from "@/lib/app-url";
 
 export type NotificationCategory =
   | "ORDER"
@@ -34,9 +35,11 @@ export async function notifyUsers(tx: DbOrTx, userIds: string[], n: NotifyInput)
     data: unique.map((userId) => ({ userId, category: n.category, title: n.title, body: n.body, link: n.link })),
   });
   if (n.email) {
+    // links are site-relative in the app, but an email needs the full address
+    const url = n.link?.startsWith("/") ? `${appUrl()}${n.link}` : n.link;
     const users = await tx.user.findMany({ where: { id: { in: unique } }, select: { email: true } });
     await tx.outboundMessage.createMany({
-      data: users.map((u) => ({ channel: "EMAIL", to: u.email, subject: n.title, body: `${n.body}${n.link ? `\n\n${n.link}` : ""}` })),
+      data: users.map((u) => ({ channel: "EMAIL", to: u.email, subject: n.title, body: `${n.body}${url ? `\n\n${url}` : ""}` })),
     });
   }
 }

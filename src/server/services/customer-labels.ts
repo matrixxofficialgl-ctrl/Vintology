@@ -8,11 +8,11 @@ import { audit } from "./audit";
 /**
  * Customer Classification / Label System
  *
- * Labels (VIP, Wholesale, Restricted, â€¦) are admin-managed markers placed on
+ * Labels (VIP, Wholesale, Restricted, …) are admin-managed markers placed on
  * user accounts. They are intentionally separate from:
- *   - auth roles (shopper, admin, â€¦)       â€” control what a user CAN DO
- *   - verification status (emailVerifiedAt) â€” set by the auth flow
- *   - trust level (TrustLevel)              â€” computed by the reputation engine
+ *   - auth roles (shopper, admin, …)       — control what a user CAN DO
+ *   - verification status (emailVerifiedAt) — set by the auth flow
+ *   - trust level (TrustLevel)              — computed by the reputation engine
  *
  * Only staff with user.manage permission can assign or remove labels.
  * Every change is audited with who changed it and when.
@@ -90,5 +90,3 @@ export async function removeLabel(actor: Actor, userId: string, labelId: string)
   });
   await audit(db, { actorId: actor.userId, action: "label.remove", entityType: "user", entityId: userId, after: { labelId } });
 }
-
-// ------------------------------------------------------------------ list users by label (admin)

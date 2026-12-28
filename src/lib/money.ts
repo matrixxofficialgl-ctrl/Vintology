@@ -40,7 +40,12 @@ export function formatMoney(value: MoneyLike, currency = "PKR"): string {
     minimumFractionDigits: hasCents ? 2 : 0,
     maximumFractionDigits: 2,
   });
-  return `${SYMBOLS[currency] ?? currency} ${n}`;
+  return `${currencySymbol(currency)} ${n}`;
+}
+
+/** How prices in this currency are marked, e.g. "Rs". */
+export function currencySymbol(currency: string): string {
+  return SYMBOLS[currency] ?? currency;
 }
 
 /** Percentage of a minor amount, rounded half-up to the nearest minor unit. */

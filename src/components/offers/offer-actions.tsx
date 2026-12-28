@@ -5,8 +5,9 @@ import { Check, Repeat, X } from "lucide-react";
 import { ActionForm, FieldError, SubmitButton } from "@/components/ui/action-form";
 import { checkoutOfferAction, respondOfferAction } from "@/app/actions/shop";
 import { buttonClass } from "@/components/ui/primitives";
+import { currencySymbol } from "@/lib/money";
 
-export function RespondButtons({ offerId, canCounter, canRespond, canCancel, currentLabel }: { offerId: string; canCounter: boolean; canRespond: boolean; canCancel: boolean; currentLabel: string }) {
+export function RespondButtons({ offerId, canCounter, canRespond, canCancel, currentLabel, currency }: { offerId: string; canCounter: boolean; canRespond: boolean; canCancel: boolean; currentLabel: string; currency: string }) {
   const [counter, setCounter] = useState(false);
   return (
     <div className="space-y-3">
@@ -34,7 +35,7 @@ export function RespondButtons({ offerId, canCounter, canRespond, canCancel, cur
           <input type="hidden" name="offerId" value={offerId} />
           <input type="hidden" name="type" value="COUNTER" />
           <div className="min-w-48 flex-1">
-            <label htmlFor="counter-amount" className="mb-1 block text-sm font-semibold">Your counter (Rs per item)</label>
+            <label htmlFor="counter-amount" className="mb-1 block text-sm font-semibold">Your counter ({currencySymbol(currency)} per item)</label>
             <input id="counter-amount" name="amount" inputMode="decimal" required autoFocus className="h-11 w-full rounded-xl border border-line bg-white px-3 text-lg tabular-nums" />
             <FieldError name="amount" />
           </div>

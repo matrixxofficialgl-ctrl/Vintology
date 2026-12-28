@@ -37,7 +37,7 @@ export default function OrdersPage({ searchParams }: { searchParams: Promise<{ t
                   <li key={o.id} className="card overflow-hidden">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-paper-2/60 px-5 py-3 text-sm">
                       <span><b>{o.number}</b> · {formatDate(o.placedAt)}</span>
-                      <span className="flex items-center gap-3"><OrderStatusBadge status={o.status} /><b className="tabular-nums">{formatMoney(o.grandTotal)}</b></span>
+                      <span className="flex items-center gap-3"><OrderStatusBadge status={o.status} /><b className="tabular-nums">{formatMoney(o.grandTotal, o.currency)}</b></span>
                     </div>
                     {o.vendorOrders.map((vo) => (
                       <div key={vo.id} className="flex items-center gap-4 px-5 py-3">

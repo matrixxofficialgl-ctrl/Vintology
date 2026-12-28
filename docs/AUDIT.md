@@ -134,6 +134,8 @@ Status: OPEN → IN PROGRESS → FIXED (code done, tested locally) → VERIFIED 
 
 Checklist of 2026-12-26. Present: server-side secrets, RBAC, rate limits, parameterised SQL, secure cookies, gateway timeouts, skeletons, empty states, AVIF/WebP and lazy images, outbox plus cron, integration tests in CI. Passwords use scrypt, not Argon2id. Not present: Redis, OpenTelemetry, circuit breakers, p95 monitoring, structured JSON logs, automatic rollbacks, scheduled backups (the backup script is run by hand). Brotli not verified.
 
+**Bug fixes and dead-code cleanup, 2026-12-28, owner-requested (not committed or deployed):** forms no longer reset themselves after a save (dropdowns showed the old value, e.g. cart quantity and profile city, and a failed submit wiped typed text, including the checkout address); refunded and partly refunded payments count as already paid, so a late or repeated gateway message can't restart them; an order whose parts are partly refunded gets the right overall status; a coupon that gives no discount is not used up; links in emails are absolute; the fraud flag needs three different reporters; emptied store and profile fields are cleared; seller dashboard figures leave out unpaid orders; sensible offer suggestions; submit buttons stay disabled while sending; assistant Retry no longer sends the question twice; non-PKR orders, listings and offers show their own currency; three accessibility faults (checkout notes label, two small links). Unused exports and the `@neon/env` dependency removed. No database changes. Tests: 267/267 (175 integration, 92 unit). Changed pages checked signed in, in a real browser at 320/375/768/1280/1920/2560. Known and not fixed: §6 items 13–16. RELEASE STATUS unchanged.
+
 ## 4. Acceptance scenarios (Part 38) today
 
 | # | Scenario | Status |
@@ -178,6 +180,10 @@ No secrets are committed (`.env`, `.data`, `.dev.vars*` ignored). Verification d
 10. Non-PKR earnings cannot be paid out yet; a refund on a disputed, never-collected cash-on-delivery order is recorded although no money was captured.
 11. Search uses `ILIKE '%…%'` (no trigram or full-text index), so it scans; fine at today's catalogue size.
 12. Changing a payout bank account is audited and emailed, but does not ask for the password again.
+13. Seller and admin totals (dashboards, customers, balances, ledger, payouts) add different currencies together and label them Rs.
+14. Price filter and price sort use the list price, not the sale price.
+15. Coupons and accepted offers are not given back when an unpaid order expires.
+16. Cart: changing an option can leave two lines for the same option; adding more than 20 is capped without a message.
 
 ## 7. Roadmap (next phases)
 

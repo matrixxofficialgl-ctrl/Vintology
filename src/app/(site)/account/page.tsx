@@ -64,7 +64,7 @@ export default function AccountHome() {
                         </div>
                         <div className="text-right">
                           <OrderStatusBadge status={o.status} />
-                          <p className="mt-1 font-semibold tabular-nums">{formatMoney(o.grandTotal)}</p>
+                          <p className="mt-1 font-semibold tabular-nums">{formatMoney(o.grandTotal, o.currency)}</p>
                         </div>
                       </Link>
                     </li>

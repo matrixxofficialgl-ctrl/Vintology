@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useActionState, useContext, useEffect, useRef, type ComponentProps, type ReactNode } from "react";
+import { createContext, startTransition, useActionState, useContext, useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -20,6 +20,11 @@ export const useFormResult = () => useContext(ResultCtx);
 /**
  * Progressive-enhancement form around a server action. Shows a toast with the
  * result, exposes field errors to <FieldError>, optionally resets or redirects.
+ *
+ * React resets a form after running its `action`, which wipes typed text when the
+ * submit fails and puts selects back to the value they had before the save. So the
+ * submit handler runs the action itself (React then skips the reset, and
+ * useFormStatus still reports pending). Forms that should clear use `resetOnSuccess`.
  */
 export function ActionForm({
   action,
@@ -29,6 +34,7 @@ export function ActionForm({
   successToast = true,
   redirectTo,
   onSuccess,
+  onError,
   confirm,
   ...rest
 }: {
@@ -39,8 +45,9 @@ export function ActionForm({
   successToast?: boolean;
   redirectTo?: string;
   onSuccess?: (data: unknown) => void;
+  onError?: () => void;
   confirm?: string;
-} & Omit<ComponentProps<"form">, "action" | "onSubmit">) {
+} & Omit<ComponentProps<"form">, "action" | "onSubmit" | "onError">) {
   const [state, formAction] = useActionState(action, null);
   const ref = useRef<HTMLFormElement>(null);
   const router = useRouter();
@@ -54,6 +61,7 @@ export function ActionForm({
       else router.refresh();
     } else {
       toast.error(state.error);
+      onError?.();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
@@ -65,7 +73,10 @@ export function ActionForm({
         action={formAction}
         className={className}
         onSubmit={(e) => {
-          if (confirm && !window.confirm(confirm)) e.preventDefault();
+          e.preventDefault();
+          if (confirm && !window.confirm(confirm)) return;
+          const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
+          startTransition(() => formAction(fd));
         }}
         {...rest}
       >
@@ -91,11 +102,12 @@ export function SubmitButton({
   variant = "primary",
   size = "md",
   className,
+  disabled,
   ...props
 }: ComponentProps<"button"> & { pendingText?: string; variant?: Parameters<typeof buttonClass>[0]; size?: Parameters<typeof buttonClass>[1] }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" disabled={pending || props.disabled} className={buttonClass(variant, size, cn(className))} {...props}>
+    <button type="submit" disabled={pending || disabled} className={buttonClass(variant, size, cn(className))} {...props}>
       {pending && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden />}
       {pending ? (pendingText ?? children) : children}
     </button>

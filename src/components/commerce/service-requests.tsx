@@ -7,7 +7,7 @@ import { SR_FLOW } from "@/domain/service-requests";
 import { ActionButton } from "@/components/ui/action-button";
 import { SimpleForm } from "@/components/ui/simple-form";
 import { Badge, EmptyState } from "@/components/ui/primitives";
-import { formatMoney } from "@/lib/money";
+import { currencySymbol, formatMoney } from "@/lib/money";
 import { formatDate, titleCase } from "@/lib/utils";
 
 const TONE: Record<string, "warning" | "info" | "success" | "danger" | "neutral" | "gold"> = {
@@ -34,14 +34,14 @@ export async function ServiceRequestList({ actor, as }: { actor: Actor; as: "buy
             </div>
             <p className="mt-3 whitespace-pre-line rounded-xl bg-paper-2 p-3 text-sm">{r.brief}</p>
             <div className="mt-3 flex flex-wrap gap-4 text-sm">
-              {r.budget && <span>Budget: <b>{formatMoney(r.budget)}</b></span>}
-              {r.quotedPrice && <span>Quote: <b>{formatMoney(r.quotedPrice)}</b></span>}
+              {r.budget && <span>Budget: <b>{formatMoney(r.budget, r.listing.currency)}</b></span>}
+              {r.quotedPrice && <span>Quote: <b>{formatMoney(r.quotedPrice, r.listing.currency)}</b></span>}
             </div>
             {steps.length > 0 && (
               <div className="mt-4 flex flex-wrap items-end gap-2">
                 {steps.map((s) =>
                   s.to === "QUOTED" ? (
-                    <SimpleForm key={s.to} action={serviceRequestAction} hidden={{ id: r.id, to: s.to }} columns={1} submit={s.label} className="flex items-end gap-2 [&>div]:mb-0" fields={[{ name: "quote", label: "Your quote (Rs)", required: true }]} />
+                    <SimpleForm key={s.to} action={serviceRequestAction} hidden={{ id: r.id, to: s.to }} columns={1} submit={s.label} className="flex items-end gap-2 [&>div]:mb-0" fields={[{ name: "quote", label: `Your quote (${currencySymbol(r.listing.currency)})`, required: true }]} />
                   ) : (
                     <ActionButton key={s.to} action={serviceRequestAction} fields={{ id: r.id, to: s.to }} variant={s.to === "CANCELLED" || s.to === "DECLINED" ? "ghost" : "primary"} confirm={`${s.label}?`}>
                       {s.label}

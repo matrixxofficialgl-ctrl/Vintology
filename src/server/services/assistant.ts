@@ -115,14 +115,14 @@ export async function buildAccountContext(actor: Actor | null) {
       where: { buyerId: actor.userId },
       orderBy: { placedAt: "desc" },
       take: 5,
-      select: { number: true, status: true, placedAt: true, grandTotal: true, vendorOrders: { select: { status: true, trackingNumber: true, carrier: true, vendor: { select: { store: { select: { name: true } } } } } } },
+      select: { number: true, status: true, placedAt: true, grandTotal: true, currency: true, vendorOrders: { select: { status: true, trackingNumber: true, carrier: true, vendor: { select: { store: { select: { name: true } } } } } } },
     }),
     db.offer.findMany({
       where: { buyerId: actor.userId, OR: [{ status: { in: ["PENDING", "COUNTERED"] }, expiresAt: { gt: now } }, { status: "ACCEPTED", checkoutExpiresAt: { gt: now } }] },
       orderBy: { updatedAt: "desc" },
       take: 5,
       // the buyer's own negotiation: amount on the table and deadlines only — no seller thresholds
-      select: { status: true, currentAmount: true, expiresAt: true, checkoutExpiresAt: true, listing: { select: { title: true } } },
+      select: { status: true, currentAmount: true, currency: true, expiresAt: true, checkoutExpiresAt: true, listing: { select: { title: true } } },
     }),
     db.supportTicket.count({ where: { userId: actor.userId, status: { in: ["OPEN", "PENDING"] } } }),
   ]);
@@ -134,10 +134,10 @@ export async function buildAccountContext(actor: Actor | null) {
       number: o.number,
       status: o.status,
       placed: day(o.placedAt),
-      total: formatMoney(o.grandTotal),
+      total: formatMoney(o.grandTotal, o.currency),
       shipments: o.vendorOrders.map((v) => ({ store: v.vendor.store?.name ?? null, status: v.status, carrier: v.carrier, tracking: v.trackingNumber })),
     })),
-    liveOffers: offers.map((o) => ({ item: o.listing.title, status: o.status, amount: formatMoney(o.currentAmount), respondBy: day(o.expiresAt), checkoutBy: day(o.checkoutExpiresAt) })),
+    liveOffers: offers.map((o) => ({ item: o.listing.title, status: o.status, amount: formatMoney(o.currentAmount, o.currency), respondBy: day(o.expiresAt), checkoutBy: day(o.checkoutExpiresAt) })),
     openSupportTickets: openTickets,
   };
   if (actor.vendorIds.length) {
@@ -192,15 +192,15 @@ export async function catalogueContext(message: string) {
     },
     orderBy: [{ salesCount: "desc" }, { publishedAt: "desc" }, { id: "asc" }],
     take: 5,
-    select: { slug: true, kind: true, title: true, price: true, salePrice: true, condition: true, city: true, bargainEnabled: true, category: { select: { name: true } } },
+    select: { slug: true, kind: true, title: true, price: true, salePrice: true, currency: true, condition: true, city: true, bargainEnabled: true, category: { select: { name: true } } },
   });
   return {
     searchedFor: terms,
     matches: rows.map((l) => ({
       title: l.title,
       path: l.kind === "SERVICE" ? `/service/${l.slug}` : `/product/${l.slug}`,
-      price: formatMoney(l.salePrice ?? l.price),
-      wasPrice: l.salePrice ? formatMoney(l.price) : null,
+      price: formatMoney(l.salePrice ?? l.price, l.currency),
+      wasPrice: l.salePrice ? formatMoney(l.price, l.currency) : null,
       condition: l.condition,
       category: l.category.name,
       city: l.city,

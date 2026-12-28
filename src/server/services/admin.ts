@@ -242,7 +242,7 @@ export async function financeOverview(actor: Actor) {
     platformTotals(),
     db.ledgerEntry.findMany({ orderBy: { createdAt: "desc" }, take: 100, include: { vendor: { select: { store: { select: { name: true } } } } } }),
     db.payout.findMany({ orderBy: { requestedAt: "desc" }, take: 100, include: { vendor: { select: { store: { select: { name: true } } } } } }),
-    db.refund.findMany({ orderBy: { createdAt: "desc" }, take: 100, include: { vendorOrder: { select: { order: { select: { number: true } } } } } }),
+    db.refund.findMany({ orderBy: { createdAt: "desc" }, take: 100, include: { vendorOrder: { select: { order: { select: { number: true, currency: true } } } } } }),
     db.ledgerEntry.groupBy({ by: ["vendorId", "account"], where: { vendorId: { not: null } }, _sum: { amount: true } }),
   ]);
   const vendorIds = [...new Set(balances.map((b) => b.vendorId!))];
@@ -354,7 +354,7 @@ export async function adminOrders(actor: Actor, status?: string) {
     where: status ? { status: status as never } : {},
     orderBy: { createdAt: "desc" },
     take: 200,
-    include: { order: { select: { number: true, placedAt: true, paymentMethod: true, buyer: { select: { name: true } } } }, vendor: { select: { store: { select: { name: true } } } } },
+    include: { order: { select: { number: true, placedAt: true, currency: true, paymentMethod: true, buyer: { select: { name: true } } } }, vendor: { select: { store: { select: { name: true } } } } },
   });
 }
 
@@ -363,7 +363,7 @@ export async function adminDisputes(actor: Actor) {
   return db.dispute.findMany({
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
     take: 100,
-    include: { vendorOrder: { select: { id: true, total: true, status: true, order: { select: { number: true } }, vendor: { select: { store: { select: { name: true } } } } } }, openedBy: { select: { name: true } }, messages: { orderBy: { createdAt: "asc" } } },
+    include: { vendorOrder: { select: { id: true, total: true, status: true, order: { select: { number: true, currency: true } }, vendor: { select: { store: { select: { name: true } } } } } }, openedBy: { select: { name: true } }, messages: { orderBy: { createdAt: "asc" } } },
   });
 }
 
@@ -426,5 +426,3 @@ export async function customerAccountStats(actor: Actor) {
     newLastWeek: lastWeek,
   };
 }
-
-// ------------------------------------------------------------------ tagged product stats

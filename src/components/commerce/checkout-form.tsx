@@ -123,7 +123,7 @@ export function CheckoutForm({ groups, addresses, methods, subtotalMinor, discou
               <input type="hidden" name="paymentToken" value="tok_sandbox_ok" />
             </div>
           )}
-          <textarea name="notes" maxLength={500} rows={2} placeholder="Delivery notes (optional)" className="mt-4 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm" />
+          <textarea name="notes" aria-label="Delivery notes (optional)" maxLength={500} rows={2} placeholder="Delivery notes (optional)" className="mt-4 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm" />
         </section>
       </div>
 

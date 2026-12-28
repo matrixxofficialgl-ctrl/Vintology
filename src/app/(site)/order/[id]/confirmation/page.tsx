@@ -46,7 +46,7 @@ async function Content({ params }: Props) {
         {order.paymentMethod === "bank_transfer" && (
           <div className="mx-auto mt-4 max-w-md rounded-2xl bg-info-wash p-4 text-left text-sm text-info">
             <p>
-              Please transfer {formatMoney(order.grandTotal)} using reference <b>{order.number}</b>. Your sellers will start processing once we confirm payment.
+              Please transfer {formatMoney(order.grandTotal, order.currency)} using reference <b>{order.number}</b>. Your sellers will start processing once we confirm payment.
             </p>
             {bankTransferDetails() ? (
               <p className="mt-2 whitespace-pre-line font-medium">{bankTransferDetails()}</p>
@@ -67,7 +67,7 @@ async function Content({ params }: Props) {
               {vo.items.map((i) => (
                 <li key={i.id} className="flex justify-between gap-4">
                   <span>{i.quantity} × {i.titleSnapshot} <span className="text-ink-4">({i.variantName})</span></span>
-                  <span className="tabular-nums">{formatMoney(i.lineTotal)}</span>
+                  <span className="tabular-nums">{formatMoney(i.lineTotal, order.currency)}</span>
                 </li>
               ))}
             </ul>
@@ -80,10 +80,10 @@ async function Content({ params }: Props) {
             <p className="text-ink-3">{addr.fullName}<br />{addr.line1}, {addr.city}<br />{addr.phone}</p>
           </div>
           <div className="space-y-1 sm:text-right">
-            <p>Subtotal: <span className="tabular-nums">{formatMoney(order.subtotal)}</span></p>
-            <p>Delivery: <span className="tabular-nums">{formatMoney(order.shippingTotal)}</span></p>
-            {Number(order.discountTotal) > 0 && <p className="text-success">Discount: −{formatMoney(order.discountTotal)}</p>}
-            <p className="text-lg font-semibold">Total: {formatMoney(order.grandTotal)}</p>
+            <p>Subtotal: <span className="tabular-nums">{formatMoney(order.subtotal, order.currency)}</span></p>
+            <p>Delivery: <span className="tabular-nums">{formatMoney(order.shippingTotal, order.currency)}</span></p>
+            {Number(order.discountTotal) > 0 && <p className="text-success">Discount: −{formatMoney(order.discountTotal, order.currency)}</p>}
+            <p className="text-lg font-semibold">Total: {formatMoney(order.grandTotal, order.currency)}</p>
           </div>
         </div>
       </div>

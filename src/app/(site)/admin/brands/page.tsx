@@ -41,6 +41,7 @@ export default function Page({ searchParams }: { searchParams: Promise<{ q?: str
                 <p className="mb-4 text-[13px] text-ink-4">Moves every listing to the brand you keep, then removes the duplicate. This can&apos;t be undone (it is recorded in the audit log).</p>
                 <SimpleForm
                   action={brandMergeAction}
+                  resetOnSuccess
                   submit="Merge brands"
                   fields={[
                     { name: "from", label: "Duplicate to remove", type: "select", required: true, options: [{ value: "", label: "Choose…" }, ...options] },

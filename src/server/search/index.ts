@@ -3,7 +3,6 @@ import { db } from "@/server/db";
 import type { Prisma } from "@/generated/prisma/client";
 import type { SearchQuery } from "@/schemas/listing";
 import { PUBLIC_LISTING_WHERE, publicListingSelect, type PublicListingCard } from "@/server/services/listing-shapes";
-export { PUBLIC_LISTING_WHERE };
 
 export interface SearchResult {
   items: PublicListingCard[];

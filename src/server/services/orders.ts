@@ -254,7 +254,7 @@ export async function listVendorOrders(actor: Actor, vendorId: string, status?: 
     where: { vendorId, ...(status ? { status } : {}) },
     orderBy: { createdAt: "desc" },
     take: 200,
-    include: { order: { select: { number: true, placedAt: true, paymentMethod: true, buyer: { select: { name: true } } } }, items: { select: { quantity: true, titleSnapshot: true } } },
+    include: { order: { select: { number: true, placedAt: true, currency: true, paymentMethod: true, buyer: { select: { name: true } } } }, items: { select: { quantity: true, titleSnapshot: true } } },
   });
 }
 
@@ -262,7 +262,7 @@ export async function getVendorOrder(actor: Actor, voId: string) {
   const vo = await db.vendorOrder.findUnique({
     where: { id: voId },
     include: {
-      order: { select: { id: true, number: true, placedAt: true, paymentMethod: true, shippingAddress: true, notes: true, buyer: { select: { id: true, name: true } } } },
+      order: { select: { id: true, number: true, placedAt: true, currency: true, paymentMethod: true, shippingAddress: true, notes: true, buyer: { select: { id: true, name: true } } } },
       items: true,
       history: { orderBy: { createdAt: "asc" } },
       commission: true,

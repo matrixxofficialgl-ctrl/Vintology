@@ -8,7 +8,8 @@ import { toast } from "sonner";
 import { ActionForm, FieldError, SubmitButton } from "@/components/ui/action-form";
 import { addToCartAction, makeOfferAction, reportAction, requestServiceAction, startConversationAction } from "@/app/actions/shop";
 import { buttonClass } from "@/components/ui/primitives";
-import { formatMoney, fromMinor } from "@/lib/money";
+import { suggestedOffers } from "@/domain/bargain";
+import { currencySymbol, formatMoney, fromMinor } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 // ---------------------------------------------------------------- gallery
@@ -236,7 +237,7 @@ export function PurchasePanel({
 function OfferDialog({ listingId, variantId, quantity, unitMinor, currency, allowCounter, offerExpiryHours }: { listingId: string; variantId: string; quantity: number; unitMinor: number; currency: string; allowCounter: boolean; offerExpiryHours: number }) {
   const [amount, setAmount] = useState("");
   const [result, setResult] = useState<{ offerId: string; status: string } | null>(null);
-  const suggestions = useMemo(() => [0.95, 0.9, 0.85].map((f) => Math.floor((unitMinor * f) / 10000) * 100), [unitMinor]);
+  const suggestions = useMemo(() => suggestedOffers(unitMinor), [unitMinor]);
   const amountMinor = Math.round(Number(amount.replace(/[, ]/g, "")) * 100);
   const pct = amount && Number.isFinite(amountMinor) ? Math.round((1 - amountMinor / unitMinor) * 100) : null;
 
@@ -278,7 +279,7 @@ function OfferDialog({ listingId, variantId, quantity, unitMinor, currency, allo
             </p>
             <div>
               <label htmlFor="offer-amount" className="mb-1.5 block text-sm font-semibold">
-                Your offer per item (Rs)
+                Your offer per item ({currencySymbol(currency)})
               </label>
               <input
                 id="offer-amount"
@@ -405,7 +406,7 @@ export function ReportButton({ targetType, targetId, label = "Report listing" }:
       }
     >
       {(close) => (
-        <ActionForm action={reportAction} onSuccess={close} className="space-y-3">
+        <ActionForm action={reportAction} resetOnSuccess onSuccess={close} className="space-y-3">
           <input type="hidden" name="targetType" value={targetType} />
           <input type="hidden" name="targetId" value={targetId} />
           <select name="reason" required className="w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm">
@@ -423,7 +424,7 @@ export function ReportButton({ targetType, targetId, label = "Report listing" }:
   );
 }
 
-export function ServiceRequestForm({ listingId, signedIn, isOwner }: { listingId: string; signedIn: boolean; isOwner: boolean }) {
+export function ServiceRequestForm({ listingId, currency, signedIn, isOwner }: { listingId: string; currency: string; signedIn: boolean; isOwner: boolean }) {
   if (isOwner) return <p className="rounded-2xl bg-gold-wash p-4 text-sm">This is your service.</p>;
   if (!signedIn)
     return (
@@ -441,7 +442,7 @@ export function ServiceRequestForm({ listingId, signedIn, isOwner }: { listingId
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="mb-1 block text-[13px] font-medium" htmlFor="budget">
-            Budget (Rs, optional)
+            Budget ({currencySymbol(currency)}, optional)
           </label>
           <input id="budget" name="budget" inputMode="decimal" className="h-10 w-full rounded-xl border border-line bg-white px-3 text-sm" />
         </div>

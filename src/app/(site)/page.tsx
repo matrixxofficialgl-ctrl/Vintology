@@ -12,6 +12,7 @@ import { ButtonLink, GridSkeleton, SectionTitle, Skeleton, Stars } from "@/compo
 import { VerifiedBadge } from "@/components/ui/status";
 import { TrustBadge } from "@/components/brand/trust-badge";
 import { SearchBar } from "@/components/layout/search-bar";
+import { SisterBrands } from "@/components/brand/sister-brands";
 import { HeroVideo } from "@/components/brand/hero-video";
 import { CATEGORY_TREE } from "@/domain/categories";
 
@@ -128,7 +129,8 @@ async function HomeSections() {
     return (
       <>
         <TrustStrip />
-        <div className="container-vt py-12">
+        <div className="container-vt space-y-14 py-12">
+          <SisterBrands />
           <section className="grid gap-5 overflow-hidden rounded-3xl border border-gold/30 bg-gold-wash p-8 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-10">
             <div>
               <h2 className="text-3xl font-semibold sm:text-4xl">Have something to sell?</h2>
@@ -160,6 +162,8 @@ async function HomeSections() {
             ))}
           </div>
         </section>
+
+        <SisterBrands />
 
         {d.flashDeals.length > 0 && (
           <section className="rounded-3xl bg-gradient-to-br from-gold-wash to-paper p-5 sm:p-8">

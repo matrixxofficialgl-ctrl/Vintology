@@ -5,7 +5,7 @@
   display standalone, start_url `/`, theme/background `#0f0e0c`, icons from `/icon.png`.
 - Apple home-screen title: `appleWebApp.title = "Vintology"` in `src/app/layout.tsx`.
 - Users: browser menu → **Add to Home screen / Install app** → shortcut named **Vintology**.
-- Download page: `/download` (footer link "Download Android App").
+- Download page: `/download` (footer link "Get the app").
 
 ## Android APK
 - Package: `shop.vintology.app`, version 1.0.0 (versionCode 1), minSdk 24, targetSdk 34.
@@ -21,7 +21,9 @@
   in a password manager / secure vault.
 
 ## Hosting the APK (deploy step — binary is not in git)
-The download button points to `/downloads/vintology.apk`. Before/at deploy, place
+**Not hosted yet (found 2026-12-29):** `/downloads/vintology.apk` returned 404 on the live site, so the
+download button was removed. Put the file in place first, then bring the button back (it is in commit
+`0fe0bec`). It pointed to `/downloads/vintology.apk`. Before/at deploy, place
 the signed APK there by ONE of:
 1. Copy `vintology.apk` into `public/downloads/` in the deploy artifact, or
 2. Upload to Cloudflare R2 and add a Worker/redirect route for

@@ -32,7 +32,7 @@ async function Content({ params, searchParams }: Props) {
   const { cancelled } = await searchParams;
   const actor = await requirePageActor(`/checkout/payment/${orderId}`);
   const s = await orNotFound(paymentStatusForBuyer(actor, orderId, { reconcile: true }));
-  const total = formatMoney(s.order.grandTotal);
+  const total = formatMoney(s.order.grandTotal, s.order.currency);
 
   if (s.state === "PAID") {
     return (

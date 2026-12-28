@@ -5,7 +5,7 @@ import { adminDisputes } from "@/server/services/admin";
 import { disputeResolveAction } from "@/app/actions/admin";
 import { SimpleForm } from "@/components/ui/simple-form";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
-import { formatMoney } from "@/lib/money";
+import { currencySymbol, formatMoney } from "@/lib/money";
 import { formatDate } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Disputes", robots: { index: false } };
@@ -27,14 +27,14 @@ export default function Page() {
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <p className="font-semibold">{d.vendorOrder.order.number} · {d.vendorOrder.vendor.store?.name}</p>
-                          <p className="text-[13px] text-ink-4">Opened by {d.openedBy.name} ({d.openedByRole.toLowerCase()}) · {formatDate(d.createdAt, true)} · order total {formatMoney(d.vendorOrder.total)}</p>
+                          <p className="text-[13px] text-ink-4">Opened by {d.openedBy.name} ({d.openedByRole.toLowerCase()}) · {formatDate(d.createdAt, true)} · order total {formatMoney(d.vendorOrder.total, d.vendorOrder.order.currency)}</p>
                         </div>
                         <Badge tone={open ? "danger" : "success"}>{d.status.toLowerCase().replace(/_/g, " ")}</Badge>
                       </div>
                       <p className="mt-3 font-medium">{d.reason}</p>
                       <p className="mt-1 whitespace-pre-line text-sm text-ink-3">{d.description}</p>
                       {d.messages.map((m) => <p key={m.id} className="mt-2 rounded-xl bg-paper-2 p-3 text-[13px]">{m.body}</p>)}
-                      {d.resolution && <p className="mt-3 rounded-xl bg-success-wash p-3 text-sm text-success">Resolution: {d.resolution}{d.refundAmount ? ` · refunded ${formatMoney(d.refundAmount)}` : ""}</p>}
+                      {d.resolution && <p className="mt-3 rounded-xl bg-success-wash p-3 text-sm text-success">Resolution: {d.resolution}{d.refundAmount ? ` · refunded ${formatMoney(d.refundAmount, d.vendorOrder.order.currency)}` : ""}</p>}
                       {open && (
                         <div className="mt-4 border-t border-line pt-4">
                           <SimpleForm
@@ -43,7 +43,7 @@ export default function Page() {
                             submit="Resolve dispute"
                             fields={[
                               { name: "outcome", label: "Outcome", type: "select", required: true, options: [{ value: "refund", label: "Refund the buyer" }, { value: "release", label: "Release funds to seller" }] },
-                              { name: "amount", label: "Refund amount (Rs, blank = full)" },
+                              { name: "amount", label: `Refund amount (${currencySymbol(d.vendorOrder.order.currency)}, blank = full)` },
                               { name: "resolution", label: "Resolution note (shared with both parties)", type: "textarea", rows: 2, required: true, wide: true },
                             ]}
                           />

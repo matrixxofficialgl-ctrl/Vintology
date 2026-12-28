@@ -28,8 +28,8 @@ export default function Page({ searchParams }: { searchParams: Promise<{ view?: 
                   <tr key={o.id}>
                     <Td><Link href={`/product/${o.listing.slug}`} className="hover:underline">{o.listing.title}</Link><p className="text-[12px] text-ink-4">round {o.round} · {timeAgo(o.updatedAt)}</p></Td>
                     <Td className="text-[13px]">{o.buyer.name} → {o.vendor.store?.name}</Td>
-                    <Td className="text-right tabular-nums">{formatMoney(o.currentAmount)}</Td>
-                    <Td className="text-right tabular-nums text-ink-4">{formatMoney(o.originalPrice)}</Td>
+                    <Td className="text-right tabular-nums">{formatMoney(o.currentAmount, o.currency)}</Td>
+                    <Td className="text-right tabular-nums text-ink-4">{formatMoney(o.originalPrice, o.currency)}</Td>
                     <Td><OfferStatusBadge status={o.status} /></Td>
                     <Td className="text-right tabular-nums">{o._count.events}</Td>
                   </tr>

@@ -249,13 +249,13 @@ export async function updateListing(actor: Actor, listingId: string, input: List
   return listing;
 }
 
-/** Seller-initiated status changes. Approval is admin-only (see moderation service). */
 /** Change status only if it is still what the caller checked: a moderator may have acted in between. */
 async function moveListing(tx: DbOrTx, id: string, from: ListingStatus, to: ListingStatus) {
   const r = await tx.listing.updateMany({ where: { id, status: from, deletedAt: null }, data: { status: to } });
   if (r.count !== 1) throw conflict("This listing was just updated. Refresh and try again.");
 }
 
+/** Seller-initiated status changes. Approval is admin-only (see moderation service). */
 export async function setListingStatus(actor: Actor, listingId: string, to: "PAUSED" | "ACTIVE" | "SOLD" | "PENDING_REVIEW") {
   const l = await db.listing.findUnique({ where: { id: listingId }, include: { vendor: true } });
   if (!l || l.deletedAt) throw notFound("Listing");

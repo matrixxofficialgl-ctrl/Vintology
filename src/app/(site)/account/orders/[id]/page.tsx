@@ -57,14 +57,14 @@ export default function OrderDetail({ params }: { params: Promise<{ id: string }
                           </div>
                           <div className="min-w-0 flex-1">
                             <Link href={`/product/${i.listing.slug}`} className="font-medium hover:text-gold-ink">{i.titleSnapshot}</Link>
-                            <p className="text-[13px] text-ink-4">{i.variantName} · Qty {i.quantity} · {formatMoney(i.unitPrice)} each{i.offerId ? " · bargained price" : ""}</p>
+                            <p className="text-[13px] text-ink-4">{i.variantName} · Qty {i.quantity} · {formatMoney(i.unitPrice, o.currency)} each{i.offerId ? " · bargained price" : ""}</p>
                             <div className="mt-2 flex flex-wrap gap-2">
                               {canReview && !reviewed.has(productTarget) && <ReviewDialog orderItemId={i.id} target={productTarget} label="Review item" />}
                               {canReview && !reviewed.has("SELLER") && <ReviewDialog orderItemId={i.id} target="SELLER" label="Rate seller" />}
                               {canReturn && <ReturnDialog orderItemId={i.id} vendorOrderId={vo.id} />}
                             </div>
                           </div>
-                          <p className="font-semibold tabular-nums">{formatMoney(i.lineTotal)}</p>
+                          <p className="font-semibold tabular-nums">{formatMoney(i.lineTotal, o.currency)}</p>
                         </li>
                       );
                     })}
@@ -89,7 +89,7 @@ export default function OrderDetail({ params }: { params: Promise<{ id: string }
                         </ActionButton>
                       ))}
                       {canDispute && <DisputeDialog vendorOrderId={vo.id} />}
-                      {vo.refunds.map((r) => <p key={r.id} className="text-[13px] text-ink-3">Refund {formatMoney(r.amount)} — {r.status.toLowerCase()}</p>)}
+                      {vo.refunds.map((r) => <p key={r.id} className="text-[13px] text-ink-3">Refund {formatMoney(r.amount, o.currency)} — {r.status.toLowerCase()}</p>)}
                       {vo.disputes.map((d) => <p key={d.id} className="text-[13px] text-ink-3">Dispute — {d.status.toLowerCase().replace("_", " ")}</p>)}
                     </div>
                   </div>
@@ -103,10 +103,10 @@ export default function OrderDetail({ params }: { params: Promise<{ id: string }
               </div>
               <div className="card space-y-1 p-5 text-sm">
                 <h2 className="mb-2 text-xl font-semibold">Payment</h2>
-                <p className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">{formatMoney(o.subtotal)}</span></p>
-                <p className="flex justify-between"><span>Delivery</span><span className="tabular-nums">{formatMoney(o.shippingTotal)}</span></p>
-                {Number(o.discountTotal) > 0 && <p className="flex justify-between text-success"><span>Discounts</span><span className="tabular-nums">−{formatMoney(o.discountTotal)}</span></p>}
-                <p className="flex justify-between border-t border-line pt-2 text-base font-semibold"><span>Total</span><span className="tabular-nums">{formatMoney(o.grandTotal)}</span></p>
+                <p className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">{formatMoney(o.subtotal, o.currency)}</span></p>
+                <p className="flex justify-between"><span>Delivery</span><span className="tabular-nums">{formatMoney(o.shippingTotal, o.currency)}</span></p>
+                {Number(o.discountTotal) > 0 && <p className="flex justify-between text-success"><span>Discounts</span><span className="tabular-nums">−{formatMoney(o.discountTotal, o.currency)}</span></p>}
+                <p className="flex justify-between border-t border-line pt-2 text-base font-semibold"><span>Total</span><span className="tabular-nums">{formatMoney(o.grandTotal, o.currency)}</span></p>
                 {o.payments.map((p, n) => <p key={n} className="text-[12px] text-ink-4">{p.provider} · {p.status.toLowerCase()} · {formatDate(p.createdAt)}</p>)}
               </div>
             </div>

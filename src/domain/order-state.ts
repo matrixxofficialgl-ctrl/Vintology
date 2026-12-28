@@ -153,8 +153,9 @@ const PROGRESS: OrderStatus[] = [
 export function aggregateOrderStatus(statuses: OrderStatus[]): OrderStatus {
   if (statuses.length === 0) return "PENDING_PAYMENT";
   if (statuses.every((s) => s === statuses[0])) return statuses[0];
-  const live = statuses.filter((s) => s !== "CANCELLED");
-  if (live.length === 0) return "CANCELLED";
+  // cancelled and refunded parts are finished, so the remaining parts decide
+  const live = statuses.filter((s) => s !== "CANCELLED" && s !== "REFUNDED");
+  if (live.length === 0) return "REFUNDED"; // a mix of both: an all-cancelled order returned above
   if (live.some((s) => s === "DISPUTED")) return "DISPUTED";
   const ranked = live.filter((s) => PROGRESS.includes(s));
   if (ranked.length === live.length) {

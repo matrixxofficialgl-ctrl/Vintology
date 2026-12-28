@@ -41,7 +41,7 @@ export default function Page() {
                   {rows.map((c) => (
                     <tr key={c.id}>
                       <Td className="font-mono font-semibold">{c.code}</Td>
-                      <Td>{c.type === "PERCENT" ? `${Number(c.value)}%` : formatMoney(c.value)}{c.minSubtotal ? ` · min ${formatMoney(c.minSubtotal)}` : ""}</Td>
+                      <Td>{c.type === "PERCENT" ? `${Number(c.value)}%` : formatMoney(c.value, c.currency)}{c.minSubtotal ? ` · min ${formatMoney(c.minSubtotal, c.currency)}` : ""}</Td>
                       <Td className="tabular-nums">{c.usedCount}{c.usageLimit ? ` / ${c.usageLimit}` : ""}</Td>
                       <Td>{c.endsAt ? formatDate(c.endsAt) : "—"}</Td>
                       <Td><Badge tone={c.isActive ? "success" : "neutral"}>{c.isActive ? "Active" : "Off"}</Badge></Td>

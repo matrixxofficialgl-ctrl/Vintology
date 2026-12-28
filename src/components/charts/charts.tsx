@@ -123,7 +123,8 @@ export function TrendChart({ data, valueLabel, valueFormat = "compact", ariaLabe
           {last && (
             <>
               <circle cx={x(data.length - 1)} cy={y(last.value)} r={4} fill={SERIES} stroke="#fff" strokeWidth={2} />
-              <text x={x(data.length - 1) + 8} y={y(last.value)} dy="0.32em" fontSize={12} fontWeight={600} fill="#2a2825">{format(last.value)}</text>
+              {/* right-aligned over the point so long amounts can't run off the chart */}
+              <text x={W - 2} y={Math.max(12, y(last.value) - 10)} textAnchor="end" fontSize={12} fontWeight={600} fill="#2a2825" stroke="#fff" strokeWidth={3} paintOrder="stroke">{format(last.value)}</text>
             </>
           )}
           {hover !== null && data[hover] && (

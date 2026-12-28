@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { allocate, formatMoney, fromMinor, toMinor } from "@/lib/money";
-import { applyAction, BargainRuleError, evaluateBuyerAmount, validateBargainConfig, type BargainConfig, type OfferState } from "@/domain/bargain";
+import { applyAction, BargainRuleError, evaluateBuyerAmount, suggestedOffers, validateBargainConfig, type BargainConfig, type OfferState } from "@/domain/bargain";
 import { commissionReversal, computeCommission, resolveCommissionRule, type CommissionRuleInput } from "@/domain/commission";
 import { aggregateOrderStatus, canTransition } from "@/domain/order-state";
 import { computeTotals, couponDiscount, resolveUnitPrice } from "@/domain/pricing";
@@ -96,6 +96,17 @@ describe("commission engine", () => {
   });
 });
 
+describe("suggested offers", () => {
+  it("are a little below the price, rounded, in any price range", () => {
+    expect(suggestedOffers(1_200_000)).toEqual([1_140_000, 1_080_000, 1_020_000]); // Rs 12,000
+    expect(suggestedOffers(4_500)).toEqual([4_200, 4_000, 3_800]); // $45
+    for (const unit of [100, 250, 999, 50_000, 7_777_700]) for (const s of suggestedOffers(unit)) {
+      expect(s).toBeGreaterThan(unit * 0.5);
+      expect(s).toBeLessThan(unit);
+    }
+  });
+});
+
 describe("order state machine", () => {
   it("only allows role-appropriate transitions", () => {
     expect(canTransition("PAID", "CONFIRMED", "SELLER")).toBe(true);
@@ -108,6 +119,10 @@ describe("order state machine", () => {
     expect(aggregateOrderStatus(["SHIPPED", "SHIPPED"])).toBe("SHIPPED");
     expect(aggregateOrderStatus(["SHIPPED", "PROCESSING"])).toBe("PROCESSING");
     expect(aggregateOrderStatus(["CANCELLED", "DELIVERED"])).toBe("DELIVERED");
+    // a refunded part is finished: it must not hold the rest of the order at "processing"
+    expect(aggregateOrderStatus(["REFUNDED", "COMPLETED"])).toBe("COMPLETED");
+    expect(aggregateOrderStatus(["REFUNDED", "SHIPPED"])).toBe("SHIPPED");
+    expect(aggregateOrderStatus(["REFUNDED", "CANCELLED"])).toBe("REFUNDED");
   });
 });
 

@@ -29,12 +29,12 @@ export async function vendorDashboard(actor: Actor, vendorId: string, days = 30)
     vendorBalances(vendorId),
     db.$queryRaw<{ d: string; revenue: string; orders: bigint }[]>`
       SELECT to_char(date_trunc('day', "createdAt"), 'YYYY-MM-DD') AS d, COALESCE(SUM(total),0)::text AS revenue, COUNT(*)::bigint AS orders
-      FROM vendor_orders WHERE "vendorId" = ${vendorId} AND "createdAt" >= ${since} AND status NOT IN ('CANCELLED')
+      FROM vendor_orders WHERE "vendorId" = ${vendorId} AND "createdAt" >= ${since} AND status NOT IN ('CANCELLED', 'PENDING_PAYMENT')
       GROUP BY 1 ORDER BY 1`,
     db.$queryRaw<{ title: string; units: bigint; revenue: string }[]>`
       SELECT oi."titleSnapshot" AS title, SUM(oi.quantity)::bigint AS units, SUM(oi."lineTotal")::text AS revenue
       FROM order_items oi JOIN vendor_orders vo ON vo.id = oi."vendorOrderId"
-      WHERE vo."vendorId" = ${vendorId} AND vo.status NOT IN ('CANCELLED')
+      WHERE vo."vendorId" = ${vendorId} AND vo.status NOT IN ('CANCELLED', 'PENDING_PAYMENT')
       GROUP BY 1 ORDER BY SUM(oi."lineTotal") DESC LIMIT 5`,
   ]);
   const byDay = new Map(series.map((r) => [r.d, r]));
@@ -70,16 +70,18 @@ export async function updateStoreSettings(
   const okUrl = (u?: string) => (u && isMediaUrl(u) ? u : undefined);
   await db.$transaction(async (tx) => {
     const before = (await tx.vendorSettings.findUnique({ where: { vendorId }, select: { payoutMethod: true } }))?.payoutMethod as Record<string, string> | null | undefined;
+    // An emptied field arrives as undefined, which Prisma would skip: store null so it's really cleared.
+    // Logo and banner aren't on the settings form, so for those "not sent" does mean "keep".
     await tx.store.update({
       where: { vendorId },
-      data: { name: input.name.trim().slice(0, 60), tagline: input.tagline?.slice(0, 120), description: input.description?.slice(0, 3000), city: input.city?.slice(0, 60), logoUrl: okUrl(input.logoUrl), bannerUrl: okUrl(input.bannerUrl) },
+      data: { name: input.name.trim().slice(0, 60), tagline: input.tagline?.slice(0, 120) ?? null, description: input.description?.slice(0, 3000) ?? null, city: input.city?.slice(0, 60) ?? null, logoUrl: okUrl(input.logoUrl), bannerUrl: okUrl(input.bannerUrl) },
     });
     await tx.vendorSettings.upsert({
       where: { vendorId },
-      create: { vendorId, returnPolicy: input.returnPolicy, shippingPolicy: input.shippingPolicy, handlingDays: input.handlingDays ?? 2, ...(payoutMethod ? { payoutMethod } : {}) },
-      update: { returnPolicy: input.returnPolicy, shippingPolicy: input.shippingPolicy, handlingDays: input.handlingDays ?? 2, ...(payoutMethod ? { payoutMethod } : {}) },
+      create: { vendorId, returnPolicy: input.returnPolicy ?? null, shippingPolicy: input.shippingPolicy ?? null, handlingDays: input.handlingDays ?? 2, ...(payoutMethod ? { payoutMethod } : {}) },
+      update: { returnPolicy: input.returnPolicy ?? null, shippingPolicy: input.shippingPolicy ?? null, handlingDays: input.handlingDays ?? 2, ...(payoutMethod ? { payoutMethod } : {}) },
     });
-    await tx.vendor.update({ where: { id: vendorId }, data: { contactPhone: input.contactPhone?.slice(0, 30) } });
+    await tx.vendor.update({ where: { id: vendorId }, data: { contactPhone: input.contactPhone?.slice(0, 30) ?? null } });
     // Where the money goes is worth a trail and a warning: a hijacked session would change exactly this.
     const after = payoutMethod as Record<string, string> | undefined;
     if (after && ["bankName", "accountTitle", "last4"].some((k) => (before?.[k] ?? "") !== after[k])) {

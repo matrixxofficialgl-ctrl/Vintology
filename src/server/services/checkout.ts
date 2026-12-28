@@ -188,11 +188,12 @@ export async function placeOrder(actor: Actor, raw: unknown) {
       // coupons
       for (const code of cart.appliedCoupons) {
         const c = await tx.coupon.findUniqueOrThrow({ where: { code } });
-        const r = await tx.coupon.updateMany({ where: { id: c.id, OR: [{ usageLimit: null }, { usedCount: { lt: c.usageLimit ?? 0 } }] }, data: { usedCount: { increment: 1 } } });
-        if (r.count !== 1) throw conflict(`Coupon ${code} has just run out.`);
         const amount = c.scope === "PLATFORM"
           ? cart.groupsTotals.reduce((s, g) => s + g.platformDiscountMinor, 0)
           : (cart.groupsTotals.find((g) => g.vendorId === c.vendorId)?.vendorDiscountMinor ?? 0);
+        if (amount === 0) continue; // e.g. below the minimum spend: the buyer keeps the coupon
+        const r = await tx.coupon.updateMany({ where: { id: c.id, OR: [{ usageLimit: null }, { usedCount: { lt: c.usageLimit ?? 0 } }] }, data: { usedCount: { increment: 1 } } });
+        if (r.count !== 1) throw conflict(`Coupon ${code} has just run out.`);
         await tx.couponRedemption.create({ data: { couponId: c.id, userId: actor.userId, orderId: order.id, amount: fromMinor(amount) } });
       }
 

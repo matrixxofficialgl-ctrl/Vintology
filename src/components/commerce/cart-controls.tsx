@@ -1,19 +1,31 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Bookmark, ShoppingBag, Trash2 } from "lucide-react";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { couponAction, updateCartAction } from "@/app/actions/shop";
 
+/** The buyer's choice while it saves; follows the server's value, and goes back to it if the save fails. */
+function useSavedChoice<T>(saved: T) {
+  const [choice, setChoice] = useState(saved);
+  const [seen, setSeen] = useState(saved);
+  if (seen !== saved) {
+    setSeen(saved);
+    setChoice(saved);
+  }
+  return [choice, setChoice, () => setChoice(saved)] as const;
+}
+
 export function QuantitySelect({ itemId, quantity, max, disabled }: { itemId: string; quantity: number; max: number; disabled?: boolean }) {
   const ref = useRef<HTMLFormElement>(null);
+  const [choice, setChoice, revert] = useSavedChoice(quantity);
   const opts = Array.from({ length: Math.max(quantity, Math.min(20, max)) }, (_, i) => i + 1);
   return (
-    <ActionForm action={updateCartAction} successToast={false} ref={ref}>
+    <ActionForm action={updateCartAction} successToast={false} onError={revert} ref={ref}>
       <input type="hidden" name="itemId" value={itemId} />
       <input type="hidden" name="op" value="qty" />
       <label className="sr-only" htmlFor={`q-${itemId}`}>Quantity</label>
-      <select id={`q-${itemId}`} name="quantity" defaultValue={quantity} disabled={disabled} onChange={() => ref.current?.requestSubmit()} className="h-9 rounded-full border border-line bg-white px-3 text-sm">
+      <select id={`q-${itemId}`} name="quantity" value={choice} disabled={disabled} onChange={(e) => { setChoice(Number(e.target.value)); ref.current?.requestSubmit(); }} className="h-9 rounded-full border border-line bg-white px-3 text-sm">
         {opts.map((n) => (
           <option key={n} value={n}>Qty {n}</option>
         ))}
@@ -24,12 +36,13 @@ export function QuantitySelect({ itemId, quantity, max, disabled }: { itemId: st
 
 export function VariantSelect({ itemId, current, options }: { itemId: string; current: string; options: { id: string; name: string }[] }) {
   const ref = useRef<HTMLFormElement>(null);
+  const [choice, setChoice, revert] = useSavedChoice(current);
   if (options.length < 2) return null;
   return (
-    <ActionForm action={updateCartAction} successToast={false} ref={ref}>
+    <ActionForm action={updateCartAction} successToast={false} onError={revert} ref={ref}>
       <input type="hidden" name="itemId" value={itemId} />
       <input type="hidden" name="op" value="variant" />
-      <select name="variantId" aria-label="Option" defaultValue={current} onChange={() => ref.current?.requestSubmit()} className="h-9 rounded-full border border-line bg-white px-3 text-sm">
+      <select name="variantId" aria-label="Option" value={choice} onChange={(e) => { setChoice(e.target.value); ref.current?.requestSubmit(); }} className="h-9 rounded-full border border-line bg-white px-3 text-sm">
         {options.map((o) => (
           <option key={o.id} value={o.id}>{o.name}</option>
         ))}

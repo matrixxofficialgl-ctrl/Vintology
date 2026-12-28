@@ -34,9 +34,9 @@ export default function Page() {
                     <tr key={r.id}>
                       <Td>{r.vendorOrder.order.number}<p className="text-[12px] text-ink-4">{formatDate(r.createdAt)}</p></Td>
                       <Td className="text-[13px]">{r.reason}</Td>
-                      <Td className="text-right tabular-nums">{formatMoney(r.amount)}</Td>
+                      <Td className="text-right tabular-nums">{formatMoney(r.amount, r.vendorOrder.order.currency)}</Td>
                       <Td><Badge tone={r.status === "REQUESTED" ? "warning" : r.status === "REJECTED" ? "danger" : "success"}>{r.status.toLowerCase()}</Badge></Td>
-                      <Td>{canDecide && r.status === "REQUESTED" && <div className="flex justify-end gap-1.5"><ActionButton action={refundDecisionAction} fields={{ refundId: r.id, approve: "1" }} variant="primary" confirm={`Approve and process a refund of ${formatMoney(r.amount)}?`}>Approve</ActionButton><ActionButton action={refundDecisionAction} fields={{ refundId: r.id, approve: "0" }} confirm="Reject this refund?">Reject</ActionButton></div>}</Td>
+                      <Td>{canDecide && r.status === "REQUESTED" && <div className="flex justify-end gap-1.5"><ActionButton action={refundDecisionAction} fields={{ refundId: r.id, approve: "1" }} variant="primary" confirm={`Approve and process a refund of ${formatMoney(r.amount, r.vendorOrder.order.currency)}?`}>Approve</ActionButton><ActionButton action={refundDecisionAction} fields={{ refundId: r.id, approve: "0" }} confirm="Reject this refund?">Reject</ActionButton></div>}</Td>
                     </tr>
                   ))}
                 </tbody>

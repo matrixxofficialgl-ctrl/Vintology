@@ -53,15 +53,6 @@ export async function listTags(includeInactive = false) {
   });
 }
 
-/** Tags assigned to a specific listing. */
-export async function getListingTags(listingId: string) {
-  return db.listingTag.findMany({
-    where: { listingId },
-    orderBy: { tag: { sortOrder: "asc" } },
-    select: { tag: { select: { id: true, slug: true, name: true, color: true } } },
-  });
-}
-
 // ------------------------------------------------------------------ create / update / delete
 
 export async function createTag(actor: Actor, input: z.infer<typeof tagInput>) {
@@ -108,5 +99,3 @@ export async function assignTags(actor: Actor, listingId: string, tagIds: string
   });
   await audit(db, { actorId: actor.userId, action: "tag.assign", entityType: "listing", entityId: listingId, after: { tagIds } });
 }
-
-// ------------------------------------------------------------------ search / filter

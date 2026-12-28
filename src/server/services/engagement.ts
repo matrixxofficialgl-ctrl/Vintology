@@ -132,9 +132,7 @@ export async function fileReport(actor: Actor | null, input: { targetType: Repor
   // A review is hidden only after 3 distinct reporters — one competitor
   // account must not be able to suppress a review. Below that it stays
   // public and the report waits in the moderation queue.
-  const distinctReporters = input.targetType === "REVIEW"
-    ? (await db.report.findMany({ where: { targetType: "REVIEW", targetId: input.targetId, status: "OPEN" }, select: { reporterId: true }, distinct: ["reporterId"] })).length
-    : 0;
+  const distinctReporters = (await db.report.findMany({ where: { targetType: input.targetType, targetId: input.targetId, status: "OPEN" }, select: { reporterId: true }, distinct: ["reporterId"] })).length;
   if (input.targetType === "REVIEW" && distinctReporters >= 3) {
     const flagged = await db.review.updateMany({ where: { id: input.targetId, status: "PUBLISHED" }, data: { status: "FLAGGED" } });
     if (flagged.count) {
@@ -142,9 +140,11 @@ export async function fileReport(actor: Actor | null, input: { targetType: Repor
       if (r) await recalcRatings(r.listingId, r.vendorId);
     }
   }
-  // repeated reports raise a fraud flag for moderators
-  const count = await db.report.count({ where: { targetType: input.targetType, targetId: input.targetId, status: "OPEN" } });
-  if (count === 3) await db.fraudFlag.create({ data: { targetType: input.targetType, targetId: input.targetId, reason: "Reported by 3+ users", severity: "HIGH" } });
+  // reports from three different people raise one fraud flag for moderators
+  if (distinctReporters >= 3) {
+    const flag = { targetType: input.targetType, targetId: input.targetId, reason: "Reported by 3+ users" };
+    if (!(await db.fraudFlag.findFirst({ where: { ...flag, status: "OPEN" }, select: { id: true } }))) await db.fraudFlag.create({ data: { ...flag, severity: "HIGH" } });
+  }
 }
 
 // ------------------------------------------------------------- services marketplace
@@ -181,5 +181,5 @@ export async function updateServiceRequest(actor: Actor, id: string, to: string,
 
 export async function listServiceRequests(actor: Actor, as: "buyer" | "vendor") {
   const where: Prisma.ServiceRequestWhereInput = as === "buyer" ? { buyerId: actor.userId } : { vendorId: { in: actor.vendorIds } };
-  return db.serviceRequest.findMany({ where, orderBy: { updatedAt: "desc" }, take: 100, include: { listing: { select: { title: true, slug: true } }, buyer: { select: { name: true } }, vendor: { select: { store: { select: { name: true } } } } } });
+  return db.serviceRequest.findMany({ where, orderBy: { updatedAt: "desc" }, take: 100, include: { listing: { select: { title: true, slug: true, currency: true } }, buyer: { select: { name: true } }, vendor: { select: { store: { select: { name: true } } } } } });
 }

@@ -2,8 +2,6 @@ import "server-only";
 import { db } from "@/server/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { PUBLIC_LISTING_WHERE, publicListingSelect } from "./listing-shapes";
-export { publicListingSelect, type PublicListingCard } from "./listing-shapes";
-
 
 export async function getCategoryTree() {
   return db.category.findMany({
@@ -78,7 +76,6 @@ export async function getHomeData() {
     topRated: pick((l) => l.ratingCount > 0).sort((a, b) => b.ratingAvg - a.ratingAvg || b.ratingCount - a.ratingCount),
     featuredStores,
     topSellers,
-    banners: [],
   };
 }
 
@@ -148,7 +145,6 @@ export async function getListingBySlug(slug: string) {
   return { listing, path: path.reverse(), reviews, related };
 }
 
-export type ListingDetail = NonNullable<Awaited<ReturnType<typeof getListingBySlug>>>;
 
 export async function recordView(listingId: string, userId: string | null) {
   await db.listing.update({ where: { id: listingId }, data: { viewCount: { increment: 1 } } }).catch(() => {});
@@ -221,17 +217,4 @@ export async function getStoreBySlug(slug: string) {
     }),
   ]);
   return { store, reviews, categories };
-}
-
-// ------------------------------------------------------------------ tag-filtered catalog
-
-/**
- * Include tags in a listing detail fetch (used by getListingBySlug to surface badge data).
- */
-export async function getListingTags(listingId: string) {
-  return db.listingTag.findMany({
-    where: { listingId },
-    orderBy: { tag: { sortOrder: "asc" } },
-    select: { tag: { select: { id: true, slug: true, name: true, color: true } } },
-  });
 }

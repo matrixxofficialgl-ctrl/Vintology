@@ -62,7 +62,7 @@ export default function Page() {
                     <div key={p.id} className="rounded-2xl border border-line p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="font-semibold">
-                          {p.order.number} · {formatMoney(p.amount)} · {p.provider}
+                          {p.order.number} · {formatMoney(p.amount, p.currency)} · {p.provider}
                         </p>
                         <span className="text-[13px] text-ink-4">{fmt(p.updatedAt)}</span>
                       </div>

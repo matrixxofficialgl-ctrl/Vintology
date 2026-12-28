@@ -162,3 +162,9 @@ export function canCheckoutAtAgreedPrice(
     now <= offer.checkoutExpiresAt
   );
 }
+
+/** Quick-pick offers of about 5, 10 and 15% off, rounded down to a tidy step for the price (Rs 100 for most rupee prices). */
+export function suggestedOffers(unitMinor: number): number[] {
+  const step = [10_000, 1_000, 100, 10, 1].find((s) => s * 40 <= unitMinor) ?? 1;
+  return [...new Set([0.95, 0.9, 0.85].map((f) => Math.floor((unitMinor * f) / step) * step))];
+}

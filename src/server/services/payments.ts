@@ -28,6 +28,8 @@ import { audit } from "./audit";
 
 export const HOSTED_PAYMENT_WINDOW_MIN = 60;
 
+/** The buyer's money arrived on this attempt, whether or not some of it has been refunded since. */
+const moneyReceived = (p: { status: string }) => p.status === "CAPTURED" || p.status === "PARTIALLY_REFUNDED" || p.status === "REFUNDED";
 
 // ------------------------------------------------------------------ starting a payment
 
@@ -63,7 +65,7 @@ export async function retryHostedPayment(actor: Actor, orderId: string) {
   await rateLimit("checkout", actor.userId);
   const order = await db.order.findUnique({ where: { id: orderId }, include: { vendorOrders: { select: { status: true } }, payments: true } });
   if (!order || order.buyerId !== actor.userId) throw notFound("Order");
-  if (order.payments.some((p) => p.status === "CAPTURED")) throw conflict("This order is already paid.");
+  if (order.payments.some(moneyReceived)) throw conflict("This order is already paid.");
   if (!order.vendorOrders.every((v) => v.status === "PENDING_PAYMENT")) throw invalid("This order can no longer be paid.");
   const provider = paymentProvider(order.paymentMethod);
   if (!provider?.hosted) throw invalid("Online payment isn't available for this order right now.");
@@ -97,10 +99,11 @@ export async function applyCapture(paymentId: string, verified: { amountMinor: n
     const p0 = await tx.payment.findUniqueOrThrow({ where: { id: paymentId }, select: { orderId: true } });
     await tx.$queryRaw`SELECT id FROM orders WHERE id = ${p0.orderId} FOR UPDATE`;
     const payment = await tx.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { order: { include: { payments: true, vendorOrders: true } } } });
-    if (payment.status === "CAPTURED") return "ALREADY_CAPTURED";
+    if (moneyReceived(payment)) return "ALREADY_CAPTURED"; // a late webhook must not undo a refund
 
     const order = payment.order;
     if (verified.amountMinor !== toMinor(payment.amount) || (verified.currency ?? "").toUpperCase() !== payment.currency.toUpperCase()) {
+      if (payment.failureCode === "amount_mismatch") return "AMOUNT_MISMATCH"; // already flagged; don't reopen what finance resolved
       await tx.payment.update({ where: { id: payment.id }, data: { needsReview: true, failureCode: "amount_mismatch" } });
       await audit(tx, { actorId: null, action: "payment.amount_mismatch", entityType: "payment", entityId: payment.id, before: { expected: toMinor(payment.amount), currency: payment.currency }, after: { ...verified, source } });
       return "AMOUNT_MISMATCH";
@@ -110,7 +113,7 @@ export async function applyCapture(paymentId: string, verified: { amountMinor: n
       where: { id: payment.id },
       data: { status: "CAPTURED", capturedAt: new Date(), failureCode: null, ...(verified.providerChargeRef ? { providerChargeRef: verified.providerChargeRef } : {}) },
     });
-    if (order.payments.some((p) => p.id !== payment.id && p.status === "CAPTURED")) {
+    if (order.payments.some((p) => p.id !== payment.id && moneyReceived(p))) {
       await tx.payment.update({ where: { id: payment.id }, data: { needsReview: true, failureCode: "duplicate_charge" } });
       await audit(tx, { actorId: null, action: "payment.duplicate_charge", entityType: "payment", entityId: payment.id, after: { orderId: order.id, source } });
       return "DUPLICATE_CHARGE";
@@ -345,18 +348,18 @@ export async function paymentStatusForBuyer(actor: Actor, orderId: string, opts:
     }
   }
   const latest = order.payments[0];
-  const captured = order.payments.some((p) => p.status === "CAPTURED");
+  const received = order.payments.some(moneyReceived);
   const cancelled = order.vendorOrders.every((v) => v.status === "CANCELLED");
-  const paid = captured && !cancelled;
+  const paid = received && !cancelled;
   const live = !!latest && latest.status === "PENDING" && !!latest.checkoutUrl && (!latest.expiresAt || latest.expiresAt > new Date());
   const provider = registeredProvider(order.paymentMethod);
   return {
-    order: { id: order.id, number: order.number, grandTotal: order.grandTotal, paymentMethod: order.paymentMethod },
+    order: { id: order.id, number: order.number, grandTotal: order.grandTotal, currency: order.currency, paymentMethod: order.paymentMethod },
     providerLabel: provider?.label ?? order.paymentMethod,
     state: paid ? ("PAID" as const) : cancelled ? ("CANCELLED" as const) : live ? ("WAITING" as const) : ("RETRY" as const),
-    canRetry: paymentsEnabled() && !captured && !cancelled && !!paymentProvider(order.paymentMethod)?.hosted,
+    canRetry: paymentsEnabled() && !received && !cancelled && !!paymentProvider(order.paymentMethod)?.hosted,
     /** money arrived after the order was cancelled: finance refunds it (flagged for review) */
-    refundDue: cancelled && captured,
+    refundDue: cancelled && order.payments.some((p) => p.status === "CAPTURED"),
     expiresAt: latest?.expiresAt ?? null,
   };
 }

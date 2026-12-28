@@ -68,7 +68,7 @@ export default function ListingsPage({ searchParams }: { searchParams: Promise<{
                           </div>
                         </Td>
                         <Td><ListingStatusBadge status={l.status} /></Td>
-                        <Td className="text-right tabular-nums">{formatMoney(l.salePrice ?? l.price)}</Td>
+                        <Td className="text-right tabular-nums">{formatMoney(l.salePrice ?? l.price, l.currency)}</Td>
                         <Td className={cn("text-right tabular-nums", stock <= 3 && l.kind !== "SERVICE" && "font-semibold text-danger")}>{l.kind === "SERVICE" ? "—" : stock}</Td>
                         <Td className="text-right tabular-nums">{l.viewCount}</Td>
                         <Td>

@@ -249,6 +249,49 @@ describe("Safepay webhooks", () => {
   });
 });
 
+describe("payments that were already settled", () => {
+  async function paidOrder() {
+    const o = await hostedOrder();
+    gateway.trackers.get(o.tracker)!.state = "TRACKER_ENDED";
+    await deliver(webhook("payment.succeeded", o.tracker));
+    return o;
+  }
+
+  it.each(["REFUNDED", "PARTIALLY_REFUNDED"] as const)("a repeated success webhook doesn't undo a %s payment", async (status) => {
+    const o = await paidOrder();
+    await db.payment.update({ where: { id: o.payment.id }, data: { status } });
+    await deliver(webhook("payment.succeeded", o.tracker)); // new event id, same payment
+    expect(await db.payment.findUniqueOrThrow({ where: { id: o.payment.id } })).toMatchObject({ status, needsReview: false, failureCode: null });
+  });
+
+  it("a second charge is still a duplicate when the first one was partly refunded", async () => {
+    const o = await paidOrder();
+    await db.payment.update({ where: { id: o.payment.id }, data: { status: "PARTIALLY_REFUNDED" } });
+    const second = await db.payment.create({ data: { orderId: o.orderId, provider: "safepay", amount: o.payment.amount, currency: o.payment.currency, providerRef: "track_second" } });
+    gateway.trackers.set("track_second", { ...gateway.trackers.get(o.tracker)! });
+    await deliver(webhook("payment.succeeded", "track_second"));
+    expect(await db.payment.findUniqueOrThrow({ where: { id: second.id } })).toMatchObject({ needsReview: true, failureCode: "duplicate_charge" });
+  });
+
+  it("a partly refunded order counts as paid, not as waiting for another payment", async () => {
+    const o = await paidOrder();
+    await db.payment.update({ where: { id: o.payment.id }, data: { status: "PARTIALLY_REFUNDED" } });
+    expect(await paymentStatusForBuyer(o.buyer, o.orderId)).toMatchObject({ state: "PAID", canRetry: false, refundDue: false });
+    await expect(retryHostedPayment(o.buyer, o.orderId)).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
+  it("flags a wrong amount once, and doesn't reopen it after finance has handled it", async () => {
+    const o = await hostedOrder();
+    Object.assign(gateway.trackers.get(o.tracker)!, { state: "TRACKER_ENDED", amount: 1 });
+    await deliver(webhook("payment.succeeded", o.tracker));
+    expect(await db.payment.findUniqueOrThrow({ where: { id: o.payment.id } })).toMatchObject({ needsReview: true, failureCode: "amount_mismatch" });
+    await resolvePaymentReview(await makeUser(["admin"]), o.payment.id, "Refunded in Safepay dashboard");
+    await deliver(webhook("payment.succeeded", o.tracker));
+    expect(await db.payment.findUniqueOrThrow({ where: { id: o.payment.id } })).toMatchObject({ needsReview: false });
+    expect(await db.auditLog.count({ where: { action: "payment.amount_mismatch" } })).toBe(1);
+  });
+});
+
 describe("reconciliation and expiry", () => {
   it("picks up a payment whose webhook never arrived", async () => {
     const o = await hostedOrder();

@@ -49,7 +49,7 @@ export function ReturnDialog({ orderItemId, vendorOrderId }: { orderItemId: stri
   return (
     <Dialog title="Request a return" trigger="Return item" triggerClassName={buttonClass("ghost", "sm")}>
       {(close) => (
-        <ActionForm action={buyerOrderAction} onSuccess={close} className="space-y-3">
+        <ActionForm action={buyerOrderAction} resetOnSuccess onSuccess={close} className="space-y-3">
           <input type="hidden" name="op" value="return" />
           <input type="hidden" name="orderItemId" value={orderItemId} />
           <input type="hidden" name="vendorOrderId" value={vendorOrderId} />
@@ -69,7 +69,7 @@ export function DisputeDialog({ vendorOrderId }: { vendorOrderId: string }) {
   return (
     <Dialog title="Open a dispute" trigger="Open dispute" triggerClassName={buttonClass("ghost", "sm", "text-danger")}>
       {(close) => (
-        <ActionForm action={buyerOrderAction} onSuccess={close} className="space-y-3">
+        <ActionForm action={buyerOrderAction} resetOnSuccess onSuccess={close} className="space-y-3">
           <input type="hidden" name="op" value="dispute" />
           <input type="hidden" name="vendorOrderId" value={vendorOrderId} />
           <p className="text-[13px] text-ink-3">Our team reviews disputes within 2 business days. Seller payouts for this order are held until it&apos;s resolved.</p>

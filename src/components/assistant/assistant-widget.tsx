@@ -142,12 +142,12 @@ function AssistantWidgetInner() {
   }, []);
 
   const send = useCallback(
-    async (text: string) => {
+    async (text: string, previous: Msg[] = msgs) => {
       const content = text.trim().slice(0, MAX_CHARS);
       if (!content || busy) return;
       setError(null);
       setInput("");
-      const history: Msg[] = [...msgs, { role: "user" as const, content }].slice(-MAX_TURNS);
+      const history: Msg[] = [...previous, { role: "user" as const, content }].slice(-MAX_TURNS);
       setMsgs([...history, { role: "assistant", content: "" }]);
       setBusy(true);
       const ac = new AbortController();
@@ -265,7 +265,7 @@ function AssistantWidgetInner() {
               <div role="alert" className="rounded-xl bg-danger-wash p-3 text-danger">
                 {error}{" "}
                 {lastUser && (
-                  <button type="button" className="font-medium underline" onClick={() => (setMsgs((m) => m.slice(0, m.lastIndexOf(lastUser))), send(lastUser.content))}>
+                  <button type="button" className="font-medium underline" onClick={() => send(lastUser.content, msgs.slice(0, msgs.lastIndexOf(lastUser)))}>
                     Retry
                   </button>
                 )}

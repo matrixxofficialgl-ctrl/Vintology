@@ -4,7 +4,7 @@ import type { Actor } from "@/server/auth/actor";
 import { can } from "@/server/auth/actor";
 import type { PermissionKey as Permission } from "@/domain/permissions";
 import { requirePageActor } from "@/server/auth/session";
-import { PageSkeleton } from "@/components/ui/primitives";
+import { PageSkeleton, Skeleton, TableSkeleton } from "@/components/ui/primitives";
 
 type Render = (actor: Actor) => Promise<ReactNode> | ReactNode;
 
@@ -15,9 +15,18 @@ type Render = (actor: Actor) => Promise<ReactNode> | ReactNode;
  */
 export function Gate({ path, permission, fallback, children }: { path: string; permission?: Permission; fallback?: ReactNode; children: Render }) {
   return (
-    <Suspense fallback={fallback ?? <PageSkeleton />}>
+    <Suspense fallback={fallback ?? (path.startsWith("/admin") ? <AdminSkeleton /> : <PageSkeleton />)}>
       <Inner path={path} permission={permission} render={children} />
     </Suspense>
+  );
+}
+
+function AdminSkeleton() {
+  return (
+    <div role="status" aria-label="Loading">
+      <Skeleton className="mb-8 h-10 w-72 max-w-full" />
+      <TableSkeleton />
+    </div>
   );
 }
 

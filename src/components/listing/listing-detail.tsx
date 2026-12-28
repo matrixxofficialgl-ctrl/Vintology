@@ -137,7 +137,7 @@ export async function ListingDetail({ params, kind }: { params: Promise<{ slug: 
             </div>
             <h1 className="text-balance text-4xl font-semibold leading-tight">{l.title}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-3">
-              {l.ratingCount > 0 ? <a href="#reviews"><Stars value={l.ratingAvg} count={l.ratingCount} /></a> : <span>No reviews yet</span>}
+              {l.ratingCount > 0 ? <a href="#reviews" className="inline-flex min-h-6 items-center"><Stars value={l.ratingAvg} count={l.ratingCount} /></a> : <span>No reviews yet</span>}
               {l.salesCount > 0 && <span>{l.salesCount} sold</span>}
               {l.city && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{l.city}</span>}
               {l.publishedAt && <span>Listed {timeAgo(l.publishedAt)}</span>}
@@ -156,7 +156,7 @@ export async function ListingDetail({ params, kind }: { params: Promise<{ slug: 
                 {l.serviceDetails?.deliveryDays && <li className="flex items-center gap-2"><Clock className="h-4 w-4 text-gold" />~{l.serviceDetails.deliveryDays} day turnaround</li>}
                 {l.serviceDetails?.availability && <li className="flex items-center gap-2"><Clock className="h-4 w-4 text-gold" />{l.serviceDetails.availability}</li>}
               </ul>
-              <ServiceRequestForm listingId={l.id} signedIn={!!actor} isOwner={isOwner} />
+              <ServiceRequestForm listingId={l.id} currency={l.currency} signedIn={!!actor} isOwner={isOwner} />
             </div>
           ) : (
             <PurchasePanel

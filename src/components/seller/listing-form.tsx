@@ -352,7 +352,7 @@ export function ListingForm({
                 <Info className="h-4 w-4 shrink-0" /> These thresholds are private. Buyers never see your minimum or automatic rules.
               </p>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <Field label="Minimum acceptable (Rs)" error={err("bargain.minAcceptable")} hint="Lowest price you'd consider.">
+                <Field label={`Minimum acceptable (${v.currency})`} error={err("bargain.minAcceptable")} hint="Lowest price you'd consider.">
                   <input className={input} inputMode="decimal" value={v.bargain.minAcceptable} onChange={(e) => set("bargain", { ...v.bargain, minAcceptable: e.target.value })} />
                 </Field>
                 <Field label="Auto-accept at or above" error={err("bargain.autoAcceptAt")} hint="Optional. Instantly accept good offers.">

@@ -36,8 +36,8 @@ export default function Page({ searchParams }: { searchParams: Promise<{ status?
                     <Td><span className="font-semibold">{vo.order.number}</span><p className="text-[12px] text-ink-4">{formatDate(vo.createdAt, true)} · {vo.order.paymentMethod}</p></Td>
                     <Td className="text-[13px]">{vo.order.buyer.name} → {vo.vendor.store?.name}</Td>
                     <Td><OrderStatusBadge status={vo.status} /></Td>
-                    <Td className="text-right tabular-nums">{formatMoney(vo.total)}</Td>
-                    <Td className="text-right tabular-nums">{formatMoney(vo.commissionAmount)}</Td>
+                    <Td className="text-right tabular-nums">{formatMoney(vo.total, vo.order.currency)}</Td>
+                    <Td className="text-right tabular-nums">{formatMoney(vo.commissionAmount, vo.order.currency)}</Td>
                     <Td><details><summary className="cursor-pointer text-[13px] text-gold-ink">Manage</summary><div className="mt-2 w-64"><VendorOrderActions id={vo.id} status={vo.status as OrderStatus} deliveryMethod={vo.deliveryMethod} paymentMethod={vo.order.paymentMethod} as="ADMIN" /></div></details></Td>
                   </tr>
                 ))}

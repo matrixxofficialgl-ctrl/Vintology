@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
-import { addToCart } from "@/server/services/cart";
+import { addToCart, applyCoupon } from "@/server/services/cart";
+import { fileReport } from "@/server/services/engagement";
 import { placeOrder } from "@/server/services/checkout";
-import { broadcast, saveCategory, updateSetting } from "@/server/services/admin";
+import { adminWaiting, broadcast, saveCategory, updateSetting } from "@/server/services/admin";
 import { getConversation, startConversation } from "@/server/services/messaging";
 import { decideRefund, openDispute, requestReturn, resolveDispute, transitionVendorOrder } from "@/server/services/orders";
 import { updatePayoutStatus } from "@/server/services/payouts";
 import { vendorBalances } from "@/server/services/ledger";
-import { createVendorCoupon, updateStoreSettings } from "@/server/services/vendor";
+import { createVendorCoupon, updateStoreSettings, vendorDashboard } from "@/server/services/vendor";
 import { runJobs } from "@/server/jobs";
 import { toMinor } from "@/lib/money";
 import { cat, checkoutPayload, makeListing, makeUser, makeVendor, resetDb } from "../support/factories";
@@ -125,6 +126,32 @@ describe("other fixes", () => {
     await createVendorCoupon(v.actor, v.vendor.id, base);
   });
 
+  it("the admin menu counts what is waiting, only for pages the person may open", async () => {
+    const v = await makeVendor();
+    await makeListing(v.vendor.id, { price: "1000", stock: 1 });
+    const waiting = await makeListing(v.vendor.id, { price: "1000", stock: 1 });
+    await db.listing.update({ where: { id: waiting.listing.id }, data: { status: "PENDING_REVIEW" } });
+    const { vo } = await deliveredOrder();
+    await db.payment.updateMany({ where: { orderId: vo.orderId }, data: { needsReview: true } });
+    const flagged = await db.payment.count({ where: { orderId: vo.orderId } });
+    expect(flagged).toBeGreaterThan(0);
+    expect(await adminWaiting(await makeUser(["admin"]))).toMatchObject({ "/admin/listings": 1, "/admin/payments": flagged, "/admin/disputes": 0, "/admin/support": 0 });
+    const moderator = await adminWaiting(await makeUser(["moderator"]));
+    expect(moderator["/admin/listings"]).toBe(1);
+    expect(moderator).not.toHaveProperty("/admin/payments");
+    expect(await adminWaiting(await makeUser())).toEqual({});
+  });
+
+  it("a repeated category name gets a clear answer, and the same name works under another parent", async () => {
+    const admin = await makeUser(["admin"]);
+    const men = await saveCategory(admin, { name: "Men Clothing" });
+    const acc = await saveCategory(admin, { name: "Men Accessories" });
+    await saveCategory(admin, { name: "Belts", parentId: men.id });
+    await expect(saveCategory(admin, { name: "belts", parentId: men.id })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(saveCategory(admin, { name: "Belts", parentId: acc.id })).resolves.toMatchObject({ slug: "belts-men-accessories" });
+    await expect(saveCategory(admin, { name: "بیلٹ" })).rejects.toMatchObject({ code: "INVALID" });
+  });
+
   it("categories can't form a loop or exceed three levels, and children keep a correct depth", async () => {
     const admin: Actor = await makeUser(["admin"]);
     const [a, b] = [await saveCategory(admin, { name: "Alpha" }), await saveCategory(admin, { name: "Beta" })];
@@ -152,5 +179,66 @@ describe("other fixes", () => {
 
   it("an empty broadcast is refused", async () => {
     await expect(broadcast(await makeUser(["super_admin"]), " ", "")).rejects.toMatchObject({ code: "INVALID" });
+  });
+
+  it("a coupon that gave no discount isn't used up", async () => {
+    const v = await makeVendor();
+    const { variant } = await makeListing(v.vendor.id, { price: "1000", stock: 10 });
+    const buyer = await makeUser();
+    const coupon = await createVendorCoupon(v.actor, v.vendor.id, { code: "BIGSPEND", type: "PERCENT", value: 10, minSubtotalMinor: 500_000 });
+    await addToCart(buyer, variant.id, 1);
+    await applyCoupon(buyer, "BIGSPEND");
+    const small = await placeOrder(buyer, checkoutPayload());
+    expect(await db.couponRedemption.count({ where: { orderId: small.orderId } })).toBe(0);
+    expect((await db.coupon.findUniqueOrThrow({ where: { id: coupon.id } })).usedCount).toBe(0);
+
+    await addToCart(buyer, variant.id, 5);
+    await applyCoupon(buyer, "BIGSPEND");
+    const big = await placeOrder(buyer, checkoutPayload());
+    expect(toMinor((await db.couponRedemption.findFirstOrThrow({ where: { orderId: big.orderId } })).amount)).toBe(50_000);
+    expect((await db.coupon.findUniqueOrThrow({ where: { id: coupon.id } })).usedCount).toBe(1);
+  });
+
+  it("notification emails contain links that work outside the site", async () => {
+    const { buyer, vo } = await deliveredOrder();
+    const mail = await db.outboundMessage.findFirstOrThrow({ where: { to: buyer.email, subject: { contains: "placed" } } });
+    expect(mail.body).toContain(`http://localhost:3000/account/orders/${vo.orderId}`);
+    // in the app the link stays relative
+    expect((await db.notification.findFirstOrThrow({ where: { userId: buyer.userId, title: mail.subject! } })).link).toBe(`/account/orders/${vo.orderId}`);
+  });
+
+  it("only three different reporters raise a fraud flag, and only one", async () => {
+    const v = await makeVendor();
+    const { listing } = await makeListing(v.vendor.id);
+    const report = (a: Actor) => fileReport(a, { targetType: "LISTING", targetId: listing.id, reason: "Scam or fraud" });
+    const flags = () => db.fraudFlag.count({ where: { targetId: listing.id } });
+    const [a, b, c, d] = [await makeUser(), await makeUser(), await makeUser(), await makeUser()];
+    for (let i = 0; i < 3; i++) await report(a);
+    expect(await flags()).toBe(0);
+    await report(b);
+    expect(await flags()).toBe(0);
+    await report(c);
+    expect(await flags()).toBe(1);
+    await report(c);
+    await report(d);
+    expect(await flags()).toBe(1);
+  });
+
+  it("clearing optional store details removes them, and keeps the logo", async () => {
+    const v = await makeVendor();
+    await updateStoreSettings(v.actor, v.vendor.id, { name: "My Store", tagline: "Old", description: "Old", city: "Lahore", returnPolicy: "Old", shippingPolicy: "Old", contactPhone: "0300" });
+    await db.store.update({ where: { vendorId: v.vendor.id }, data: { logoUrl: "/logo.png" } });
+    await updateStoreSettings(v.actor, v.vendor.id, { name: "My Store" });
+    const vendor = await db.vendor.findUniqueOrThrow({ where: { id: v.vendor.id }, include: { store: true, settings: true } });
+    expect(vendor).toMatchObject({ contactPhone: null, store: { tagline: null, description: null, city: null, logoUrl: "/logo.png" }, settings: { returnPolicy: null, shippingPolicy: null } });
+  });
+
+  it("the seller dashboard leaves unpaid orders out of every sales figure", async () => {
+    const { v, vo } = await deliveredOrder();
+    await db.vendorOrder.update({ where: { id: vo.id }, data: { status: "PENDING_PAYMENT" } });
+    const d = await vendorDashboard(v.actor, v.vendor.id);
+    expect(d.revenueMinor).toBe(0);
+    expect(d.series.reduce((s, x) => s + x.revenueMinor, 0)).toBe(0);
+    expect(d.topProducts).toEqual([]);
   });
 });

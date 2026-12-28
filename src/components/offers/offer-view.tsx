@@ -86,7 +86,7 @@ export async function OfferView({ actor, offerId }: { actor: Actor; offerId: str
             <span className="text-ink-3">Expires in {timeLeft(o.expiresAt)}.</span>
           </p>
           {!isBuyer && o.belowMinimum && <p className="rounded-xl bg-warning-wash p-3 text-[13px] text-warning">This amount is below the minimum you set. Only you can see this.</p>}
-          <RespondButtons offerId={o.id} canRespond={myTurn} canCounter={myTurn && o.allowCounter} canCancel={isBuyer} currentLabel={cur} />
+          <RespondButtons offerId={o.id} canRespond={myTurn} canCounter={myTurn && o.allowCounter} canCancel={isBuyer} currentLabel={cur} currency={o.currency} />
         </div>
       )}
 

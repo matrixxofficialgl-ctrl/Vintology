@@ -56,7 +56,7 @@ Outgoing emails (verification, password reset) are queued in `outbound_messages`
 
 ```
 src/
-  app/                 Routes. (site) = storefront + dashboards, (auth) = sign-in flows
+  app/                 Routes. (site) = storefront, account + seller centre, (admin) = back office, (auth) = sign-in flows
     actions/           Server actions: parse FormData → call a service → ActionResult
     api/               Uploads, SSE stream for conversations
   domain/              Pure business rules, no I/O: bargaining, order states, pricing,

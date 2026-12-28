@@ -38,7 +38,7 @@ export default function Page({ searchParams }: { searchParams: Promise<{ status?
                       <p className="flex flex-wrap items-center gap-2 font-semibold">{l.title}
                         {l.screeningCategories.length > 0 && <Badge tone="danger">Keyword screening: {l.screeningCategories.join(", ").replace(/_/g, " ")}</Badge>}
                       </p>
-                      <p className="text-[13px] text-ink-3">{l.category.name} · {l.kind.toLowerCase()} · {formatMoney(l.price)} · updated {timeAgo(l.updatedAt)}</p>
+                      <p className="text-[13px] text-ink-3">{l.category.name} · {l.kind.toLowerCase()} · {formatMoney(l.price, l.currency)} · updated {timeAgo(l.updatedAt)}</p>
                       <p className="flex items-center gap-2 text-[13px]">{l.vendor.store?.name} <VerifiedBadge status={l.vendor.verificationStatus} compact /> <span className="text-ink-4">vendor {l.vendor.status.toLowerCase()}</span></p>
                       <p className="line-clamp-3 text-[13px] text-ink-3">{l.description}</p>
                       {l.moderationNote && <p className="text-[12px] text-danger">Note: {l.moderationNote}</p>}

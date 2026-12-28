@@ -28,15 +28,15 @@ export default function SellerOrder({ params }: { params: Promise<{ id: string }
                 {vo.items.map((i) => (
                   <div key={i.id} className="flex justify-between gap-4 p-4 text-sm">
                     <span><b>{i.quantity} ×</b> {i.titleSnapshot} <span className="text-ink-4">({i.variantName}){i.offerId ? " · bargained" : ""}</span></span>
-                    <span className="tabular-nums">{formatMoney(i.lineTotal)}</span>
+                    <span className="tabular-nums">{formatMoney(i.lineTotal, vo.order.currency)}</span>
                   </div>
                 ))}
                 <div className="space-y-1 p-4 text-sm">
-                  <p className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">{formatMoney(vo.subtotal)}</span></p>
-                  <p className="flex justify-between"><span>Delivery charged</span><span className="tabular-nums">{formatMoney(vo.shipping)}</span></p>
-                  {Number(vo.discount) > 0 && <p className="flex justify-between"><span>Discounts</span><span className="tabular-nums">−{formatMoney(vo.discount)}</span></p>}
-                  <p className="flex justify-between"><span>Platform commission</span><span className="tabular-nums">−{formatMoney(vo.commissionAmount)}</span></p>
-                  <p className="flex justify-between border-t border-line pt-2 text-base font-semibold"><span>Your earnings</span><span className="tabular-nums">{formatMoney(vo.sellerEarnings)}</span></p>
+                  <p className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">{formatMoney(vo.subtotal, vo.order.currency)}</span></p>
+                  <p className="flex justify-between"><span>Delivery charged</span><span className="tabular-nums">{formatMoney(vo.shipping, vo.order.currency)}</span></p>
+                  {Number(vo.discount) > 0 && <p className="flex justify-between"><span>Discounts</span><span className="tabular-nums">−{formatMoney(vo.discount, vo.order.currency)}</span></p>}
+                  <p className="flex justify-between"><span>Platform commission</span><span className="tabular-nums">−{formatMoney(vo.commissionAmount, vo.order.currency)}</span></p>
+                  <p className="flex justify-between border-t border-line pt-2 text-base font-semibold"><span>Your earnings</span><span className="tabular-nums">{formatMoney(vo.sellerEarnings, vo.order.currency)}</span></p>
                   <p className="text-[12px] text-ink-4">Earnings become available for payout once the order is completed.</p>
                 </div>
               </Card>
@@ -59,7 +59,7 @@ export default function SellerOrder({ params }: { params: Promise<{ id: string }
                 {vo.history.map((h) => <li key={h.id}><b>{ORDER_STATUS_LABEL[h.toStatus as OrderStatus]}</b> <span className="text-ink-4">· {h.actorRole.toLowerCase()} · {formatDate(h.createdAt, true)}</span>{h.note && <span className="block text-ink-3">{h.note}</span>}</li>)}
               </ol>
               {vo.disputes.map((d) => <p key={d.id} className="mt-3 rounded-xl bg-danger-wash p-3 text-sm text-danger">Dispute ({d.status.toLowerCase()}): {d.reason}</p>)}
-              {vo.refunds.map((r) => <p key={r.id} className="mt-2 text-sm text-ink-3">Refund {formatMoney(r.amount)} — {r.status.toLowerCase()}</p>)}
+              {vo.refunds.map((r) => <p key={r.id} className="mt-2 text-sm text-ink-3">Refund {formatMoney(r.amount, vo.order.currency)} — {r.status.toLowerCase()}</p>)}
             </Card>
           </div>
         );

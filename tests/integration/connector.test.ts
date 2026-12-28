@@ -2,8 +2,12 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { db } from "@/server/db";
 import { createConnectorKey, listConnectorKeys, revokeConnectorKey } from "@/server/services/connector";
+import { fileReport } from "@/server/services/engagement";
+import { CONNECTOR_SCOPE_KEYS } from "@/domain/connector";
+import { addToCart } from "@/server/services/cart";
+import { placeOrder } from "@/server/services/checkout";
 import { openTicket } from "@/server/services/support";
-import { makeUser, resetDb } from "../support/factories";
+import { checkoutPayload, makeListing, makeUser, makeVendor, resetDb } from "../support/factories";
 import type { Actor } from "@/server/auth/actor";
 
 vi.mock("@/server/auth/session", () => ({ clientIp: async () => "203.0.113.9" }));
@@ -126,10 +130,47 @@ describe("tools", () => {
     expect((await call(readKey, "get_support_ticket", { ticketId: "nope" })).result).toMatchObject({ isError: true, content: [{ text: "Ticket not found." }] });
   });
 
-  it("every tool runs and none exposes money movement or accounts", async () => {
-    const { token } = await createConnectorKey(admin, { name: "All", scopes: ["overview:read", "orders:read", "listings:read", "support:read", "support:write"], days: 30 });
-    expect(names(await legacy(token, "tools/list"))).toHaveLength(8);
-    for (const [n, a] of [["get_marketplace_overview", {}], ["find_orders", { number: "VT" }], ["list_listings_to_review", {}], ["list_support_tickets", {}], ["update_support_ticket", { ticketId: ticket, priority: "HIGH" }], ["add_support_note", { ticketId: ticket, note: "Checked." }]] as const)
-      expect((await call(token, n, a)).result, n).toMatchObject({ isError: false });
+  it("an all-tools key can moderate, tells what it touched, and has no money, account or settings tool", async () => {
+    const { token } = await createConnectorKey(admin, { name: "All", scopes: [...CONNECTOR_SCOPE_KEYS], days: 30 });
+    const tools = names(await legacy(token, "tools/list"));
+    expect(tools).toHaveLength(16);
+    expect(tools.filter((n) => /refund|payout|commission|dispute|user|staff|role|setting|broadcast/.test(n))).toEqual([]);
+
+    const v = await makeVendor();
+    const { listing } = await makeListing(v.vendor.id, { price: "1000", stock: 1 });
+    const sold = await makeListing(v.vendor.id, { price: "1000", stock: 1 });
+    await addToCart(customer, sold.variant.id, 1);
+    const { orderId } = await placeOrder(customer, checkoutPayload());
+    const item = await db.orderItem.findFirstOrThrow({ where: { vendorOrder: { orderId } } });
+    await db.listing.update({ where: { id: listing.id }, data: { status: "PENDING_REVIEW" } });
+    await fileReport(customer, { targetType: "LISTING", targetId: listing.id, reason: "Fake" });
+    const report = await db.report.findFirstOrThrow({ where: { targetId: listing.id } });
+    const review = await db.review.create({ data: { authorId: customer.userId, orderItemId: item.id, listingId: sold.listing.id, vendorId: v.vendor.id, target: "PRODUCT", rating: 1, body: "Rude words", status: "FLAGGED" } });
+
+    for (const [n, a] of [
+      ["get_marketplace_overview", {}], ["find_orders", { number: "VT" }], ["list_listings_to_review", {}], ["get_listing", { listingId: listing.id }],
+      ["list_stores", { status: "APPROVED" }], ["list_reports", {}], ["list_reviews", {}], ["list_support_tickets", {}],
+      ["moderate_listing", { listingId: listing.id, decision: "APPROVE" }], ["close_report", { reportId: report.id, outcome: "DISMISSED" }], ["moderate_review", { reviewId: review.id, action: "HIDE", reason: "Abusive" }],
+      ["set_store_status", { storeId: v.vendor.id, status: "SUSPENDED", reason: "Selling fakes" }],
+      ["update_support_ticket", { ticketId: ticket, priority: "HIGH" }], ["add_support_note", { ticketId: ticket, note: "Checked." }],
+    ] as const) {
+      const r = (await call(token, n, a)).result;
+      expect(r, n).toMatchObject({ isError: false });
+      expect(JSON.stringify(r), n).not.toMatch(/@|Khan/); // no email addresses or surnames
+    }
+    expect((await db.vendor.findUniqueOrThrow({ where: { id: v.vendor.id } })).status).toBe("SUSPENDED");
+    expect((await db.listing.findUniqueOrThrow({ where: { id: listing.id } })).status).toBe("PAUSED"); // approved, then taken offline with its store
+    expect((await db.review.findUniqueOrThrow({ where: { id: review.id } })).status).toBe("HIDDEN");
+    expect((await db.report.findUniqueOrThrow({ where: { id: report.id } })).status).toBe("DISMISSED");
+    expect((await db.auditLog.findMany({ where: { action: "connector.call" } })).map((l) => (l.after as { target?: string }).target)).toEqual(expect.arrayContaining([listing.id, report.id, review.id, v.vendor.id]));
+
+    for (const [n, a] of [["moderate_listing", { listingId: listing.id, decision: "REJECT" }], ["set_store_status", { storeId: v.vendor.id, status: "REJECTED" }], ["close_report", { reportId: report.id, outcome: "RESOLVED" }], ["moderate_review", { reviewId: "nope", action: "HIDE", reason: "Abusive" }]] as const)
+      expect((await call(token, n, a)).result, n).toMatchObject({ isError: true });
+  });
+
+  it("a look-only key has none of the tools that change things", async () => {
+    const { token } = await createConnectorKey(admin, { name: "Look", scopes: CONNECTOR_SCOPE_KEYS.filter((k) => k.endsWith(":read")), days: 30 });
+    expect(names(await legacy(token, "tools/list")).filter((n) => !/^(get|list|find)_/.test(n))).toEqual([]);
+    expect((await call(token, "moderate_listing", { listingId: "x", decision: "APPROVE" })).error.code).toBe(-32602);
   });
 });

@@ -28,17 +28,24 @@ function googleSignInSources(env) {
   };
 }
 
+// Google Analytics (src/components/layout/analytics.tsx), loaded only after a visitor
+// agrees. Scripts are limited to the one gtag.js path. Mirrors next.config.ts.
+const GA = {
+  script: " https://www.googletagmanager.com/gtag/js",
+  send: " https://www.googletagmanager.com https://*.google-analytics.com",
+};
+
 function contentSecurityPolicy(nonce, google, turnstile) {
   const ts = turnstile ? " https://challenges.cloudflare.com" : "";
   const frameSources = `${google?.frame ?? ""}${ts}`;
   return [
     "default-src 'self'",
     // static.cloudflareinsights.com: Web Analytics beacon (root layout).
-    `script-src 'self' 'nonce-${nonce}'${google?.script ?? ""}${ts} https://static.cloudflareinsights.com`,
+    `script-src 'self' 'nonce-${nonce}'${google?.script ?? ""}${ts} https://static.cloudflareinsights.com${GA.script}`,
     "style-src 'self' 'unsafe-inline'", // React style attributes
-    `img-src 'self' data: blob:${ts}`,
+    `img-src 'self' data: blob:${ts}${GA.send}`,
     "font-src 'self' data:",
-    `connect-src 'self'${google?.connect ?? ""}${ts} https://cloudflareinsights.com`,
+    `connect-src 'self'${google?.connect ?? ""}${ts} https://cloudflareinsights.com${GA.send}`,
     "manifest-src 'self'",
     "worker-src 'self' blob:",
     frameSources ? `frame-src${frameSources}` : "frame-src 'none'",

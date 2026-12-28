@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
 import { Toaster } from "sonner";
-import Script from "next/script";
 import "./globals.css";
 import { JsonLd } from "@/components/seo/json-ld";
+import { Analytics } from "@/components/layout/analytics";
+import { gaMeasurementId } from "@/domain/analytics";
 import { organizationJsonLd } from "@/domain/seo";
 
 // Editorial type: transitional serif headlines, humanist sans body, mono labels.
@@ -34,12 +35,11 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-const GA_MEASUREMENT_ID = "G-RZ5DQN92FZ";
-
 // Cloudflare Web Analytics token (Phase 6E). Public — safe in client bundle.
 const CF_ANALYTICS_TOKEN = process.env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const gaId = gaMeasurementId();
   return (
     <html lang="en" className={`${display.variable} ${sans.variable} ${mono.variable}`}>
       <head>
@@ -52,12 +52,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         )}
       </head>
       <body className="min-h-dvh">
-        <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`} strategy="afterInteractive" />
-        <Script id="google-analytics" strategy="afterInteractive">
-          {`window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', '${GA_MEASUREMENT_ID}');`}
-        </Script>
         <JsonLd data={organizationJsonLd()} />
         {children}
+        {gaId && <Analytics gaId={gaId} />}
         <Toaster position="top-center" richColors closeButton toastOptions={{ style: { fontFamily: "var(--font-plex-sans)" } }} />
       </body>
     </html>

@@ -59,6 +59,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  devIndicators: { position: "bottom-right" }, // bottom-left covers "Log out" in the admin menu
   cacheComponents: !cloudflareBuild,
   partialPrefetching: !cloudflareBuild,
   poweredByHeader: false,

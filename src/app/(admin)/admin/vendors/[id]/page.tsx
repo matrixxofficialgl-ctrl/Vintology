@@ -37,7 +37,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
                       {d.viewUrl ? (
                         <a href={d.viewUrl} target="_blank" rel="noreferrer" className="text-[13px] font-medium text-gold-ink underline">View document</a>
                       ) : (
-                        <code className="text-[12px] text-ink-3">{d.storageKey}</code>
+                        <code className="break-all text-[12px] text-ink-3">{d.storageKey}</code>
                       )}
                     </li>
                   ))}

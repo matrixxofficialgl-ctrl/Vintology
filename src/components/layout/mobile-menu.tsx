@@ -206,7 +206,7 @@ function AccountBlock({ user }: { user?: MenuUser }) {
 }
 
 /** Esc closes; Tab / Shift+Tab cycle within the panel. */
-function trapKeys(e: KeyboardEvent, panel: RefObject<HTMLDivElement | null>, onClose: () => void) {
+export function trapKeys(e: KeyboardEvent, panel: RefObject<HTMLDivElement | null>, onClose: () => void) {
   if (e.key === "Escape") {
     e.stopPropagation();
     onClose();

@@ -1,11 +1,12 @@
 import "server-only";
+import { cache } from "react";
 import { storage } from "@/server/storage";
 import { db } from "@/server/db";
 import { requirePermission, type Actor } from "@/server/auth/actor";
-import { forbidden, invalid, notFound } from "@/server/errors";
+import { conflict, forbidden, invalid, notFound } from "@/server/errors";
 import { fromMinor, toMinor } from "@/lib/money";
 import { slugify } from "@/lib/slug";
-import type { RoleKey } from "@/domain/permissions";
+import type { PermissionKey, RoleKey } from "@/domain/permissions";
 import { platformTotals } from "./ledger";
 import { notifyUsers, notifyVendor } from "./notifications";
 import { audit } from "./audit";
@@ -62,6 +63,38 @@ export async function adminDashboard(actor: Actor, days = 30) {
     series: dayBuckets(days).map((d) => ({ date: d, gmvMinor: toMinor(byDay.get(d)?.gmv ?? 0), orders: Number(byDay.get(d)?.orders ?? 0) })),
   };
 }
+
+/** Admin pages with a queue, and the permission that page needs. */
+const QUEUES = {
+  "/admin/listings": "listing.moderate",
+  "/admin/vendors": "vendor.approve",
+  "/admin/disputes": "dispute.resolve",
+  "/admin/finance": "finance.view",
+  "/admin/payments": "finance.view",
+  "/admin/payouts": "payout.approve",
+  "/admin/support": "support.handle",
+  "/admin/reports": "report.handle",
+} satisfies Record<string, PermissionKey>;
+
+/**
+ * How many things are waiting for staff, keyed by admin page. Only pages the
+ * actor may open are included. One query, because the menu asks on every admin
+ * page; cached per request, so the dashboard shares the menu's answer.
+ */
+export const adminWaiting = cache(async (actor: Actor): Promise<Partial<Record<string, number>>> => {
+  const allowed = Object.entries(QUEUES).filter(([, permission]) => actor.permissions.has(permission));
+  if (allowed.length === 0) return {};
+  const [row] = await db.$queryRaw<Record<string, number>[]>`
+    SELECT (SELECT COUNT(*)::int FROM listings WHERE status = 'PENDING_REVIEW' AND "deletedAt" IS NULL) AS "/admin/listings",
+           (SELECT COUNT(*)::int FROM vendors WHERE status = 'PENDING' AND "deletedAt" IS NULL) AS "/admin/vendors",
+           (SELECT COUNT(*)::int FROM disputes WHERE status NOT IN ('RESOLVED', 'CLOSED')) AS "/admin/disputes",
+           (SELECT COUNT(*)::int FROM refunds WHERE status = 'REQUESTED') AS "/admin/finance",
+           (SELECT COUNT(*)::int FROM payments WHERE "needsReview") AS "/admin/payments",
+           (SELECT COUNT(*)::int FROM payouts WHERE status NOT IN ('PAID', 'REJECTED')) AS "/admin/payouts",
+           (SELECT COUNT(*)::int FROM support_tickets WHERE status = 'OPEN') AS "/admin/support",
+           (SELECT COUNT(*)::int FROM reports WHERE status = 'OPEN') AS "/admin/reports"`;
+  return Object.fromEntries(allowed.map(([href]) => [href, row[href]]));
+});
 
 // ------------------------------------------------------------------ listing moderation
 
@@ -275,13 +308,25 @@ export async function saveCategory(actor: Actor, input: { id?: string; name: str
     if (parent && below.flat().includes(parent.id)) throw invalid("A category can't be moved under one of its own subcategories.");
     if (parent && parent.depth + 1 + below.length > 2) throw invalid("Categories can be nested at most three levels deep.");
   }
+  let slug = "";
+  if (!input.id) {
+    const base = slugify(name);
+    if (!base) throw invalid("Use Latin letters or numbers in the name; it becomes the web address.");
+    if (await db.category.findFirst({ where: { parentId: parent?.id ?? null, name: { equals: name, mode: "insensitive" } }, select: { id: true } })) throw conflict(`${name} already exists here.`);
+    // Addresses are unique across the whole tree; fall back to the parent's full one when the short one is taken.
+    const options = parent ? [`${base}-${parent.slug.split("-")[0]}`, `${base}-${parent.slug}`] : [base];
+    const taken = new Set((await db.category.findMany({ where: { slug: { in: options } }, select: { slug: true } })).map((c) => c.slug));
+    const free = options.find((o) => !taken.has(o));
+    if (!free) throw conflict(`The web address “${options[0]}” is already used by another category. Choose a different name.`);
+    slug = free;
+  }
   const data = { name, parentId: parent?.id ?? null, depth: parent ? parent.depth + 1 : 0, sortOrder: input.sortOrder ?? 0, isActive: input.isActive ?? true };
   const result = input.id
     ? (await db.$transaction([
         db.category.update({ where: { id: input.id }, data }),
         ...below.map((ids, i) => db.category.updateMany({ where: { id: { in: ids } }, data: { depth: data.depth + 1 + i } })),
       ]))[0]
-    : await db.category.create({ data: { ...data, slug: `${slugify(name)}${parent ? `-${parent.slug.split("-")[0]}` : ""}` } });
+    : await db.category.create({ data: { ...data, slug } });
   await audit(db, { actorId: actor.userId, action: input.id ? "category.update" : "category.create", entityType: "category", entityId: result.id, after: data });
   return result;
 }

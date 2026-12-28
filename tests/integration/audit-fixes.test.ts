@@ -3,7 +3,7 @@ import { db } from "@/server/db";
 import { addToCart, applyCoupon } from "@/server/services/cart";
 import { fileReport } from "@/server/services/engagement";
 import { placeOrder } from "@/server/services/checkout";
-import { broadcast, saveCategory, updateSetting } from "@/server/services/admin";
+import { adminWaiting, broadcast, saveCategory, updateSetting } from "@/server/services/admin";
 import { getConversation, startConversation } from "@/server/services/messaging";
 import { decideRefund, openDispute, requestReturn, resolveDispute, transitionVendorOrder } from "@/server/services/orders";
 import { updatePayoutStatus } from "@/server/services/payouts";
@@ -124,6 +124,32 @@ describe("other fixes", () => {
     for (const bad of [{ value: NaN }, { value: 0.5 }, { endsAt: new Date("nope") }, { endsAt: new Date(0) }, { usageLimit: -1 }, { usageLimit: NaN }])
       await expect(createVendorCoupon(v.actor, v.vendor.id, { ...base, ...bad }), JSON.stringify(bad)).rejects.toMatchObject({ code: "INVALID" });
     await createVendorCoupon(v.actor, v.vendor.id, base);
+  });
+
+  it("the admin menu counts what is waiting, only for pages the person may open", async () => {
+    const v = await makeVendor();
+    await makeListing(v.vendor.id, { price: "1000", stock: 1 });
+    const waiting = await makeListing(v.vendor.id, { price: "1000", stock: 1 });
+    await db.listing.update({ where: { id: waiting.listing.id }, data: { status: "PENDING_REVIEW" } });
+    const { vo } = await deliveredOrder();
+    await db.payment.updateMany({ where: { orderId: vo.orderId }, data: { needsReview: true } });
+    const flagged = await db.payment.count({ where: { orderId: vo.orderId } });
+    expect(flagged).toBeGreaterThan(0);
+    expect(await adminWaiting(await makeUser(["admin"]))).toMatchObject({ "/admin/listings": 1, "/admin/payments": flagged, "/admin/disputes": 0, "/admin/support": 0 });
+    const moderator = await adminWaiting(await makeUser(["moderator"]));
+    expect(moderator["/admin/listings"]).toBe(1);
+    expect(moderator).not.toHaveProperty("/admin/payments");
+    expect(await adminWaiting(await makeUser())).toEqual({});
+  });
+
+  it("a repeated category name gets a clear answer, and the same name works under another parent", async () => {
+    const admin = await makeUser(["admin"]);
+    const men = await saveCategory(admin, { name: "Men Clothing" });
+    const acc = await saveCategory(admin, { name: "Men Accessories" });
+    await saveCategory(admin, { name: "Belts", parentId: men.id });
+    await expect(saveCategory(admin, { name: "belts", parentId: men.id })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(saveCategory(admin, { name: "Belts", parentId: acc.id })).resolves.toMatchObject({ slug: "belts-men-accessories" });
+    await expect(saveCategory(admin, { name: "بیلٹ" })).rejects.toMatchObject({ code: "INVALID" });
   });
 
   it("categories can't form a loop or exceed three levels, and children keep a correct depth", async () => {

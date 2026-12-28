@@ -30,7 +30,7 @@ export default function Page() {
               <Card className="p-5 sm:p-6">
                 <h2 className="mb-4 text-2xl font-semibold">Connect Muse</h2>
                 <ol className="list-decimal space-y-3 pl-5 text-sm leading-6">
-                  <li>Create a key and copy it.</li>
+                  <li>Choose “Everything below” to give Muse all the admin tools, or tick only what it needs. Create the key and copy it.</li>
                   <li>
                     Ask Muse to create a connector to this MCP server:
                     <code className="mt-1 block break-all rounded-lg bg-paper-2 px-3 py-2 font-mono text-[13px]">{appUrl()}/api/mcp</code>
@@ -38,7 +38,7 @@ export default function Page() {
                   <li>When Muse asks for the credential, enter <code className="font-mono text-[13px]">Bearer</code>, a space, then the key. Use its secure prompt, not the chat.</li>
                 </ol>
                 <p className="mt-4 border-t border-line pt-4 text-[13px] leading-5 text-ink-3">
-                  What a key can read, including support conversations, is sent to the service you connect. Keys can never move money, change accounts or change settings, and they stop working if their creator loses access. Every call is in the audit log.
+                  What a key can read, including support conversations, is sent to the service you connect. Keys can never move money, change customer or staff accounts, or change settings, and they stop working if their creator loses access. Every call is in the audit log.
                 </p>
               </Card>
             </div>

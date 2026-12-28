@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ActionForm, FieldError, SubmitButton } from "@/components/ui/action-form";
 import { Field, Input, Select, buttonClass } from "@/components/ui/primitives";
@@ -10,6 +10,9 @@ import { CONNECTOR_KEY_DAYS, CONNECTOR_SCOPES, type ConnectorScope } from "@/dom
 /** Creates a key and shows it once: only its hash is stored on the server. */
 export function ConnectorKeyForm({ scopes }: { scopes: ConnectorScope[] }) {
   const [token, setToken] = useState<string | null>(null);
+  const list = useRef<HTMLFieldSetElement>(null);
+  const tick = (which: (s: ConnectorScope) => boolean) =>
+    list.current?.querySelectorAll<HTMLInputElement>('input[name="scopes"]').forEach((b) => (b.checked = which(b.value as ConnectorScope)));
   if (token) {
     return (
       <div role="status" className="space-y-4">
@@ -38,8 +41,12 @@ export function ConnectorKeyForm({ scopes }: { scopes: ConnectorScope[] }) {
           <FieldError name="days" />
         </Field>
       </div>
-      <fieldset>
+      <fieldset ref={list}>
         <legend className="mb-1 text-[13px] font-medium text-ink-2">This key may</legend>
+        <div className="mb-2 mt-1 flex flex-wrap gap-2">
+          <button type="button" className={buttonClass("outline", "sm", "min-h-11")} onClick={() => tick(() => true)}>Everything below</button>
+          <button type="button" className={buttonClass("outline", "sm", "min-h-11")} onClick={() => tick((s) => !CONNECTOR_SCOPES[s].write)}>Only look, not change</button>
+        </div>
         {scopes.map((s) => (
           <label key={s} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl py-2">
             <input type="checkbox" name="scopes" value={s} defaultChecked={!CONNECTOR_SCOPES[s].write} className="mt-0.5 h-5 w-5 shrink-0 accent-ink" />

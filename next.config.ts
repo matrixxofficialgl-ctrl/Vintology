@@ -16,6 +16,9 @@ const google = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(firebaseAuthDomain);
 // Turnstile widget is loaded only when NEXT_PUBLIC_TURNSTILE_SITE_KEY is set.
 const turnstile = !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
+// Google Analytics, loaded only after a visitor agrees; mirrors cf/worker.mjs.
+const gaSend = " https://www.googletagmanager.com https://*.google-analytics.com";
+
 const csp = [
   "default-src 'self'",
   [
@@ -24,10 +27,10 @@ const csp = [
     google ? " https://apis.google.com" : "",
     turnstile ? " https://challenges.cloudflare.com" : "",
     // Cloudflare Web Analytics beacon (root layout); mirrors cf/worker.mjs.
-    " https://static.cloudflareinsights.com",
+    " https://static.cloudflareinsights.com https://www.googletagmanager.com/gtag/js",
   ].join(""),
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://challenges.cloudflare.com",
+  "img-src 'self' data: blob: https://challenges.cloudflare.com" + gaSend,
   "font-src 'self' data:",
   [
     "connect-src 'self'",
@@ -35,6 +38,7 @@ const csp = [
     google ? " https://identitytoolkit.googleapis.com https://securetoken.googleapis.com" : "",
     turnstile ? " https://challenges.cloudflare.com" : "",
     " https://cloudflareinsights.com",
+    gaSend,
   ].join(""),
   "frame-ancestors 'none'",
   "base-uri 'self'",

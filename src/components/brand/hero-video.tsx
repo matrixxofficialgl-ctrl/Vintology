@@ -8,7 +8,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
  * - The poster is a plain <picture> rendered on the server, so it is the LCP element
  *   and shows instantly. Phones get a portrait 432x768 version (currently a crop of the
  *   desktop clip; replace public/hero/hero-mobile.* with a native 9:16 render when available).
- * - The video is only attached after hydration, and never when the visitor prefers reduced
+ * - The video is only attached once the page has loaded, so it never competes with the still,
+ *   the text or the scripts for a phone's bandwidth, and never when the visitor prefers reduced
  *   motion, has data saver on, or is on a 2G connection: those visitors keep the still.
  * - It is silent, decorative (aria-hidden) and pauses while scrolled out of view.
  * - Files are served from our own origin, so the CSP's default-src 'self' covers them.
@@ -26,7 +27,7 @@ const REDUCE = "(prefers-reduced-motion: reduce)";
 let chosen: Variant | undefined;
 
 function getVariant(): Variant | null {
-  if (window.matchMedia(REDUCE).matches) return null;
+  if (document.readyState !== "complete" || window.matchMedia(REDUCE).matches) return null;
   const conn = (navigator as Navigator & { connection?: NetworkInformation }).connection;
   if (conn?.saveData || conn?.effectiveType === "slow-2g" || conn?.effectiveType === "2g") return null;
   chosen ??= window.matchMedia("(max-width: 767px)").matches ? "mobile" : "desktop";
@@ -36,7 +37,11 @@ function getVariant(): Variant | null {
 function subscribe(onChange: () => void) {
   const mql = window.matchMedia(REDUCE);
   mql.addEventListener("change", onChange);
-  return () => mql.removeEventListener("change", onChange);
+  window.addEventListener("load", onChange);
+  return () => {
+    mql.removeEventListener("change", onChange);
+    window.removeEventListener("load", onChange);
+  };
 }
 
 export function HeroVideo() {
@@ -73,7 +78,6 @@ export function HeroVideo() {
           autoPlay
           preload="auto"
           disablePictureInPicture
-          poster={variant === "mobile" ? "/hero/hero-mobile.webp" : "/hero/hero-desktop.webp"}
           onPlaying={() => setPlaying(true)}
         >
           <source src={SOURCES[variant].webm} type="video/webm" />

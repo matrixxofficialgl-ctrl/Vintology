@@ -5,7 +5,7 @@ import "./globals.css";
 import { JsonLd } from "@/components/seo/json-ld";
 import { Analytics } from "@/components/layout/analytics";
 import { gaMeasurementId } from "@/domain/analytics";
-import { organizationJsonLd } from "@/domain/seo";
+import { organizationJsonLd, SHARE_IMAGE } from "@/domain/seo";
 
 // Editorial type: transitional serif headlines, humanist sans body, mono labels.
 const display = Newsreader({ subsets: ["latin"], weight: ["400", "500"], style: ["normal", "italic"], variable: "--font-newsreader", display: "swap" });
@@ -16,14 +16,14 @@ const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
 
 export const metadata: Metadata = {
   metadataBase: new URL(APP_URL),
-  title: { default: "Vintology — Discover. Bargain. Buy. Sell.", template: "%s · Vintology" },
+  title: { default: "Vintology: Buy, Sell & Bargain Online in Pakistan", template: "%s · Vintology" },
   description: "Vintology is a premium marketplace to discover, bargain, buy and sell — new and pre-loved products, classifieds, trusted stores and local services.",
   applicationName: "Vintology",
   appleWebApp: { capable: true, title: "Vintology", statusBarStyle: "black-translucent" },
-  // Static file in /public (served by the CDN without running the Worker). As
+  // Static files in /public (served by the CDN without running the Worker). As
   // app/icon.png it was a Worker route costing ~170 ms CPU per request (AUD-04).
-  icons: { icon: [{ url: "/icon.png", type: "image/png", sizes: "512x512" }], apple: [{ url: "/icon.png", sizes: "512x512" }] },
-  openGraph: { type: "website", siteName: "Vintology", images: ["/brand/vintology-logo.png"] },
+  icons: { icon: [{ url: "/icons/icon-48.png", type: "image/png", sizes: "48x48" }, { url: "/icons/icon-192.png", type: "image/png", sizes: "192x192" }], apple: [{ url: "/icons/apple-180.png", sizes: "180x180" }] },
+  openGraph: { type: "website", siteName: "Vintology", images: [SHARE_IMAGE] },
   twitter: { card: "summary_large_image" },
   // No canonical here: a root-layout canonical would claim every page that
   // forgets its own is the homepage. Each indexable page sets its own.

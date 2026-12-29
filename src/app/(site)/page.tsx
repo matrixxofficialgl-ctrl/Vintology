@@ -11,18 +11,18 @@ import { CategoryIcon } from "@/components/listing/category-icon";
 import { ButtonLink, GridSkeleton, SectionTitle, Skeleton, Stars } from "@/components/ui/primitives";
 import { VerifiedBadge } from "@/components/ui/status";
 import { TrustBadge } from "@/components/brand/trust-badge";
-import { SearchBar } from "@/components/layout/search-bar";
 import { SisterBrands } from "@/components/brand/sister-brands";
+import { HeroOffer } from "@/components/brand/hero-offer";
 import { HeroVideo } from "@/components/brand/hero-video";
 import { CATEGORY_TREE } from "@/domain/categories";
+import { pageMetadata } from "@/domain/seo";
 
-export const metadata: Metadata = {
-  title: { absolute: "Vintology — Discover. Bargain. Buy. Sell." },
-  description: "Vintology is a premium marketplace to discover, bargain, buy and sell — new and pre-loved products, classifieds, trusted stores and local services.",
-  alternates: { canonical: "/" },
-  openGraph: { title: "Vintology — Discover. Bargain. Buy. Sell.", url: "/", type: "website", images: ["/brand/vintology-logo.png"] },
-  twitter: { card: "summary_large_image", title: "Vintology — Discover. Bargain. Buy. Sell." },
-};
+export const metadata: Metadata = pageMetadata({
+  title: "Vintology: Buy, Sell & Bargain Online in Pakistan",
+  description: "Shop new and pre-loved fashion, watches, electronics and collectibles from sellers across Pakistan. Make an offer, agree a price, or list your own item.",
+  path: "/",
+  absolute: true,
+});
 
 export default function HomePage() {
   return (
@@ -38,55 +38,33 @@ export default function HomePage() {
 function Hero() {
   return (
     // Fills the first screen under the sticky header (desktop header ≈ 9rem; phones also lose the
-    // compact search row and the bottom nav), with the video loop behind the copy.
+    // compact search row and the bottom nav), with the video loop behind the copy. There is no search
+    // box here: the header's stays in view at every width.
     <section className="relative flex min-h-[calc(100svh-12rem)] items-center overflow-hidden bg-ink text-paper md:min-h-[calc(100svh-8rem)] lg:min-h-[calc(100svh-9rem)]">
       <HeroVideo />
-      <div className="container-vt relative grid grid-cols-1 w-full gap-10 py-14 sm:py-20 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-center">
+      <div className="container-vt relative grid w-full grid-cols-1 gap-10 py-8 min-[375px]:py-12 sm:py-16 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-center lg:gap-16">
         <div>
-          <p className="mb-4 text-xs font-semibold uppercase tracking-[0.3em] text-gold-2">Discover · Bargain · Buy · Sell</p>
-          <h1 className="text-balance text-5xl font-semibold leading-[1.02] sm:text-6xl lg:text-7xl">
-            Find something <em className="text-gold-2">remarkable.</em>
-            <br /> Name your price.
-          </h1>
-          <p className="mt-5 max-w-xl text-[17px] leading-7 text-paper/70">
-            New and pre-loved fashion, watches, electronics and collectibles from trusted stores and individual sellers — plus local services. Make an offer and negotiate directly with the seller.
+          <h1 className="max-w-[13ch] text-balance text-[2.5rem] font-semibold leading-[1.02] min-[375px]:text-5xl sm:text-6xl xl:text-7xl">Buy, sell and bargain for remarkable finds</h1>
+          <p className="mt-5 max-w-xl text-[17px] leading-7 text-paper/80">
+            New and pre-loved fashion, watches, electronics and collectibles from sellers across Pakistan. Like something? Make an offer and agree the price with the seller.
           </p>
-          <div className="mt-8 max-w-2xl">
-            <Suspense fallback={<div className="h-12 rounded-full bg-white" />}>
-              <SearchBar />
-            </Suspense>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <ButtonLink href="/search" variant="gold" size="lg">Shop the marketplace</ButtonLink>
+            <ButtonLink href="/sell" size="lg" className="border border-paper/60 bg-transparent hover:bg-paper hover:text-ink">Sell an item</ButtonLink>
           </div>
-          <div className="mt-5 flex flex-wrap gap-2 pb-20 sm:pb-0">
-            {CATEGORY_TREE.slice(0, 6).map((c) => (
-              <Link key={c.slug} href={`/category/${c.slug}`} className="tap inline-flex items-center rounded-full border border-white/15 px-3.5 py-1.5 text-sm text-paper/80 transition hover:border-gold hover:text-gold-2">
-                {c.name}
-              </Link>
-            ))}
-          </div>
-        </div>
-        <div className="hidden lg:block">
-          <div className="relative mx-auto max-w-sm rounded-3xl border border-white/10 bg-white/[0.04] p-6 backdrop-blur">
-            <p className="text-xs uppercase tracking-[0.2em] text-gold-2">How bargaining works</p>
-            <ol className="mt-4 space-y-4 text-sm">
-              {[
-                ["Make an offer", "Propose your price on any item marked “Make an offer”."],
-                ["Negotiate", "The seller accepts, declines or counters — up to the rounds they allow."],
-                ["Buy at your price", "Once agreed, your price is locked for you at checkout."],
-              ].map(([t, d], i) => (
-                <li key={t} className="flex gap-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gold font-display font-bold text-ink">{i + 1}</span>
-                  <div>
-                    <p className="font-medium text-paper">{t}</p>
-                    <p className="text-paper/60">{d}</p>
-                  </div>
+          <nav aria-label="Popular categories" className="mt-7">
+            <ul className="flex flex-wrap gap-x-5 gap-y-1">
+              {CATEGORY_TREE.slice(0, 6).map((c) => (
+                <li key={c.slug}>
+                  <Link href={`/category/${c.slug}`} className="inline-flex min-h-11 items-center text-[15px] text-paper/85 underline decoration-paper/30 underline-offset-[6px] transition hover:text-gold-2 hover:decoration-gold-2">
+                    {c.name}
+                  </Link>
                 </li>
               ))}
-            </ol>
-            <ButtonLink href="/bargain" variant="gold" className="mt-6 w-full">
-              Explore the Bargain Zone
-            </ButtonLink>
-          </div>
+            </ul>
+          </nav>
         </div>
+        <HeroOffer />
       </div>
     </section>
   );

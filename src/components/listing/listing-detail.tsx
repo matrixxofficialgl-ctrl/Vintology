@@ -19,7 +19,7 @@ import { VerifiedBadge } from "@/components/ui/status";
 import { TrustBadge } from "@/components/brand/trust-badge";
 import { formatDate, timeAgo } from "@/lib/utils";
 import { JsonLd } from "@/components/seo/json-ld";
-import { breadcrumbJsonLd, listingMetaDescription } from "@/domain/seo";
+import { breadcrumbJsonLd, listingMetaDescription, pageMetadata, truncateMeta } from "@/domain/seo";
 
 const APP_URL = appUrl();
 
@@ -37,14 +37,8 @@ export async function listingMetadata(slug: string): Promise<Metadata> {
     conditionLabel: l.kind === "SERVICE" ? null : CONDITION_LABEL[l.condition],
     bargainEnabled: l.bargainEnabled,
   });
-  const images = l.images.slice(0, 1).map((i) => ({ url: i.url, alt: i.alt ?? l.title }));
-  return {
-    title: l.title,
-    description,
-    alternates: { canonical: listingHref(l) },
-    openGraph: { title: l.title, description, type: "website", images },
-    twitter: { card: "summary_large_image", title: l.title, description, images: images.map((i) => i.url) },
-  };
+  const photo = l.images[0];
+  return pageMetadata({ title: truncateMeta(l.title, 60), description, path: listingHref(l), image: photo ? { url: photo.url, alt: photo.alt ?? l.title } : null });
 }
 
 export async function ListingDetail({ params, kind }: { params: Promise<{ slug: string }>; kind: "product" | "service" }) {

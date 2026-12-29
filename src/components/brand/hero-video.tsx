@@ -81,7 +81,7 @@ export function HeroVideo() {
         </video>
       )}
       {/* Contrast for the headline: darker where the text sits (left on desktop, top on phones). */}
-      <div className="absolute inset-0 bg-gradient-to-b from-ink/85 via-ink/70 to-ink/80 md:bg-gradient-to-r md:from-ink/90 md:via-ink/65 md:to-ink/30" />
+      <div className="absolute inset-0 bg-gradient-to-b from-ink/85 via-ink/70 to-ink/80 md:bg-gradient-to-r md:from-ink/95 md:via-ink/80 md:to-ink/30" />
     </div>
   );
 }

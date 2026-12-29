@@ -1,17 +1,12 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/domain/seo";
 import { Home, ShieldCheck, Smartphone } from "lucide-react";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Get the Vintology App",
-  description:
-    "Add Vintology to your phone's home screen from your browser and open it like an app.",
-  alternates: { canonical: "/download" },
-  openGraph: {
-    title: "Get the Vintology App",
-    description: "Add Vintology to your phone's home screen and open it like an app.",
-    type: "website",
-  },
-};
+  description: "Add Vintology to your phone's home screen from Chrome or Safari and open it like an app. There is nothing to download and it takes a few seconds.",
+  path: "/download",
+});
 
 export default function Page() {
   return (

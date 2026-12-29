@@ -6,7 +6,7 @@ import { connection } from "next/server";
 import { getCategoryBySlug } from "@/server/services/catalog";
 import { BrowseResults, type RawParams } from "@/components/listing/browse";
 import { JsonLd } from "@/components/seo/json-ld";
-import { breadcrumbJsonLd, truncateMeta } from "@/domain/seo";
+import { breadcrumbJsonLd, categoryMetadata } from "@/domain/seo";
 import { GridSkeleton, PageHeader, Skeleton } from "@/components/ui/primitives";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<RawParams> };
@@ -15,11 +15,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   await connection();
   const c = await getCategoryBySlug((await params).slug);
   if (!c) return { title: "Category not found", robots: { index: false, follow: false } };
-  return {
-    title: c.name,
-    description: truncateMeta(c.description ?? `Shop ${c.name} on Vintology — new, pre-loved and bargain-friendly listings from trusted sellers.`),
-    alternates: { canonical: `/category/${c.slug}` },
-  };
+  return categoryMetadata({ name: c.name, slug: c.slug, parents: [c.parent?.parent, c.parent].filter((x) => !!x) });
 }
 
 export default function CategoryPage(props: Props) {
@@ -63,7 +59,7 @@ async function Content({ params, searchParams }: Props) {
       {c.children.length > 0 && (
         <div className="no-scrollbar -mt-2 mb-8 flex gap-2 overflow-x-auto pb-1">
           {c.children.map((ch) => (
-            <Link key={ch.id} href={`/category/${ch.slug}`} className="shrink-0 rounded-full border border-line bg-white px-4 py-2 text-sm hover:border-gold hover:text-gold-ink">
+            <Link key={ch.id} href={`/category/${ch.slug}`} className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-line bg-white px-4 text-sm hover:border-gold hover:text-gold-ink">
               {ch.name}
             </Link>
           ))}

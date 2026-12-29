@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/domain/seo";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { BrowseResults, type RawParams } from "@/components/listing/browse";
 import { GridSkeleton, PageHeader } from "@/components/ui/primitives";
 
-export const metadata: Metadata = { title: "Services", description: "Tailors, designers, repair technicians, photographers and more.", alternates: { canonical: "/services" } };
+export const metadata: Metadata = pageMetadata({
+  title: "Local Services in Pakistan",
+  description: "Find tailors, designers, repair technicians, photographers and more in Pakistan. Compare providers, ask questions and request a quote on Vintology.",
+  path: "/services",
+});
 
 export default function Page(props: { searchParams: Promise<RawParams> }) {
   return (

@@ -1,20 +1,16 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/domain/seo";
 import { ArrowRight, BadgeCheck, Handshake, Quote, ShieldCheck, Sparkles, Store, Users } from "lucide-react";
 import { ButtonLink } from "@/components/ui/primitives";
 import { Logo } from "@/components/layout/logo";
 import { BUSINESS_LOCATION } from "@/domain/business";
 
-export const metadata: Metadata = {
-  title: { absolute: "About Vintology — our story, mission and leadership" },
-  description:
-    "Vintology is a marketplace where every price can be a conversation. Read our story, our principles and a message from our Founder & CEO, Syed Ali Hashim.",
-  alternates: { canonical: "/about" },
-  openGraph: {
-    title: "About Vintology",
-    description: "Discover. Bargain. Buy. Sell. — the story behind the marketplace where every price can be a conversation.",
-    type: "website",
-  },
-};
+export const metadata: Metadata = pageMetadata({
+  title: "About Vintology: Our Story, Mission and Leadership",
+  description: "Vintology is a Pakistan-based marketplace where every price can be a conversation. Read our story, our principles and a message from our CEO.",
+  path: "/about",
+  absolute: true,
+});
 
 const PROMISES = [
   { icon: Handshake, label: "Fair bargaining", value: "Sellers choose which listings take offers" },

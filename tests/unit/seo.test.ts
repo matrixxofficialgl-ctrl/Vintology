@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { breadcrumbJsonLd, faqJsonLd, listingMetaDescription, organizationJsonLd, storeJsonLd, truncateMeta } from "@/domain/seo";
+import { PAGES } from "@/content/pages";
+import { SEO as PAGE_SEO } from "@/content/seo";
+import { CATEGORY_TREE } from "@/domain/categories";
+import { breadcrumbJsonLd, categoryMetadata, faqJsonLd, listingMetaDescription, organizationJsonLd, pageMetadata, storeJsonLd, truncateMeta } from "@/domain/seo";
 import { supportAiEligible } from "@/domain/assistant";
 
 describe("truncateMeta", () => {
@@ -74,5 +77,36 @@ describe("support AI eligibility", () => {
     expect(supportAiEligible("Assistant", "Handoff", "General question")).toBe(false);
     expect(supportAiEligible("Other", "Help", "I want a refund for this")).toBe(false);
     expect(supportAiEligible("Account", "Locked out", "Someone hacked my account and changed the password")).toBe(false);
+  });
+});
+
+describe("page titles and descriptions", () => {
+  const all = [...Object.entries(PAGE_SEO).map(([slug, s]) => pageMetadata({ ...s, path: `/${slug}` }))];
+  for (const top of CATEGORY_TREE) {
+    all.push(categoryMetadata({ ...top, parents: [] }));
+    for (const child of top.children ?? []) all.push(categoryMetadata({ ...child, parents: [top] }));
+  }
+
+  it("fit in a search result and are all different", () => {
+    for (const m of all) {
+      expect(String(m.title).length, String(m.title)).toBeLessThanOrEqual(60);
+      expect(m.description!.length, m.description!).toBeGreaterThanOrEqual(90);
+      expect(m.description!.length, m.description!).toBeLessThanOrEqual(160);
+    }
+    expect(new Set(all.map((m) => m.title)).size).toBe(all.length);
+    expect(new Set(all.map((m) => m.description)).size).toBe(all.length);
+  });
+
+  it("covers every content page and always has a share picture", () => {
+    expect(Object.keys(PAGE_SEO).sort()).toEqual(Object.keys(PAGES).filter((k) => k !== "about").sort());
+    for (const m of all) expect(m.openGraph?.images).toHaveLength(1);
+  });
+
+  it("doesn't call services goods, and explains names like For Rent", () => {
+    const rent = categoryMetadata({ name: "For Rent", slug: "property-rent", parents: [{ name: "Property", slug: "property" }] });
+    expect(rent.title).toBe("For Rent – Property in Pakistan");
+    expect(rent.description).toContain("Find property for rent");
+    expect(rent.description).not.toContain("pre-loved");
+    expect(categoryMetadata({ name: "Tailoring", slug: "tailoring", parents: [{ name: "Services", slug: "services" }] }).description).not.toContain("pre-loved");
   });
 });

@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import { appUrl } from "@/lib/app-url";
+
 /**
  * Pure SEO helpers: meta-description truncation, listing description fallback
  * and JSON-LD builders. No invented business facts — the organisation block
@@ -42,6 +44,38 @@ export function listingMetaDescription(input: {
   return truncateMeta(template);
 }
 
+/** 1200x630 card shown when a page without its own picture is shared. */
+export const SHARE_IMAGE = { url: "/brand/share.jpg", width: 1200, height: 630, alt: "Vintology: buy, sell and bargain in Pakistan" };
+
+/** Title, description, canonical address and share card for one public page. `absolute` leaves off the "· Vintology" ending. */
+export function pageMetadata({ title, description, path, absolute = false, image }: { title: string; description: string; path: string; absolute?: boolean; image?: { url: string; alt: string } | null }): Metadata {
+  const images = [image ?? SHARE_IMAGE];
+  return {
+    title: absolute ? { absolute: title } : title,
+    description,
+    alternates: { canonical: path },
+    openGraph: { type: "website", siteName: "Vintology", locale: "en_PK", url: path, title, description, images },
+    twitter: { card: "summary_large_image", title, description, images },
+  };
+}
+
+/** Category pages: the parent makes names like "For Rent" clear, and services aren't goods. */
+export function categoryMetadata(c: { name: string; slug: string; parents: { name: string; slug: string }[] }): Metadata {
+  const parent = c.parents.at(-1);
+  const within = (slug: string) => [c, ...c.parents].some((x) => x.slug === slug);
+  const service = within("services");
+  const goods = c.slug === "other" ? "everything else" : parent ? `${c.name.toLowerCase()} in ${parent.name.toLowerCase()}` : c.name.toLowerCase();
+  return pageMetadata({
+    title: c.slug === "services" ? "All Service Categories in Pakistan" : parent ? `${c.name} – ${parent.name} in Pakistan` : `${c.name} in Pakistan`,
+    description: service
+      ? `Find ${c.slug === "services" ? "local services" : c.name.toLowerCase() === "it services" ? "IT services" : c.name.toLowerCase()} from providers across Pakistan. Compare prices and reviews, ask questions and request a quote on Vintology.`
+      : within("property")
+        ? `Find property ${parent ? c.name.toLowerCase() : "for rent and for sale"} across Pakistan: houses, flats, plots and shops. See photos and prices, then message the owner or agent on Vintology.`
+        : `Browse ${goods} from sellers across Pakistan. Compare new and pre-loved listings, message the seller or make an offer on Vintology.`,
+    path: `/category/${c.slug}`,
+  });
+}
+
 export function organizationJsonLd() {
   const url = APP_URL();
   return {
@@ -52,7 +86,7 @@ export function organizationJsonLd() {
         "@id": `${url}/#organization`,
         name: "Vintology",
         url: `${url}/`,
-        logo: `${url}/brand/vintology-logo.png`,
+        logo: `${url}/icons/icon-512.png`,
         contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: "support@vintology.shop" },
       },
       {

@@ -1,5 +1,6 @@
 import { trackView } from "@/server/services/analytics";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/domain/seo";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { BrowseResults, type RawParams } from "@/components/listing/browse";
@@ -11,9 +12,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   // for link discovery but out of the index.
   const hasParams = Object.values(raw).some((v) => (Array.isArray(v) ? v.some(Boolean) : !!v));
   return {
-    title: "Search the marketplace",
-    description: "Products, pre-loved finds, classifieds and services from sellers across Pakistan.",
-    alternates: { canonical: "/search" },
+    ...pageMetadata({ title: "Shop New and Pre-loved Items in Pakistan", description: "Search products, pre-loved finds, classifieds and services from sellers across Pakistan. Filter by price, condition and city, then buy or make an offer.", path: "/search" }),
     ...(hasParams ? { robots: { index: false, follow: true } } : {}),
   };
 }

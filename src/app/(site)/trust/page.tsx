@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/domain/seo";
 import { TrustBadge } from "@/components/brand/trust-badge";
 import { BADGE_INFO, LEVELS, LEVEL_INFO, POINTS, TRUST_DISCLAIMER, type BadgeKey } from "@/domain/reputation";
 
-export const metadata: Metadata = {
-  title: { absolute: "Vintology Trust — levels and badges" },
-  description: "How Vintology trust levels and reputation badges are earned from verified marketplace activity.",
-  alternates: { canonical: "/trust" },
-};
+export const metadata: Metadata = pageMetadata({
+  title: "Vintology Trust: Levels and Badges Explained",
+  description: "How Vintology trust levels and reputation badges are earned from verified marketplace activity, and what they tell you about a buyer or seller.",
+  path: "/trust",
+  absolute: true,
+});
 
 // Everything on this page is generated from src/domain/reputation.ts, the same
 // policy the scoring engine uses, so the published criteria can't drift.

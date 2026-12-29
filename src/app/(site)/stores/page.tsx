@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/domain/seo";
 import Link from "@/components/ui/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -8,7 +9,11 @@ import { EmptyState, GridSkeleton, PageHeader, Stars, buttonClass } from "@/comp
 import { VerifiedBadge } from "@/components/ui/status";
 import { TrustBadge } from "@/components/brand/trust-badge";
 
-export const metadata: Metadata = { title: "Stores", description: "Browse verified stores and service providers on Vintology.", alternates: { canonical: "/stores" } };
+export const metadata: Metadata = pageMetadata({
+  title: "Online Stores and Sellers in Pakistan",
+  description: "Browse stores and service providers on Vintology. Check ratings and verification badges, see what each one sells and buy from them directly.",
+  path: "/stores",
+});
 
 type Props = { searchParams: Promise<{ q?: string; page?: string }> };
 

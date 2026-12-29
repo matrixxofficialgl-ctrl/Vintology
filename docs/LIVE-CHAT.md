@@ -164,7 +164,7 @@ network, and speed on real phones.
 
 A Worker can't be rolled back to a version from before a Durable Object class existed. So release in two steps:
 
-1. Sign in to Cloudflare again (`npx wrangler login --profile vintology`).
+1. Sign in to Cloudflare again (`npx wrangler auth create vintology`).
 2. Back up: `npm run db:backup -- pre-live-chat`. Apply the migrations of Tasks 041 and 044, if not applied yet.
 3. **Step A**: deploy the code that is live now plus only `cf/chat-room.mjs`, its export, the binding and the `chat-1` migration. Check the site. This version is the rollback point.
 4. **Step B**: deploy this branch. The chat is still off. Check the site and the logs.

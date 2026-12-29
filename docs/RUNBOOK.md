@@ -78,6 +78,20 @@ Administrators with `settings.manage` create keys at **Admin → Connectors**. T
 - Every call is in **Admin → Audit log**. What a key can read, including support conversations, goes to the connected service.
 - With `STAGING_ACCESS_TOKEN` set, staging's password gate also uses the `Authorization` header, so the connector cannot be tested there.
 
+### Paid promotions
+
+Off until the owner approves prices and a payment policy. Everything is in Admin → Promotions:
+
+1. Type the prices under Plans and prices. Drafts are visible only there. The three packages also need placements and a number of days.
+2. A Super Admin publishes the approved plans.
+3. Under Status, write how sellers pay and switch on payments, then open promotions to sellers.
+
+Each request goes: requested, awaiting payment, payment verified (needs finance access), approved, active, expired. The every-minute job starts and ends them. Switching promotions off removes every placement from the site at once and keeps the records; running time isn't paused.
+
+**Commission** is off unless Admin → Settings → "Charge commission on new sales" has been saved as on. Before turning it on, update the wording on the sell, about, seller centre, seller guidelines and terms pages.
+
+**Task 040 release.** Back up, apply `20261229120000_promotions` **before** deploying the code (the new code reads the new columns), deploy, then check that `http://vintology.shop` redirects and that the commission setting is as the owner wants. To roll back, return to the previous Worker version (§5); the migration only adds things, so the old code keeps working and the tables can stay.
+
 ## 2. Release checklist
 
 This is the Phase 12 exit gate. Copy it into the PR or release note and tick every line.

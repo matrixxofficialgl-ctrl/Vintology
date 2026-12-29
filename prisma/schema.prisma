@@ -94,6 +94,11 @@ model User {
   couponRedemptions  CouponRedemption[]
   labelAssignments   CustomerLabelAssignment[]
 
+  promotionsRequested       PromotionRequest[] @relation("promotionRequestedBy")
+  promotionsPaymentVerified PromotionRequest[] @relation("promotionPaymentVerifiedBy")
+  promotionsApproved        PromotionRequest[] @relation("promotionApprovedBy")
+  promotionEvents           PromotionEvent[]
+
   @@index([status])
   @@map("users")
 }
@@ -289,23 +294,24 @@ model Vendor {
   updatedAt          DateTime           @updatedAt
   deletedAt          DateTime?
 
-  owner           User                @relation("VendorOwner", fields: [ownerId], references: [id])
-  members         VendorMember[]
-  documents       VendorDocument[]
-  settings        VendorSettings?
-  store           Store?
-  listings        Listing[]
-  offers          Offer[]
-  vendorOrders    VendorOrder[]
-  coupons         Coupon[]
-  followers       Follow[]
-  reviews         Review[]
-  commissionRules CommissionRule[]
-  ledgerEntries   LedgerEntry[]
-  payouts         Payout[]
-  subscription    VendorSubscription?
-  serviceRequests ServiceRequest[]
-  promotions      Promotion[]
+  owner             User                @relation("VendorOwner", fields: [ownerId], references: [id])
+  members           VendorMember[]
+  documents         VendorDocument[]
+  settings          VendorSettings?
+  store             Store?
+  listings          Listing[]
+  offers            Offer[]
+  vendorOrders      VendorOrder[]
+  coupons           Coupon[]
+  followers         Follow[]
+  reviews           Review[]
+  commissionRules   CommissionRule[]
+  ledgerEntries     LedgerEntry[]
+  payouts           Payout[]
+  subscription      VendorSubscription?
+  serviceRequests   ServiceRequest[]
+  promotions        Promotion[]
+  promotionRequests PromotionRequest[]
 
   @@index([status])
   @@index([ownerId])
@@ -361,20 +367,23 @@ model VendorSettings {
 }
 
 model Store {
-  id             String   @id @default(cuid())
-  vendorId       String   @unique
-  slug           String   @unique
+  id             String               @id @default(cuid())
+  vendorId       String               @unique
+  slug           String               @unique
   name           String
   tagline        String?
   description    String?
   logoUrl        String?
   bannerUrl      String?
   city           String?
-  followersCount Int      @default(0)
-  isPromoted     Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  vendor         Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  followersCount Int                  @default(0)
+  isPromoted     Boolean              @default(false)
+  /// Set only by syncPromotions while a paid placement runs. isPromoted is an unused leftover.
+  featuredUntil  DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  vendor         Vendor               @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  placements     PromotionPlacement[]
 
   @@map("stores")
 }
@@ -420,6 +429,8 @@ model Category {
   children    Category[]       @relation("CategoryTree")
   listings    Listing[]
   commissions CommissionRule[]
+
+  placements PromotionPlacement[]
 
   @@index([parentId, sortOrder])
   @@map("categories")
@@ -488,6 +499,8 @@ model Listing {
   bargainEnabled  Boolean          @default(false)
   isFeatured      Boolean          @default(false)
   isSponsored     Boolean          @default(false)
+  /// Set only by syncPromotions while a paid placement runs. isFeatured/isSponsored are unused leftovers.
+  featuredUntil   DateTime?
   ratingAvg       Float            @default(0)
   ratingCount     Int              @default(0)
   salesCount      Int              @default(0)
@@ -499,9 +512,9 @@ model Listing {
   updatedAt       DateTime         @updatedAt
   deletedAt       DateTime?
 
-  vendor            Vendor             @relation(fields: [vendorId], references: [id])
-  category          Category           @relation(fields: [categoryId], references: [id])
-  brand             Brand?             @relation(fields: [brandId], references: [id])
+  vendor            Vendor               @relation(fields: [vendorId], references: [id])
+  category          Category             @relation(fields: [categoryId], references: [id])
+  brand             Brand?               @relation(fields: [brandId], references: [id])
   bargain           BargainSettings?
   variants          ListingVariant[]
   images            ListingImage[]
@@ -515,6 +528,7 @@ model Listing {
   views             RecentlyViewed[]
   conversations     Conversation[]
   promotions        Promotion[]
+  placements        PromotionPlacement[]
   tags              ListingTag[]
   serviceRequests   ServiceRequest[]
 
@@ -747,6 +761,153 @@ model Promotion {
   @@map("promotions")
 }
 
+// Paid placements (src/domain/promotions.ts, src/server/services/promotions.ts).
+// Switched off until a Super Admin turns on promotions.enabled and
+// promotions.manualPayments. The older Promotion model above is not used.
+enum PlacementType {
+  PRODUCT_FEATURED // first in search and category results
+  PRODUCT_HOMEPAGE
+  STORE_FEATURED // first on /stores
+  STORE_CATEGORY // shown on one category page
+  STORE_HOMEPAGE
+}
+
+enum PromotionPlanStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PromotionStatus {
+  REQUESTED
+  AWAITING_PAYMENT
+  PAYMENT_VERIFIED
+  APPROVED // scheduled, not started
+  ACTIVE
+  EXPIRED
+  REJECTED
+  CANCELLED
+}
+
+model PromotionPlan {
+  id           String              @id @default(cuid())
+  key          String              @unique
+  name         String
+  description  String?
+  isPackage    Boolean             @default(false)
+  placements   PlacementType[]
+  durationDays Int?
+  maxListings  Int                 @default(1)
+  slots        Int? // how many can run at once; null = no limit
+  price        Decimal?            @db.Decimal(14, 2)
+  currency     String              @default("PKR")
+  status       PromotionPlanStatus @default(DRAFT)
+  sortOrder    Int                 @default(0)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  requests     PromotionRequest[]
+
+  @@index([status, sortOrder])
+  @@map("promotion_plans")
+}
+
+/// A seasonal homepage section, e.g. Eid. Shows the promoted products assigned to it.
+model PromotionCampaign {
+  id        String             @id @default(cuid())
+  title     String
+  subtitle  String?
+  startsAt  DateTime
+  endsAt    DateTime
+  isActive  Boolean            @default(false)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  requests  PromotionRequest[]
+
+  @@index([isActive, startsAt, endsAt])
+  @@map("promotion_campaigns")
+}
+
+model PromotionRequest {
+  id                  String               @id @default(cuid())
+  vendorId            String
+  planId              String
+  campaignId          String?
+  requestedById       String
+  // what was agreed, so later plan changes don't alter it
+  planName            String
+  price               Decimal              @db.Decimal(14, 2)
+  currency            String
+  durationDays        Int
+  status              PromotionStatus      @default(REQUESTED)
+  sellerNote          String?
+  decisionNote        String? // shown to the seller
+  paymentMethod       String?
+  paymentReference    String?              @unique // one transfer pays for one promotion
+  paymentVerifiedAt   DateTime?
+  paymentVerifiedById String?
+  approvedAt          DateTime?
+  approvedById        String?
+  startsAt            DateTime?
+  endsAt              DateTime?
+  idempotencyKey      String               @unique
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  vendor              Vendor               @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  plan                PromotionPlan        @relation(fields: [planId], references: [id], onDelete: Restrict)
+  campaign            PromotionCampaign?   @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  requestedBy         User                 @relation("promotionRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  paymentVerifiedBy   User?                @relation("promotionPaymentVerifiedBy", fields: [paymentVerifiedById], references: [id], onDelete: SetNull)
+  approvedBy          User?                @relation("promotionApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  placements          PromotionPlacement[]
+  events              PromotionEvent[]
+
+  @@index([vendorId, createdAt])
+  @@index([status, createdAt])
+  @@index([planId, status])
+  @@index([campaignId])
+  @@map("promotion_requests")
+}
+
+model PromotionPlacement {
+  id         String           @id @default(cuid())
+  requestId  String
+  type       PlacementType
+  listingId  String?
+  storeId    String?
+  categoryId String?
+  /// Set while the request is open, cleared when it ends: the unique index stops double booking.
+  openKey    String?          @unique
+  /// listing view counter at the start and end
+  viewsStart Int?
+  viewsEnd   Int?
+  request    PromotionRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  listing    Listing?         @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  store      Store?           @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  category   Category?        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@index([requestId])
+  @@index([type, categoryId])
+  @@index([listingId])
+  @@index([storeId])
+  @@map("promotion_placements")
+}
+
+/// Append-only history (a trigger refuses updates and deletes).
+model PromotionEvent {
+  id         String           @id @default(cuid())
+  requestId  String
+  fromStatus PromotionStatus?
+  toStatus   PromotionStatus
+  actorId    String? // null = the scheduled job
+  note       String?
+  createdAt  DateTime         @default(now())
+  request    PromotionRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  actor      User?            @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([requestId, createdAt])
+  @@map("promotion_events")
+}
+
 // ---------------------------------------------------------------------
 // Orders
 // ---------------------------------------------------------------------
@@ -791,7 +952,7 @@ model Order {
   vendorOrders    VendorOrder[]
   payments        Payment[]
   redemptions     CouponRedemption[]
-  supportTickets SupportTicket[]
+  supportTickets  SupportTicket[]
 
   @@index([buyerId, placedAt])
   @@map("orders")
@@ -1125,27 +1286,27 @@ enum PaymentStatus {
 }
 
 model Payment {
-  id            String         @id @default(cuid())
-  orderId       String
-  provider      String // cod, bank_transfer, sandbox_card, wallet …
-  status        PaymentStatus  @default(PENDING)
-  amount        Decimal        @db.Decimal(14, 2)
-  currency      String         @default("PKR")
-  providerRef   String? // gateway reference; raw card data is never stored
+  id                String         @id @default(cuid())
+  orderId           String
+  provider          String // cod, bank_transfer, sandbox_card, wallet …
+  status            PaymentStatus  @default(PENDING)
+  amount            Decimal        @db.Decimal(14, 2)
+  currency          String         @default("PKR")
+  providerRef       String? // gateway reference; raw card data is never stored
   providerChargeRef String? // charge/payment-intent id behind providerRef (Stripe PI), for refund/dispute webhook matching
-  failureCode   String?
+  failureCode       String?
   // hosted gateways (Safepay): the buyer pays on the provider page; the order is
   // marked paid only from a verified webhook or a server-side status check
-  checkoutUrl   String?
-  expiresAt     DateTime?
-  capturedAt    DateTime?
-  lastCheckedAt DateTime?
+  checkoutUrl       String?
+  expiresAt         DateTime?
+  capturedAt        DateTime?
+  lastCheckedAt     DateTime?
   // money arrived for an order that was already paid or cancelled: refund it
-  needsReview   Boolean        @default(false)
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  order         Order          @relation(fields: [orderId], references: [id])
-  events        PaymentEvent[]
+  needsReview       Boolean        @default(false)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  order             Order          @relation(fields: [orderId], references: [id])
+  events            PaymentEvent[]
 
   @@index([orderId])
   @@index([provider, providerRef])
@@ -1546,17 +1707,17 @@ model ConnectorKey {
 }
 
 model SupportMessage {
-  id        String        @id @default(cuid())
-  ticketId  String
-  authorId  String? // null: written by someone without an account (ticket.contactName)
-  body      String
-  isStaff   Boolean       @default(false)
+  id          String        @id @default(cuid())
+  ticketId    String
+  authorId    String? // null: written by someone without an account (ticket.contactName)
+  body        String
+  isStaff     Boolean       @default(false)
   // Automated first response / AI first answer — rendered with an
   // "Automated" label so it is never mistaken for a human staff reply.
-  isAutomated Boolean     @default(false)
-  createdAt DateTime      @default(now())
-  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  author    User?         @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  isAutomated Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+  ticket      SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author      User?         @relation(fields: [authorId], references: [id], onDelete: Restrict)
 
   @@index([ticketId, createdAt])
   @@map("support_messages")
@@ -1849,9 +2010,9 @@ model AnalyticsSalt {
 
 model Tag {
   id          String       @id @default(cuid())
-  slug        String       @unique   // url-safe, e.g. "new-arrival"
-  name        String                 // display name, e.g. "New Arrival"
-  color       String?                // optional hex badge colour, e.g. "#b8924a"
+  slug        String       @unique // url-safe, e.g. "new-arrival"
+  name        String // display name, e.g. "New Arrival"
+  color       String? // optional hex badge colour, e.g. "#b8924a"
   description String?
   sortOrder   Int          @default(0)
   isActive    Boolean      @default(true)
@@ -1866,12 +2027,12 @@ model Tag {
 
 /// Explicit join table so we can index and query efficiently.
 model ListingTag {
-  listingId   String
-  tagId       String
-  assignedAt  DateTime @default(now())
+  listingId    String
+  tagId        String
+  assignedAt   DateTime @default(now())
   assignedById String?
-  listing     Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  tag         Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  listing      Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  tag          Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([listingId, tagId])
   @@index([tagId])
@@ -1886,14 +2047,14 @@ model ListingTag {
 
 /// The label definitions (created/edited by admins).
 model CustomerLabel {
-  id          String                @id @default(cuid())
-  slug        String                @unique   // e.g. "vip", "wholesale"
-  name        String                           // display name, e.g. "VIP"
+  id          String                    @id @default(cuid())
+  slug        String                    @unique // e.g. "vip", "wholesale"
+  name        String // display name, e.g. "VIP"
   color       String?
   description String?
-  isActive    Boolean               @default(true)
-  createdAt   DateTime              @default(now())
-  updatedAt   DateTime              @updatedAt
+  isActive    Boolean                   @default(true)
+  createdAt   DateTime                  @default(now())
+  updatedAt   DateTime                  @updatedAt
   assignments CustomerLabelAssignment[]
 
   @@index([isActive])
@@ -1902,15 +2063,15 @@ model CustomerLabel {
 
 /// Assignment of a label to a user. Only admins can write this table.
 model CustomerLabelAssignment {
-  userId      String
-  labelId     String
-  assignedAt  DateTime @default(now())
-  assignedById String                   // actor who assigned it (always a staff user)
-  removedAt   DateTime?
-  removedById String?
-  note        String?
-  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  label       CustomerLabel @relation(fields: [labelId], references: [id], onDelete: Cascade)
+  userId       String
+  labelId      String
+  assignedAt   DateTime      @default(now())
+  assignedById String // actor who assigned it (always a staff user)
+  removedAt    DateTime?
+  removedById  String?
+  note         String?
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label        CustomerLabel @relation(fields: [labelId], references: [id], onDelete: Cascade)
 
   @@id([userId, labelId])
   @@index([labelId])

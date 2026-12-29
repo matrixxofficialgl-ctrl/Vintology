@@ -1,20 +1,16 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/domain/seo";
 import { ArrowRight, BadgeCheck, Handshake, Quote, ShieldCheck, Sparkles, Store, Users } from "lucide-react";
 import { ButtonLink } from "@/components/ui/primitives";
 import { Logo } from "@/components/layout/logo";
 import { BUSINESS_LOCATION } from "@/domain/business";
 
-export const metadata: Metadata = {
-  title: { absolute: "About Vintology — our story, mission and leadership" },
-  description:
-    "Vintology is a marketplace where every price can be a conversation. Read our story, our principles and a message from our Founder & CEO, Syed Ali Hashim.",
-  alternates: { canonical: "/about" },
-  openGraph: {
-    title: "About Vintology",
-    description: "Discover. Bargain. Buy. Sell. — the story behind the marketplace where every price can be a conversation.",
-    type: "website",
-  },
-};
+export const metadata: Metadata = pageMetadata({
+  title: "About Vintology: Our Story, Mission and Leadership",
+  description: "Vintology is a Pakistan-based marketplace where every price can be a conversation. Read our story, our principles and a message from our CEO.",
+  path: "/about",
+  absolute: true,
+});
 
 const PROMISES = [
   { icon: Handshake, label: "Fair bargaining", value: "Sellers choose which listings take offers" },
@@ -42,7 +38,7 @@ const PRINCIPLES = [
   {
     icon: Users,
     title: "Both sides win",
-    body: "Sellers keep a fair share and buyers get a fair price. Our commission is shown on every order, so there are no surprises at payout time.",
+    body: "Sellers list for free and buyers get a fair price. We don't currently take commission on sales, and any fee is shown before it applies.",
   },
   {
     icon: Sparkles,
@@ -144,7 +140,7 @@ export default function AboutPage() {
                   conversation is an opportunity to build trust.
                 </p>
                 <p>
-                  We have built this marketplace to be <strong className="text-ink">fair by design</strong>: our commission is shown on every order, our
+                  We have built this marketplace to be <strong className="text-ink">fair by design</strong>: standard listings are free, our
                   payout records are auditable, and our bargaining engine keeps a full history so no one&apos;s offer is ever quietly overwritten. Trust is
                   not a feature we added — it is the foundation we built on.
                 </p>

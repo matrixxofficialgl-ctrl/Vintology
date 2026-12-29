@@ -15,7 +15,7 @@ import { VerifiedBadge } from "@/components/ui/status";
 import { TrustBadge } from "@/components/brand/trust-badge";
 import { formatDate, timeAgo } from "@/lib/utils";
 import { JsonLd } from "@/components/seo/json-ld";
-import { storeJsonLd, truncateMeta } from "@/domain/seo";
+import { pageMetadata, storeJsonLd, truncateMeta } from "@/domain/seo";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<RawParams> };
 
@@ -23,14 +23,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   await connection();
   const data = await getStoreBySlug((await params).slug);
   if (!data) return { title: "Store not found", robots: { index: false, follow: false } };
-  const description = truncateMeta(data.store.tagline ?? data.store.description ?? `Shop ${data.store.name} on Vintology.`);
-  return {
-    title: data.store.name,
-    description,
-    alternates: { canonical: `/store/${data.store.slug}` },
-    openGraph: { title: data.store.name, description, images: data.store.bannerUrl ? [data.store.bannerUrl] : undefined },
-    twitter: { card: "summary_large_image", title: data.store.name, description, images: data.store.bannerUrl ? [data.store.bannerUrl] : undefined },
-  };
+  const { store } = data;
+  const own = store.description ?? store.tagline ?? "";
+  return pageMetadata({
+    title: store.name,
+    description: own.trim().length >= 60 ? truncateMeta(own) : truncateMeta(`${own.trim() ? `${own.trim().replace(/[.!]$/, "")}. ` : ""}Shop ${store.name} on Vintology${store.city ? `, based in ${store.city}` : ""}. See listings and reviews, message the seller and make an offer.`),
+    path: `/store/${store.slug}`,
+    image: store.bannerUrl ? { url: store.bannerUrl, alt: store.name } : null,
+  });
 }
 
 export default function StorePage(props: Props) {

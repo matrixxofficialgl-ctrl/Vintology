@@ -3,6 +3,8 @@ import Image from "next/image";
 import Link from "@/components/ui/link";
 import { Package } from "lucide-react";
 import { SellerGate, VendorStatusBanner } from "@/components/seller/seller-gate";
+import { listingPromotionStatus } from "@/server/services/promotions";
+import { PROMOTION_STATUS } from "@/domain/promotions";
 import { listVendorListings } from "@/server/services/listings";
 import { listingStatusAction, deleteListingAction } from "@/app/actions/seller";
 import { ActionButton } from "@/components/ui/action-button";
@@ -32,6 +34,7 @@ export default function ListingsPage({ searchParams }: { searchParams: Promise<{
         const status = TABS.includes(sp.status as (typeof TABS)[number]) ? (sp.status as (typeof TABS)[number]) : "";
         const page = Math.max(1, Number(sp.page) || 1);
         const { items, total } = await listVendorListings(actor, vendor.id, { status: status || undefined, q: sp.q?.slice(0, 80), page });
+        const promotions = await listingPromotionStatus(actor, vendor.id, items.map((l) => l.id));
         return (
           <>
             <PageHeader title="Listings" description={`${total} listing${total === 1 ? "" : "s"}`} actions={<ButtonLink href="/seller/listings/new" variant="gold">+ New listing</ButtonLink>} />
@@ -67,7 +70,10 @@ export default function ListingsPage({ searchParams }: { searchParams: Promise<{
                             </div>
                           </div>
                         </Td>
-                        <Td><ListingStatusBadge status={l.status} /></Td>
+                        <Td>
+                          <ListingStatusBadge status={l.status} />
+                          {promotions && <p className="mt-1 whitespace-nowrap text-[12px] text-ink-3">{promotions.has(l.id) ? PROMOTION_STATUS[promotions.get(l.id)!].label : "Standard listing"}</p>}
+                        </Td>
                         <Td className="text-right tabular-nums">{formatMoney(l.salePrice ?? l.price, l.currency)}</Td>
                         <Td className={cn("text-right tabular-nums", stock <= 3 && l.kind !== "SERVICE" && "font-semibold text-danger")}>{l.kind === "SERVICE" ? "—" : stock}</Td>
                         <Td className="text-right tabular-nums">{l.viewCount}</Td>

@@ -65,7 +65,7 @@ export function TrustBadge({
         );
       })}
       {size === "md" && (
-        <Link href="/trust" className="inline-flex min-h-6 items-center text-[12px] text-ink-4 underline-offset-2 hover:text-ink hover:underline">
+        <Link href="/trust" className="inline-flex min-h-11 items-center text-[12px] text-ink-4 underline-offset-2 hover:text-ink hover:underline">
           How trust works
         </Link>
       )}

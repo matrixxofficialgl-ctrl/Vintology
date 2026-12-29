@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/domain/seo";
 import Link from "@/components/ui/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -6,7 +7,11 @@ import { getCategoryTree } from "@/server/services/catalog";
 import { CategoryIcon } from "@/components/listing/category-icon";
 import { GridSkeleton, PageHeader } from "@/components/ui/primitives";
 
-export const metadata: Metadata = { title: "All categories", description: "Browse every Vintology category — fashion, watches, electronics, collectibles, classifieds and local services.", alternates: { canonical: "/categories" } };
+export const metadata: Metadata = pageMetadata({
+  title: "All Categories: Fashion, Watches & Electronics",
+  description: "Browse every Vintology category: fashion, watches, jewellery, electronics, home, collectibles, classifieds and local services in Pakistan.",
+  path: "/categories",
+});
 
 export default function CategoriesPage() {
   return (

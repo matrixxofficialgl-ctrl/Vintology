@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { PAGES } from "@/content/pages";
+import { SEO } from "@/content/seo";
+import { pageMetadata } from "@/domain/seo";
 
 export function contentMetadata(slug: string): Metadata {
-  const p = PAGES[slug];
-  return { title: p.title, description: p.description, alternates: { canonical: `/${slug}` } };
+  return pageMetadata({ ...SEO[slug], path: `/${slug}` });
 }
 
 export function ContentPageView({ slug }: { slug: string }) {

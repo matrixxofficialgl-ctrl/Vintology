@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/domain/seo";
 import { Banknote, Camera, Handshake, ShieldCheck, Store, Wrench } from "lucide-react";
 import { ButtonLink } from "@/components/ui/primitives";
 
-export const metadata: Metadata = {
-  title: { absolute: "Sell on Vintology" },
-  description: "List pre-loved items in minutes, open a store or offer your services. Accept offers on your terms and get paid securely.",
-  alternates: { canonical: "/sell" },
-};
+export const metadata: Metadata = pageMetadata({
+  title: "Sell Online in Pakistan with Vintology",
+  description: "List a pre-loved item in minutes, open a store or offer your services in Pakistan. Set your price, take offers on your terms and track every order.",
+  path: "/sell",
+  absolute: true,
+});
 
 const WAYS = [
   { icon: Camera, title: "Sell something", body: "Pre-loved or new — snap photos, set a price, done. Perfect for individuals.", href: "/sell/new", cta: "Sell an item" },
@@ -43,7 +45,7 @@ export default function SellLanding() {
           {[
             { icon: Handshake, t: "Bargaining you control", d: "Set a private minimum, auto-accept and auto-decline rules. Buyers never see your thresholds." },
             { icon: ShieldCheck, t: "Protected payments", d: "Buyers pay Vintology; your earnings are released when the order completes." },
-            { icon: Banknote, t: "Transparent fees", d: "A simple commission on completed sales — shown on every order before you ship." },
+            { icon: Banknote, t: "Free to list", d: "Opening a store and standard listings are free, and we don't currently charge commission on sales." },
           ].map(({ icon: Icon, t, d }) => (
             <div key={t} className="flex gap-4">
               <Icon className="h-6 w-6 shrink-0 text-gold" />

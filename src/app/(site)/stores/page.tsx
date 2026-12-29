@@ -1,14 +1,20 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/domain/seo";
 import Link from "@/components/ui/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Store } from "lucide-react";
 import { listStores } from "@/server/services/catalog";
+import { FeaturedMark, isFeatured } from "@/components/listing/listing-card";
 import { EmptyState, GridSkeleton, PageHeader, Stars, buttonClass } from "@/components/ui/primitives";
 import { VerifiedBadge } from "@/components/ui/status";
 import { TrustBadge } from "@/components/brand/trust-badge";
 
-export const metadata: Metadata = { title: "Stores", description: "Browse verified stores and service providers on Vintology.", alternates: { canonical: "/stores" } };
+export const metadata: Metadata = pageMetadata({
+  title: "Online Stores and Sellers in Pakistan",
+  description: "Browse stores and service providers on Vintology. Check ratings and verification badges, see what each one sells and buy from them directly.",
+  path: "/stores",
+});
 
 type Props = { searchParams: Promise<{ q?: string; page?: string }> };
 
@@ -46,6 +52,7 @@ async function List({ searchParams }: Props) {
                 <div className="min-w-0">
                   <p className="truncate font-semibold group-hover:text-gold-ink">{s.name}</p>
                   <p className="text-[12px] text-ink-4">{s.vendor.type === "SERVICE" ? "Service provider" : "Store"}{s.city ? ` · ${s.city}` : ""}</p>
+                  {isFeatured(s.featuredUntil) && <FeaturedMark />}
                 </div>
               </div>
               <p className="mt-3 line-clamp-2 min-h-10 text-[13px] text-ink-3">{s.tagline ?? s.description}</p>

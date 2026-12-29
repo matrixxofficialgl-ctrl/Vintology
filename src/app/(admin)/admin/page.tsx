@@ -27,11 +27,13 @@ export default function AdminHome() {
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               <StatCard label="Total sales" value={rs(d.gmvMinor)} hint="Rupee orders, cancellations left out" />
               <StatCard label="Commission earned" value={d.commissionMinor === null ? "—" : rs(d.commissionMinor)} hint={d.promotionsMinor ? `${rs(d.promotionsMinor)} platform-funded discounts` : undefined} />
-              <StatCard label="Orders" value={d.orders.toLocaleString()} />
+              <StatCard label="Orders" value={d.orders.toLocaleString()} hint={`${d.completedOrders.toLocaleString()} completed`} />
               <StatCard label="Customers" value={d.customers.toLocaleString()} />
               <StatCard label="Visitors (30 days)" value={traffic.totals.visitors.toLocaleString()} hint={traffic.conversion === null ? "No traffic recorded yet" : `${traffic.conversion}% placed an order`} />
               <StatCard label="Active vendors" value={d.activeVendors} />
-              <StatCard label="Live listings" value={d.products.toLocaleString()} hint={`${d.activeBargains} being bargained over`} />
+              <StatCard label="Live listings" value={d.products.toLocaleString()} hint={`${d.newListings} new in 30 days, ${d.activeBargains} being bargained over`} />
+              <StatCard label="Featured listings" value={d.featuredListings.toLocaleString()} hint="Paid placements running now" />
+              <StatCard label="Promotion payments" value={d.promotionPaid === null ? "—" : rs(d.promotionPaid.minor)} hint={d.promotionPaid ? `${d.promotionPaid.count} verified ${d.promotionPaid.count === 1 ? "payment" : "payments"}` : undefined} />
               <StatCard label="Owed to vendors" value={rs(d.pendingPayoutsMinor)} hint={`${d.pendingPayoutsCount} ${d.pendingPayoutsCount === 1 ? "payout" : "payouts"} not yet paid`} />
             </div>
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
@@ -84,6 +86,7 @@ const QUEUES: { page: string; href?: string; one: string; many: string }[] = [
   { page: "/admin/vendors", href: "/admin/vendors?status=PENDING", one: "vendor to approve", many: "vendors to approve" },
   { page: "/admin/listings", one: "listing to review", many: "listings to review" },
   { page: "/admin/reports", one: "report to look at", many: "reports to look at" },
+  { page: "/admin/promotions", one: "promotion to decide", many: "promotions to decide" },
 ];
 
 /** The queues this person can clear, most urgent for customers first. */

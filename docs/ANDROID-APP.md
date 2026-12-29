@@ -2,7 +2,7 @@
 
 ## Shortcut / PWA
 - Web app manifest: `src/app/manifest.ts` — name and short_name **Vintology**,
-  display standalone, start_url `/`, theme/background `#0f0e0c`, icons from `/icon.png`.
+  display standalone, start_url `/`, theme/background `#0f0e0c`, icons from `public/icons/` (crown and V, no word: the phone prints the name).
 - Apple home-screen title: `appleWebApp.title = "Vintology"` in `src/app/layout.tsx`.
 - Users: browser menu → **Add to Home screen / Install app** → shortcut named **Vintology**.
 - Download page: `/download` (footer link "Get the app").
@@ -35,6 +35,6 @@ returns 200 with the APK content type, and
 
 ## Rebuilding
 Source: `~/workspace/vintology-android/` on the build machine
-(AndroidManifest.xml + MainActivity.java + launcher icons from `public/icon.png`).
+(AndroidManifest.xml + MainActivity.java + launcher icons from `public/icons/`).
 Built with JDK 17 + Android build-tools 34 (aapt2 → javac → d8 → zipalign → apksigner),
 no Gradle. Bump versionCode/versionName for every update and sign with the same keystore.

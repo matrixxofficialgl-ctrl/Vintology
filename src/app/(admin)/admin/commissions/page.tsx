@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Gate } from "@/components/layout/gate";
 import { db } from "@/server/db";
-import { listCommissionRules } from "@/server/services/admin";
+import { commissionsCharged, listCommissionRules } from "@/server/services/admin";
 import { commissionAction } from "@/app/actions/admin";
 import { categoryOptions } from "@/components/seller/listing-loaders";
 import { SimpleForm } from "@/components/ui/simple-form";
@@ -14,8 +14,9 @@ export default function Page() {
   return (
     <Gate path="/admin/commissions" permission="finance.view">
       {async (actor) => {
-        const [rules, cats, vendors] = await Promise.all([
+        const [rules, charged, cats, vendors] = await Promise.all([
           listCommissionRules(actor),
+          commissionsCharged(),
           categoryOptions(),
           db.vendor.findMany({ where: { deletedAt: null, status: "APPROVED" }, select: { id: true, store: { select: { name: true } } }, orderBy: { createdAt: "asc" } }),
         ]);
@@ -23,6 +24,7 @@ export default function Page() {
         return (
           <div className="space-y-6">
             <PageHeader title="Commissions" description="Resolution order: vendor rule → deepest category rule → service rule → global. Rates are snapshotted on each order." />
+            {!charged && <p className="rounded-2xl border border-gold/30 bg-gold-wash p-4 text-sm text-gold-ink">Commission is switched off, so new orders are not charged and these rules are not used. The switch is in Settings.</p>}
             <Table>
               <thead><tr><Th>Scope</Th><Th>Applies to</Th><Th>Type</Th><Th className="text-right">Rate</Th><Th>Status</Th>{canEdit && <Th />}</tr></thead>
               <tbody>

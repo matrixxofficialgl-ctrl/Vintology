@@ -82,7 +82,7 @@ export function Header() {
       <div className="hidden bg-ink text-[12px] text-paper/80 sm:block">
         <div className="container-vt flex h-11 items-center justify-end lg:h-8 lg:justify-between">
           <p className="hidden lg:block">
-            <span className="text-gold-2">Discover. Bargain. Buy. Sell.</span> — Make an offer on thousands of items.
+            <span className="text-gold-2">Discover. Bargain. Buy. Sell.</span> — Make an offer on items you love.
           </p>
           <div className="flex items-center gap-5">
             <CurrencySwitcher />

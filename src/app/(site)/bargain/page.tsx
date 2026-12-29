@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/domain/seo";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { BrowseResults, type RawParams } from "@/components/listing/browse";
 import { GridSkeleton, PageHeader } from "@/components/ui/primitives";
 
-export const metadata: Metadata = { title: "Bargain Zone", description: "Every item here accepts offers. Name your price and negotiate directly with the seller.", alternates: { canonical: "/bargain" } };
+export const metadata: Metadata = pageMetadata({
+  title: "Bargain Zone: Make an Offer",
+  description: "Every item in the Bargain Zone accepts offers. Name your price, negotiate directly with the seller and lock in the price you agree at checkout.",
+  path: "/bargain",
+});
 
 export default function Page(props: { searchParams: Promise<RawParams> }) {
   return (

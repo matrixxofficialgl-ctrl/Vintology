@@ -37,6 +37,7 @@ Payment webhooks stay reachable. They are authenticated by their own signatures.
 |---|---|---|
 | `SAFEPAY_API_KEY`, `SAFEPAY_SECRET_KEY`, `SAFEPAY_WEBHOOK_SECRET` (+ optional `SAFEPAY_WEBHOOK_SECRET_PREVIOUS`) | production (and staging, with **sandbox** keys only) | hosted card payments |
 | `ENQUIRY_KEY_CNC`, `ENQUIRY_KEY_THRIFT` | production | let our other websites send enquiries to the support desk ([ENQUIRIES.md](ENQUIRIES.md)) |
+| `SUPPORT_FORWARD_TO` | production, **not set yet** | private inbox that keeps getting a copy of support emails ([EMAIL-SUPPORT.md](EMAIL-SUPPORT.md)) |
 | `STAGING_ACCESS_TOKEN` | staging | staging password gate |
 
 Variables (not secret) are in `wrangler.jsonc`:
@@ -91,6 +92,12 @@ Each request goes: requested, awaiting payment, payment verified (needs finance 
 **Commission** is off unless Admin → Settings → "Charge commission on new sales" has been saved as on. Before turning it on, update the wording on the sell, about, seller centre, seller guidelines and terms pages.
 
 **Task 040 release.** Back up, apply `20261229120000_promotions` **before** deploying the code (the new code reads the new columns), deploy, then check that `http://vintology.shop` redirects and that the commission setting is as the owner wants. To roll back, return to the previous Worker version (§5); the migration only adds things, so the old code keeps working and the tables can stay.
+
+### Email support
+
+Customer emails to support@vintology.shop as cases in Admin → Email support, with AI drafts that a person approves. **Not connected yet**: [EMAIL-SUPPORT.md](EMAIL-SUPPORT.md) has the activation checklist and rollback.
+
+**Task 041 release.** Back up, apply `20261230090000_email_support` **before** deploying the code, then deploy. The migration only adds tables, so the previous Worker version keeps working. Deploying alone changes nothing for customers: email keeps going to the private inbox until the routing rule is changed.
 
 ## 2. Release checklist
 

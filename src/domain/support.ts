@@ -12,6 +12,8 @@ export const ENQUIRY_SOURCES = {
   THRIFT: { label: "Vinto Thrift", adminUrl: null },
 } as const satisfies Record<string, { label: string; adminUrl: ((ref: string) => string) | null }>;
 export type EnquirySource = keyof typeof ENQUIRY_SOURCES;
+/** `source` of a conversation in the support mailbox. Read and answered in /admin/email, not on the ticket page. */
+export const EMAIL_SOURCE = "EMAIL";
 /** Who a ticket is from: a Vintology account, or the contact an outside enquiry gave. */
 export const ticketCustomer = (t: { user: { name: string } | null; contactName: string | null }) => t.user?.name ?? t.contactName ?? "Customer";
 

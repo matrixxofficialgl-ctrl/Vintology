@@ -14,6 +14,7 @@ import { recomputeAll, runReputationSync } from "./services/reputation";
 import { expireUnpaidOrders, reconcilePendingPayments } from "./services/payments";
 import { sweepAnalytics } from "./services/analytics";
 import { syncPromotions } from "./services/promotions";
+import { processEmails, sendReplies } from "./services/email-support";
 
 /** The admin setting wins; the environment variable is the fallback until one is saved. */
 async function autoCompleteDays() {
@@ -33,6 +34,8 @@ export async function runJobs(now = new Date()): Promise<Record<string, number |
     ["paymentsReconciled", () => reconcilePendingPayments()],
     ["ordersExpired", () => expireUnpaidOrders()],
     ["emailsSent", () => deliverOutbox(50)],
+    ["supportEmailsRead", () => processEmails()],
+    ["supportRepliesSent", () => sendReplies()],
     ["promotionsChanged", () => syncPromotions()],
     ["offersExpired", () => expireStaleOffers()],
     ["ordersCompleted", async () => autoCompleteDelivered(await autoCompleteDays())],

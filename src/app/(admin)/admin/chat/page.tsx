@@ -51,7 +51,7 @@ export default function Page({ searchParams }: { searchParams: Promise<{ tab?: s
                       <Link href={`/admin/chat/${t.id}`} className="grid grid-cols-1 gap-2 px-4 py-4 transition hover:bg-paper-2 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-6 lg:px-5">
                         <span className="min-w-0">
                           <span dir="auto" className="block break-words font-medium">{t.subject}</span>
-                          <span className="block text-[13px] text-ink-3 [overflow-wrap:anywhere]"><bdi>{ticketCustomer(t)}</bdi>, {t.userId ? "has an account" : "guest"}, {c.reference}</span>
+                          <span className="block text-[13px] text-ink-3 [overflow-wrap:anywhere]"><bdi>{ticketCustomer(t)}</bdi>{t.userId ? ", has an account" : ticketCustomer(t) === "Guest" ? "" : ", guest"}, {c.reference}</span>
                           <span className="block text-[13px] text-ink-3">{isChatTopic(c.topic) ? CHAT_TOPICS[c.topic] : c.topic}{t.assignee ? `, with ${t.assignee.name}` : ""}{c.tags.length > 0 && `, ${c.tags.join(", ")}`}</span>
                         </span>
                         <span className="flex flex-wrap items-center gap-2 lg:max-w-sm lg:justify-end">

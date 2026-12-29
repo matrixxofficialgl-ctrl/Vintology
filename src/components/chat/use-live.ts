@@ -25,6 +25,7 @@ export function useLive({ room, getToken, onChange, visible = true }: { room: st
   const [typing, setTyping] = useState(false);
   const socket = useRef<WebSocket | null>(null);
   const typedAt = useRef(0);
+  const wrote = useRef(0);
   const token = useEffectEvent(getToken);
   const changed = useEffectEvent(() => {
     setTyping(false);
@@ -50,6 +51,7 @@ export function useLive({ room, getToken, onChange, visible = true }: { room: st
       ws.onopen = () => {
         tries = 0;
         setConnected(true);
+        if (Date.now() - wrote.current < 3_000) ws.send("typing"); // written while still connecting
         changed(); // whatever happened while we were away
       };
       ws.onmessage = (e) => {
@@ -91,6 +93,7 @@ export function useLive({ room, getToken, onChange, visible = true }: { room: st
   }, [room, connected, visible]);
 
   const sendTyping = useCallback(() => {
+    wrote.current = Date.now();
     if (socket.current?.readyState !== WebSocket.OPEN || Date.now() - typedAt.current < 2_000) return;
     typedAt.current = Date.now();
     socket.current.send("typing");

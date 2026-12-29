@@ -46,3 +46,10 @@ describe("live chat rules", () => {
     expect(parseChatAnswer('{"reply":" ","needsHuman":false}')).toMatchObject({ needsHuman: true, confidence: 0 });
   });
 });
+
+describe("dates on pages", () => {
+  it("are in Pakistan time, whatever the server's clock is set to", async () => {
+    const { formatDate } = await import("@/lib/utils");
+    expect(formatDate("2026-12-29T20:30:00Z", true)).toBe("30 Dec 2026, 01:30");
+  });
+});

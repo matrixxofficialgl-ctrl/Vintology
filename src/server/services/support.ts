@@ -3,7 +3,7 @@ import { db, type DbOrTx } from "@/server/db";
 import { requirePermission, type Actor } from "@/server/auth/actor";
 import { conflict, forbidden, invalid, notFound } from "@/server/errors";
 import { rateLimit } from "@/server/rate-limit";
-import { EMAIL_SOURCE, isEnquirySource, isTicketCategory, isTicketPriority, isTicketStatus, REPLY_TARGET_MS, type TicketPriority, type TicketStatusKey } from "@/domain/support";
+import { CHAT_SOURCE, EMAIL_SOURCE, staffTicketPath, isEnquirySource, isTicketCategory, isTicketPriority, isTicketStatus, REPLY_TARGET_MS, type TicketPriority, type TicketStatusKey } from "@/domain/support";
 import { notifyUsers } from "./notifications";
 import { audit } from "./audit";
 import type { Prisma } from "@/generated/prisma/client";
@@ -17,7 +17,8 @@ import type { Prisma } from "@/generated/prisma/client";
  * Tickets with a `source` are enquiries from our other websites (./enquiries.ts).
  * Their sender has no account, so nothing here can reach them: staff answer by
  * email or WhatsApp and record what they sent.
- * Tickets with source EMAIL belong to the support mailbox (./email-support.ts).
+ * Tickets with source EMAIL belong to the support mailbox (./email-support.ts), those
+ * with source CHAT to the live chat (./live-chat.ts).
  *
  * Status: OPEN = our turn, PENDING = customer's turn, RESOLVED = done (a new
  * customer reply reopens it), CLOSED = final.
@@ -34,7 +35,7 @@ function cleanBody(body: string, min = 1) {
   return b;
 }
 
-const canHandle: Prisma.UserWhereInput = {
+export const canHandle: Prisma.UserWhereInput = {
   status: "ACTIVE",
   deletedAt: null,
   roles: { some: { role: { OR: [{ key: "super_admin" }, { permissions: { some: { permission: { key: "support.handle" } } } }] } } },
@@ -108,7 +109,7 @@ export async function openTicket(actor: Actor, subject: string, category: string
 }
 
 export async function listMyTickets(actor: Actor, page = 1) {
-  const where = { userId: actor.userId };
+  const where = { userId: actor.userId, source: null };
   const p = pageOf(page);
   const [total, rows] = await Promise.all([
     db.supportTicket.count({ where }),
@@ -125,7 +126,7 @@ export async function listMyTickets(actor: Actor, page = 1) {
 
 export async function getMyTicket(actor: Actor, ticketId: string) {
   const t = await db.supportTicket.findFirst({
-    where: { id: ticketId, userId: actor.userId },
+    where: { id: ticketId, userId: actor.userId, source: null },
     select: {
       id: true, subject: true, category: true, status: true, createdAt: true,
       order: { select: { id: true, number: true } },
@@ -145,7 +146,7 @@ export async function replyAsCustomer(actor: Actor, ticketId: string, body: stri
   const text = cleanBody(body);
   await rateLimit("support", actor.userId);
   await db.$transaction(async (tx) => {
-    const t = await tx.supportTicket.findFirst({ where: { id: ticketId, userId: actor.userId }, select: { subject: true, assigneeId: true, waitingSince: true } });
+    const t = await tx.supportTicket.findFirst({ where: { id: ticketId, userId: actor.userId, source: null }, select: { subject: true, assigneeId: true, waitingSince: true } });
     if (!t) throw notFound("Ticket");
     const now = new Date();
     // status in the WHERE clause: an agent may close it while the customer types
@@ -166,7 +167,7 @@ export async function replyAsCustomer(actor: Actor, ticketId: string, body: stri
 
 export async function resolveMyTicket(actor: Actor, ticketId: string) {
   const r = await db.supportTicket.updateMany({
-    where: { id: ticketId, userId: actor.userId, status: { in: ["OPEN", "PENDING"] } },
+    where: { id: ticketId, userId: actor.userId, source: null, status: { in: ["OPEN", "PENDING"] } },
     data: { status: "RESOLVED", resolvedAt: new Date(), waitingSince: null },
   });
   if (!r.count) throw notFound("Open request");
@@ -190,7 +191,7 @@ function queueWhere(actor: Actor, f: TicketFilter): Prisma.SupportTicketWhereInp
     status: isTicketStatus(f.status) ? f.status : f.status === "ALL" ? undefined : { in: ["OPEN", "PENDING"] },
     priority: isTicketPriority(f.priority) ? f.priority : undefined,
     category: isTicketCategory(f.category) ? f.category : undefined,
-    source: isEnquirySource(f.source) || f.source === EMAIL_SOURCE ? f.source : f.source === "VINTOLOGY" ? null : undefined,
+    source: isEnquirySource(f.source) || f.source === EMAIL_SOURCE || f.source === CHAT_SOURCE ? f.source : f.source === "VINTOLOGY" ? null : undefined,
     assigneeId: f.assignee === "me" ? actor.userId : f.assignee === "none" ? null : undefined,
     ...(q
       ? {
@@ -288,6 +289,7 @@ export async function replyAsStaff(actor: Actor, ticketId: string, body: string,
   await db.$transaction(async (tx) => {
     const t = await workable(tx, actor, ticketId);
     if (t.source === EMAIL_SOURCE) throw invalid("Answer this one from Email support, so the customer receives it.");
+    if (t.source === CHAT_SOURCE) throw invalid("Answer this one from Live chat.");
     const now = new Date();
     const r = await tx.supportTicket.updateMany({
       where: { id: ticketId, status: { not: "CLOSED" } },
@@ -327,6 +329,7 @@ export async function updateTicket(actor: Actor, ticketId: string, change: { sta
   if (change.priority !== undefined && !isTicketPriority(change.priority)) throw invalid("Choose a valid priority.");
   await db.$transaction(async (tx) => {
     const t = await workable(tx, actor, ticketId);
+    if (t.source === CHAT_SOURCE) throw invalid("Change this one from Live chat.");
     const before: Record<string, unknown> = {};
     const after: Record<string, unknown> = {};
     const data: Prisma.SupportTicketUncheckedUpdateManyInput = {};
@@ -356,7 +359,7 @@ export async function updateTicket(actor: Actor, ticketId: string, change: { sta
     if (!r.count) throw conflict("This ticket was just updated. Refresh and try again.");
     await audit(tx, { actorId: actor.userId, action: "support.update", entityType: "support_ticket", entityId: ticketId, before, after: via ? { ...after, via } : after });
     if (typeof after.assigneeId === "string" && after.assigneeId !== actor.userId) {
-      await notifyUsers(tx, [after.assigneeId], { category: "SECURITY", title: "Support ticket assigned to you", body: t.subject, link: `/admin/${t.source === EMAIL_SOURCE ? "email" : "support"}/${ticketId}` });
+      await notifyUsers(tx, [after.assigneeId], { category: "SECURITY", title: "Support ticket assigned to you", body: t.subject, link: staffTicketPath(t) });
     }
     if (t.userId && (after.status === "RESOLVED" || after.status === "CLOSED")) {
       await notifyUsers(tx, [t.userId], { category: "SECURITY", title: `Support request ${after.status === "RESOLVED" ? "resolved" : "closed"}`, body: t.subject, link: `/account/support/${ticketId}` });

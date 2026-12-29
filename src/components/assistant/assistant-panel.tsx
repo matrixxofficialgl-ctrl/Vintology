@@ -1,113 +1,20 @@
 "use client";
 
-import { Component, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "@/components/ui/link";
 import { usePathname } from "next/navigation";
-import { MESSAGE_ICON } from "@/components/layout/support-icons";
+import { RichText } from "@/components/chat/rich-text";
 
 type Msg = { role: "user" | "assistant"; content: string };
 type Boot = { enabled: boolean; signedIn: boolean; suggestions: string[] };
 
-const HIDDEN_ON = [/^\/checkout/, /^\/login/, /^\/signup/, /^\/reset-password/];
 const MAX_CHARS = 1500;
 const MAX_TURNS = 12;
 const CATEGORIES = ["Order", "Payment", "Refund or return", "Bargaining", "Selling", "Account", "Safety", "Other"] as const;
 
-/** Internal /paths become links; everything else stays plain text (React escapes it). */
-function Linked({ text }: { text: string }) {
-  const parts = text.split(/(\/[a-z0-9][a-z0-9\-/]*)/gi);
-  return (
-    <>
-      {parts.map((p, i) =>
-        i % 2 === 1 && /^\/[a-z0-9]/i.test(p) && !p.startsWith("//") ? (
-          <Link key={i} href={p.replace(/[.,)]+$/, "")} className="font-medium text-gold-ink underline underline-offset-2">
-            {p}
-          </Link>
-        ) : (
-          <span key={i}>{p}</span>
-        ),
-      )}
-    </>
-  );
-}
-
-/** Minimal, safe Markdown: **bold** and "* " / "- " bullets. No HTML is ever interpreted. */
-function RichText({ text }: { text: string }) {
-  return (
-    <>
-      {text.split("\n").map((line, li, lines) => {
-        const bullet = /^\s*[*-]\s+/.test(line);
-        const body = bullet ? line.replace(/^\s*[*-]\s+/, "") : line;
-        const segs = body.split(/\*\*(.+?)\*\*/g);
-        const content = segs.map((s, i) => (i % 2 === 1 ? <strong key={i} className="font-semibold text-ink"><Linked text={s} /></strong> : <Linked key={i} text={s} />));
-        return (
-          <span key={li}>
-            {bullet ? <span className="flex gap-1.5"><span aria-hidden className="text-gold">•</span><span>{content}</span></span> : content}
-            {!bullet && li < lines.length - 1 && "\n"}
-          </span>
-        );
-      })}
-    </>
-  );
-}
-
-/**
- * The widget can never take the page down with it: if it throws, it disappears and the
- * page keeps working (AUD-02 — a widget render error used to replace the whole page with
- * "Something went wrong").
- */
-class AssistantBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  componentDidCatch(error: unknown) {
-    console.error("[assistant] widget error", error);
-  }
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
-}
-
-export function AssistantWidget() {
-  return (
-    <AssistantBoundary>
-      <Suspense fallback={null}>
-        <AssistantWidgetInner />
-      </Suspense>
-    </AssistantBoundary>
-  );
-}
-
-/**
- * On phones the on-screen keyboard covers the bottom of the layout viewport, where this
- * fixed panel sits. Track the visual viewport and fit the panel into the part of the screen
- * that is still visible, so the message box stays above the keyboard.
- */
-function useKeyboardInset(active: boolean): CSSProperties | undefined {
-  const [style, setStyle] = useState<CSSProperties | undefined>();
-  useEffect(() => {
-    const vv = typeof window !== "undefined" ? window.visualViewport : null;
-    if (!active || !vv) return;
-    const update = () => {
-      const covered = window.innerHeight - vv.height - vv.offsetTop;
-      // Only phones/tablets with a keyboard up; desktop zoom etc. leaves the layout alone.
-      setStyle(covered > 120 && window.innerWidth < 1024 ? { top: vv.offsetTop + 8, bottom: covered + 8, height: "auto" } : undefined);
-    };
-    update();
-    vv.addEventListener("resize", update);
-    vv.addEventListener("scroll", update);
-    return () => {
-      vv.removeEventListener("resize", update);
-      vv.removeEventListener("scroll", update);
-    };
-  }, [active]);
-  return active ? style : undefined;
-}
-
-function AssistantWidgetInner() {
+/** The AI help without a team behind it. Shown while the live chat is switched off (admin, Live chat, Settings). */
+export function AssistantPanel({ onClose }: { onClose: () => void }) {
   const pathname = usePathname() ?? "/";
-  const [open, setOpen] = useState(false);
   const [boot, setBoot] = useState<Boot | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -117,15 +24,13 @@ function AssistantWidgetInner() {
   const abortRef = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const keyboardStyle = useKeyboardInset(open);
 
   useEffect(() => {
-    if (!open || boot) return;
     fetch("/api/assistant", { cache: "no-store" })
       .then((r) => r.json())
       .then(setBoot)
       .catch(() => setBoot({ enabled: false, signedIn: false, suggestions: [] }));
-  }, [open, boot]);
+  }, []);
 
   // Block body on purpose: scrollIntoView() now returns a Promise in Chrome, and an arrow
   // that returns it hands React a non-function "cleanup" that crashes the page (AUD-02).
@@ -133,12 +38,7 @@ function AssistantWidgetInner() {
     endRef.current?.scrollIntoView({ block: "end" });
   }, [msgs, busy, handoff]);
   useEffect(() => {
-    if (open) inputRef.current?.focus();
-  }, [open]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    inputRef.current?.focus();
   }, []);
 
   const send = useCallback(
@@ -191,33 +91,10 @@ function AssistantWidgetInner() {
     [busy, msgs, pathname],
   );
 
-  if (HIDDEN_ON.some((r) => r.test(pathname))) return null;
-
   const lastUser = [...msgs].reverse().find((m) => m.role === "user");
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-controls="vt-assistant"
-        className="fixed right-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 flex h-12 min-w-12 items-center justify-center gap-2 rounded-full bg-ink px-3 text-sm sm:right-4 sm:px-4 font-medium text-paper shadow-lg ring-1 ring-gold/60 transition hover:bg-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold lg:bottom-6"
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element -- tiny static icon, no optimisation needed */}
-        <img src={MESSAGE_ICON} alt="" aria-hidden width={24} height={24} className="h-6 w-6 rounded-full object-cover ring-1 ring-gold/60" />
-        {/* Icon-only on phones so it doesn't sit on top of page content; the label stays for screen readers. */}
-        <span className="sr-only sm:not-sr-only">{open ? "Close" : "Ask Vintology"}</span>
-      </button>
-
-      {open && (
-        <section
-          id="vt-assistant"
-          role="dialog"
-          aria-label="Vintology Assistant"
-          style={keyboardStyle}
-          className="fixed inset-x-2 bottom-[calc(8.5rem+env(safe-area-inset-bottom))] top-20 z-40 flex flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-2xl sm:inset-x-auto sm:right-4 sm:w-[24rem] lg:bottom-20 lg:top-auto lg:h-[36rem]"
-        >
           <header className="flex items-center justify-between gap-3 border-b border-line bg-ink px-4 py-3 text-paper">
             <div>
               <p className="font-display text-base leading-tight">Vintology Assistant</p>
@@ -229,7 +106,7 @@ function AssistantWidgetInner() {
                   New chat
                 </button>
               )}
-              <button type="button" onClick={() => setOpen(false)} aria-label="Close assistant" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/10">
+              <button type="button" onClick={onClose} aria-label="Close assistant" className="grid h-11 w-11 place-items-center rounded-full hover:bg-white/10">
                 ✕
               </button>
             </div>
@@ -321,8 +198,6 @@ function AssistantWidgetInner() {
               </div>
             </form>
           )}
-        </section>
-      )}
     </>
   );
 }

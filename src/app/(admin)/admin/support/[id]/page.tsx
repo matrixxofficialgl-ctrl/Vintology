@@ -10,7 +10,7 @@ import { ActionButton } from "@/components/ui/action-button";
 import { Thread } from "@/components/support/thread";
 import { Badge, buttonClass, Card, PageHeader } from "@/components/ui/primitives";
 import { can } from "@/server/auth/actor";
-import { EMAIL_SOURCE, ENQUIRY_SOURCES, isEnquirySource, isOverdue, PRIORITY_LABEL, STAFF_STATUS_LABEL, STATUS_TONE, TICKET_PRIORITIES, TICKET_STATUSES, ticketCustomer } from "@/domain/support";
+import { CHAT_SOURCE, EMAIL_SOURCE, ENQUIRY_SOURCES, isEnquirySource, isOverdue, PRIORITY_LABEL, STAFF_STATUS_LABEL, STATUS_TONE, staffTicketPath, TICKET_PRIORITIES, TICKET_STATUSES, ticketCustomer } from "@/domain/support";
 import { ORDER_STATUS_LABEL, type OrderStatus } from "@/domain/order-state";
 import { formatDate } from "@/lib/utils";
 
@@ -22,7 +22,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
       {async (actor) => {
         const { id } = await params;
         const [t, agents] = await Promise.all([orNotFound(getStaffTicket(actor, id)), supportAgents(actor)]);
-        if (t.source === EMAIL_SOURCE) redirect(`/admin/email/${t.id}`);
+        if (t.source === EMAIL_SOURCE || t.source === CHAT_SOURCE) redirect(staffTicketPath(t));
         const customer = ticketCustomer(t);
         const site = isEnquirySource(t.source) ? ENQUIRY_SOURCES[t.source] : null; // from one of our other websites
         const assignable = agents.filter((a) => a.id !== t.userId);

@@ -1640,7 +1640,7 @@ model SupportTicket {
   userId          String? // null for enquiries from our other websites (see source)
   // Enquiries from another Vintology website (src/server/services/enquiries.ts).
   // The sender has no account here, so their contact details live on the ticket.
-  source          String? // key in ENQUIRY_SOURCES, or EMAIL for the support mailbox (src/domain/support.ts); null = a Vintology customer
+  source          String? // key in ENQUIRY_SOURCES, EMAIL for the support mailbox or CHAT for the live chat (src/domain/support.ts); null = a Vintology customer
   externalRef     String? // that website's own reference
   contactName     String?
   contactEmail    String?
@@ -1664,6 +1664,7 @@ model SupportTicket {
   messages        SupportMessage[]
   notes           SupportNote[]
   emailCase       EmailCase?
+  liveChat        LiveChat?
 
   @@unique([source, externalRef])
   @@index([status, updatedAt])
@@ -1782,6 +1783,9 @@ model ConnectorKey {
   tokenHash   String    @unique
   hint        String // last 4 characters, to tell keys apart
   scopes      String[]
+  // ADMIN: acts as the administrator who created it. MUSE_SUPPORT_ADMIN: the separate
+  // support identity (src/server/services/muse-support.ts), never an administrator.
+  kind        String    @default("ADMIN")
   createdById String
   createdAt   DateTime  @default(now())
   expiresAt   DateTime
@@ -1794,20 +1798,137 @@ model ConnectorKey {
 }
 
 model SupportMessage {
-  id          String        @id @default(cuid())
+  id          String             @id @default(cuid())
   ticketId    String
   authorId    String? // null: written by someone without an account (ticket.contactName)
   body        String
-  isStaff     Boolean       @default(false)
+  isStaff     Boolean            @default(false)
   // Automated first response / AI first answer — rendered with an
   // "Automated" label so it is never mistaken for a human staff reply.
-  isAutomated Boolean       @default(false)
-  createdAt   DateTime      @default(now())
-  ticket      SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  author      User?         @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  isAutomated Boolean            @default(false)
+  kind        String? // live chat only. EVENT = a line like "Sam joined the chat"; null = a message
+  clientId    String? // live chat only: chosen by the browser, so a repeated send is stored once
+  createdAt   DateTime           @default(now())
+  ticket      SupportTicket      @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author      User?              @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  attachment  SupportAttachment?
 
+  @@unique([ticketId, clientId])
   @@index([ticketId, createdAt])
   @@map("support_messages")
+}
+
+// ---------------------------------------------------------------- live chat
+// A chat is a support ticket with source CHAT (src/server/services/live-chat.ts); its
+// messages and staff notes are the ticket's. These tables hold what only a chat has.
+model LiveChat {
+  ticketId            String          @id
+  reference           String          @unique // shown to the customer, e.g. VC-7K3M9Q
+  mode                String          @default("AI") // AI | WAITING (for a person) | HUMAN
+  guestTokenHash      String?         @unique // sha256 of the guest's cookie; null = belongs to ticket.userId
+  guestExpiresAt      DateTime?
+  language            String?
+  topic               String          @default("OTHER") // CHAT_TOPICS (src/domain/live-chat.ts)
+  tags                String[]
+  aiOffersHuman       Boolean         @default(false) // the last answer wasn't good enough: show "talk to a person"
+  aiFailures          Int             @default(0) // in a row
+  aiMessageId         String? // customer message the AI is answering or answered last: each is answered once
+  aiSummary           String?
+  handoverReason      String?
+  requestedHumanAt    DateTime? // start of the current wait for a person
+  takenAt             DateTime?
+  escalatedAt         DateTime?
+  escalatedReason     String?
+  customerDeliveredAt DateTime?
+  customerReadAt      DateTime?
+  agentReadAt         DateTime?
+  lastCustomerAt      DateTime        @default(now())
+  lastReplyAt         DateTime?
+  remindedAt          DateTime?
+  resolvedBy          String? // AI | HUMAN. Only set when the customer or an agent said it is solved
+  reopenedAt          DateTime?
+  rating              Int?
+  ticket              SupportTicket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  events              LiveChatEvent[]
+  drafts              LiveChatDraft[]
+
+  @@index([mode, requestedHumanAt])
+  @@index([lastCustomerAt])
+  @@map("live_chats")
+}
+
+// Assignments, handovers, escalations and response times. Never shown to customers.
+model LiveChatEvent {
+  id        String   @id @default(cuid())
+  ticketId  String
+  type      String // CHAT_EVENTS (src/domain/live-chat.ts)
+  actorId   String?
+  targetId  String? // the agent a chat was given to
+  detail    String?
+  createdAt DateTime @default(now())
+  chat      LiveChat @relation(fields: [ticketId], references: [ticketId], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@index([type, createdAt])
+  @@map("live_chat_events")
+}
+
+// Replies prepared by Muse. The text can't change after it was approved: an edit is a new draft.
+model LiveChatDraft {
+  id           String    @id @default(cuid())
+  ticketId     String
+  createdById  String
+  body         String
+  problems     String[]
+  status       String    @default("PENDING") // PENDING | APPROVED | SENT | REJECTED | REPLACED
+  answersAt    DateTime // time of the newest customer message it was written for
+  reviewedById String?
+  reviewedAt   DateTime?
+  sentAt       DateTime?
+  createdAt    DateTime  @default(now())
+  chat         LiveChat  @relation(fields: [ticketId], references: [ticketId], onDelete: Cascade)
+
+  @@index([ticketId, status])
+  @@map("live_chat_drafts")
+}
+
+// Files sent in a chat. Stored under private/ in R2 and only served by /api/chat/files/[id].
+model SupportAttachment {
+  id        String         @id @default(cuid())
+  messageId String         @unique
+  name      String
+  mime      String
+  size      Int
+  key       String
+  createdAt DateTime       @default(now())
+  message   SupportMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@map("support_attachments")
+}
+
+// Which agents are at their desk. Online = available and seen in the last two minutes.
+model SupportPresence {
+  userId    String   @id
+  available Boolean  @default(false)
+  seenAt    DateTime @default(now())
+
+  @@map("support_presence")
+}
+
+// Suggested changes to what the AI may tell customers. Only a Super Admin can accept one.
+model KnowledgeProposal {
+  id           String    @id @default(cuid())
+  proposedById String
+  title        String
+  body         String
+  reason       String
+  status       String    @default("PENDING") // PENDING | ACCEPTED | REJECTED
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([status, createdAt])
+  @@map("knowledge_proposals")
 }
 
 // ---------------------------------------------------------------------

@@ -60,4 +60,15 @@ export class S3Storage implements Storage {
   async presign(key: string, expiresIn = 3600): Promise<string> {
     return getSignedUrl(s3, new GetObjectCommand({ Bucket: privateBucket(), Key: key }), { expiresIn });
   }
+
+  async read(key: string) {
+    if (!key.startsWith("private/") || key.includes("..")) return null;
+    try {
+      const file = await s3.send(new GetObjectCommand({ Bucket: privateBucket(), Key: key }));
+      return (await file.Body?.transformToByteArray()) ?? null;
+    } catch (e) {
+      if (e instanceof Error && e.name === "NoSuchKey") return null;
+      throw e;
+    }
+  }
 }

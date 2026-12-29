@@ -4,7 +4,7 @@ import { Gate } from "@/components/layout/gate";
 import { ticketQueue, ticketStats } from "@/server/services/support";
 import { Pager } from "@/components/ui/pager";
 import { Badge, ButtonLink, EmptyState, Input, PageHeader, Select, StatCard, buttonClass } from "@/components/ui/primitives";
-import { EMAIL_SOURCE, ENQUIRY_SOURCES, isEnquirySource, isOverdue, PRIORITY_LABEL, STAFF_STATUS_LABEL, STATUS_TONE, TICKET_CATEGORIES, TICKET_PRIORITIES, TICKET_STATUSES, ticketCustomer, type TicketPriority } from "@/domain/support";
+import { CHAT_SOURCE, EMAIL_SOURCE, ENQUIRY_SOURCES, isEnquirySource, isOverdue, PRIORITY_LABEL, STAFF_STATUS_LABEL, STATUS_TONE, staffTicketPath, TICKET_CATEGORIES, TICKET_PRIORITIES, TICKET_STATUSES, ticketCustomer, type TicketPriority } from "@/domain/support";
 import { timeAgo } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Support desk", robots: { index: false } };
@@ -48,6 +48,7 @@ export default function Page({ searchParams }: { searchParams: Promise<Params> }
                 <option value="">All websites</option>
                 <option value="VINTOLOGY">Vintology</option>
                 <option value={EMAIL_SOURCE}>Vintology emails</option>
+                <option value={CHAT_SOURCE}>Live chats</option>
                 {Object.entries(ENQUIRY_SOURCES).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
               </Select>
               <Select name="assignee" defaultValue={f.assignee ?? ""} aria-label="Assigned to">
@@ -64,7 +65,7 @@ export default function Page({ searchParams }: { searchParams: Promise<Params> }
               <ul className="card divide-y divide-line overflow-hidden">
                 {queue.rows.map((t) => (
                   <li key={t.id}>
-                    <Link href={`/admin/${t.source === EMAIL_SOURCE ? "email" : "support"}/${t.id}`} className="grid grid-cols-1 gap-2 px-4 py-4 transition hover:bg-paper-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-5">
+                    <Link href={staffTicketPath(t)} className="grid grid-cols-1 gap-2 px-4 py-4 transition hover:bg-paper-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-5">
                       <span className="min-w-0">
                         <span className="block break-words font-medium">{t.subject}</span>
                         <span className="block break-words text-[13px] text-ink-3">
@@ -75,6 +76,7 @@ export default function Page({ searchParams }: { searchParams: Promise<Params> }
                       <span className="flex flex-wrap items-center gap-2 sm:justify-end">
                         {(t.priority === "URGENT" || t.priority === "HIGH") && <Badge tone={t.priority === "URGENT" ? "danger" : "gold"}>{PRIORITY_LABEL[t.priority as TicketPriority]}</Badge>}
                         {t.source === EMAIL_SOURCE && <Badge>Email</Badge>}
+                        {t.source === CHAT_SOURCE && <Badge>Live chat</Badge>}
                         {isOverdue(t) && <Badge tone="danger">Overdue</Badge>}
                         <Badge tone={STATUS_TONE[t.status]}>{STAFF_STATUS_LABEL[t.status]}</Badge>
                         <span className="text-[13px] text-ink-3">{t.waitingSince ? `waiting ${timeAgo(t.waitingSince).replace(" ago", "")}` : `updated ${timeAgo(t.updatedAt)}`}</span>

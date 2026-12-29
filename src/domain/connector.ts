@@ -27,3 +27,25 @@ export const CONNECTOR_SCOPE_KEYS = Object.keys(CONNECTOR_SCOPES) as ConnectorSc
 export const isConnectorScope = (v: unknown): v is ConnectorScope => typeof v === "string" && Object.hasOwn(CONNECTOR_SCOPES, v);
 
 export const CONNECTOR_KEY_DAYS = [30, 90, 180, 365] as const;
+
+/** What the Muse support identity may do: live chats only. Nothing here reaches accounts, money, sellers, documents or settings. */
+export const MUSE_SCOPES = {
+  "support.conversations.read": "List chats: topic, priority, status and who has them",
+  "support.messages.read": "Read chats. Contact details are hidden",
+  "support.messages.draft": "Prepare a reply for a person to approve",
+  "support.messages.send.approved": "Send a reply a person approved, word for word",
+  "support.conversations.assign": "Give a chat nobody has to an agent",
+  "support.conversations.reassign": "Move a chat to another agent",
+  "support.conversations.escalate": "Call in a supervisor",
+  "support.conversations.tag": "Set topic and tags, and raise the priority",
+  "support.analytics.read": "Read the numbers of the chat",
+  "support.reports.generate": "Make a report about open and unanswered chats",
+  "support.agent_status.read": "See which agents are online",
+  "support.knowledge.read": "Read what the AI may tell customers",
+  "support.knowledge.propose_update": "Suggest a change to it. Only a Super Admin can accept one",
+} as const;
+export type MuseScope = keyof typeof MUSE_SCOPES;
+export const MUSE_SCOPE_KEYS = Object.keys(MUSE_SCOPES) as MuseScope[];
+export const isMuseScope = (v: unknown): v is MuseScope => typeof v === "string" && Object.hasOwn(MUSE_SCOPES, v);
+export const MUSE_KEY_DAYS = [7, 30, 90] as const;
+export const MUSE_KIND = "MUSE_SUPPORT_ADMIN";

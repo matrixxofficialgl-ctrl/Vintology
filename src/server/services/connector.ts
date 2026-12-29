@@ -5,18 +5,20 @@ import { loadActor, requirePermission, type Actor } from "@/server/auth/actor";
 import { newToken, sha256 } from "@/server/auth/crypto";
 import { AppError, invalid, notFound } from "@/server/errors";
 import { rateLimit } from "@/server/rate-limit";
-import { CONNECTOR_KEY_DAYS, CONNECTOR_SCOPES, isConnectorScope, type ConnectorScope } from "@/domain/connector";
+import { CONNECTOR_KEY_DAYS, CONNECTOR_SCOPES, isConnectorScope, isMuseScope, MUSE_KIND, type ConnectorScope } from "@/domain/connector";
 import { isOverdue, TICKET_PRIORITIES, TICKET_STATUSES, TICKET_TOPICS, ticketCustomer } from "@/domain/support";
 import { ORDER_STATUS_LABEL, type OrderStatus } from "@/domain/order-state";
 import { adminDashboard, handleReport, listReports, listVendors, moderateListing, moderationQueue, setVendorStatus } from "./admin";
 import { moderateReview } from "./engagement";
 import { addTicketNote, getStaffTicket, replyAsStaff, ticketQueue, ticketStats, updateTicket } from "./support";
+import { chatSettings } from "./live-chat";
 import { audit } from "./audit";
 
 /**
  * Admin connector: lets an outside agent (Muse, or any MCP client) work with a
  * small set of admin tools. src/server/mcp.ts speaks the protocol; this file
  * owns the keys, the access rules and the tools themselves.
+ * Keys of kind MUSE_SUPPORT_ADMIN are a separate identity with its own tools (./muse-support.ts).
  */
 
 const KEY_PREFIX = "vtk_";
@@ -27,6 +29,7 @@ const MAX_ACTIVE_KEYS = 10;
 export async function listConnectorKeys(actor: Actor) {
   requirePermission(actor, "settings.manage");
   return db.connectorKey.findMany({
+    where: { kind: "ADMIN" },
     orderBy: { createdAt: "desc" },
     take: 50,
     select: { id: true, name: true, hint: true, scopes: true, createdAt: true, expiresAt: true, lastUsedAt: true, revokedAt: true, createdBy: { select: { name: true } } },
@@ -42,7 +45,7 @@ export async function createConnectorKey(actor: Actor, input: { name: string; sc
   if (!scopes.length || !scopes.every(isConnectorScope)) throw invalid("Choose at least one thing this key may do.", { scopes: ["Choose at least one."] });
   for (const s of scopes as ConnectorScope[]) requirePermission(actor, CONNECTOR_SCOPES[s].permission); // can't hand out more than you have
   if (!(CONNECTOR_KEY_DAYS as readonly number[]).includes(input.days)) throw invalid("Choose how long the key lasts.", { days: ["Choose a length."] });
-  if ((await db.connectorKey.count({ where: { revokedAt: null, expiresAt: { gt: new Date() } } })) >= MAX_ACTIVE_KEYS) throw invalid(`There are already ${MAX_ACTIVE_KEYS} active keys. Revoke one first.`);
+  if ((await db.connectorKey.count({ where: { kind: "ADMIN", revokedAt: null, expiresAt: { gt: new Date() } } })) >= MAX_ACTIVE_KEYS) throw invalid(`There are already ${MAX_ACTIVE_KEYS} active keys. Revoke one first.`);
 
   const token = KEY_PREFIX + newToken();
   await db.$transaction(async (tx) => {
@@ -65,9 +68,18 @@ export async function revokeConnectorKey(actor: Actor, id: string) {
 
 export interface ConnectorSession {
   keyId: string;
+  kind: "ADMIN" | typeof MUSE_KIND;
+  /** The administrator who made the key, or Muse's own service account, which has no permissions. */
   actor: Actor;
-  scopes: Set<ConnectorScope>;
+  scopes: Set<string>;
 }
+
+/** Muse's service account. The address can't receive mail and the account has no password, so nobody can sign in as it. */
+export const MUSE_EMAIL = "muse-support@service.invalid";
+
+/** At most one write a minute, however busy the key is. */
+const touch = (id: string) =>
+  db.connectorKey.updateMany({ where: { id, OR: [{ lastUsedAt: null }, { lastUsedAt: { lt: new Date(Date.now() - 60_000) } }] }, data: { lastUsedAt: new Date() } });
 
 /**
  * Resolve an Authorization header. The creator's account and permissions are
@@ -83,34 +95,43 @@ export async function authenticateConnector(authorization: string | null, ip: st
     throw new AppError("UNAUTHENTICATED", "This key is missing, wrong, expired or revoked.", 401);
   }
   await rateLimit("connector", live.id);
-  // at most one write a minute, however busy the key is
-  await db.connectorKey.updateMany({
-    where: { id: live.id, OR: [{ lastUsedAt: null }, { lastUsedAt: { lt: new Date(Date.now() - 60_000) } }] },
-    data: { lastUsedAt: new Date() },
-  });
+  const muse = live.kind === MUSE_KIND;
+  if (muse) {
+    // Only as long as the owner allows it: checked on every call, so suspending works at once.
+    const service = await db.user.findUnique({ where: { email: MUSE_EMAIL }, select: { id: true } });
+    const identity = service && actor.permissions.has("role.manage") ? await loadActor(service.id) : null;
+    if (!identity || (await chatSettings()).museSuspended) {
+      await audit(db, { actorId: service?.id ?? null, action: "muse.refused", entityType: "connector_key", entityId: live.id, after: { reason: "suspended" } });
+      throw new AppError("FORBIDDEN", "The Muse support identity is suspended.", 403);
+    }
+    await touch(live.id);
+    return { keyId: live.id, kind: MUSE_KIND, actor: { ...identity, permissions: new Set(), roles: [], vendorIds: [], isStaff: false }, scopes: new Set(live.scopes.filter(isMuseScope)) };
+  }
+  if (live.kind !== "ADMIN") throw new AppError("UNAUTHENTICATED", "This key is missing, wrong, expired or revoked.", 401);
+  await touch(live.id);
   const scopes = new Set(live.scopes.filter(isConnectorScope).filter((s) => actor.permissions.has(CONNECTOR_SCOPES[s].permission)));
-  return { keyId: live.id, actor, scopes };
+  return { keyId: live.id, kind: "ADMIN", actor, scopes };
 }
 
 // ------------------------------------------------------------------ tools
 
-interface Tool {
+export interface Tool {
   name: string;
   title: string;
   description: string;
-  scope: ConnectorScope;
+  scope: string;
   annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean };
   input: z.ZodType;
   run: (actor: Actor, input: unknown) => Promise<Record<string, unknown>>;
 }
 
-const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+export const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
-function tool<S extends z.ZodType>(t: Omit<Tool, "input" | "run"> & { input: S; run: (actor: Actor, input: z.infer<S>) => Promise<Record<string, unknown>> }): Tool {
+export function tool<S extends z.ZodType>(t: Omit<Tool, "input" | "run"> & { input: S; run: (actor: Actor, input: z.infer<S>) => Promise<Record<string, unknown>> }): Tool {
   return { ...t, run: (actor, raw) => t.run(actor, t.input.parse(raw)) };
 }
 
-const firstName = (n: string) => n.trim().split(/\s+/)[0] || "Customer";
+export const firstName = (n: string) => n.trim().split(/\s+/)[0] || "Customer";
 const page = z.number().int().min(1).max(500).default(1).describe("Page number, starting at 1");
 const ticketId = z.string().min(1).max(40).describe("Ticket id from list_support_tickets");
 const VIA = "connector";
@@ -365,22 +386,22 @@ const TOOLS: Tool[] = [
 ];
 
 /** Tools this key can use right now, in a fixed order. */
-export function connectorTools(s: ConnectorSession) {
-  return TOOLS.filter((t) => s.scopes.has(t.scope)).map(({ name, title, description, annotations, input }) => ({ name, title, description, inputSchema: z.toJSONSchema(input, { io: "input" }), annotations }));
-}
+export const describeTools = (tools: Tool[], s: ConnectorSession) =>
+  tools.filter((t) => s.scopes.has(t.scope)).map(({ name, title, description, annotations, input }) => ({ name, title, description, inputSchema: z.toJSONSchema(input, { io: "input" }), annotations }));
+export const connectorTools = (s: ConnectorSession) => describeTools(TOOLS, s);
 
 export type ToolOutcome = { ok: true; data: Record<string, unknown> } | { ok: false; error: string };
 
 /** The one record a call was about, so the audit log shows what an agent touched. */
 function callTarget(args: unknown) {
   const a = (args ?? {}) as Record<string, unknown>;
-  const target = [a.listingId, a.storeId, a.reportId, a.reviewId, a.ticketId].find((v) => typeof v === "string");
+  const target = [a.listingId, a.storeId, a.reportId, a.reviewId, a.ticketId, a.conversationId, a.draftId].find((v) => typeof v === "string");
   return target ? { target: String(target).slice(0, 40) } : {};
 }
 
 /** Runs a tool; null when the key has no such tool. Every call is audited. */
-export async function callConnectorTool(s: ConnectorSession, name: string, args: unknown): Promise<ToolOutcome | null> {
-  const t = TOOLS.find((x) => x.name === name && s.scopes.has(x.scope));
+export async function runTool(tools: Tool[], action: string, s: ConnectorSession, name: string, args: unknown): Promise<ToolOutcome | null> {
+  const t = tools.find((x) => x.name === name && s.scopes.has(x.scope));
   if (!t) return null;
   let out: ToolOutcome;
   try {
@@ -393,6 +414,7 @@ export async function callConnectorTool(s: ConnectorSession, name: string, args:
       out = { ok: false, error: "Something went wrong in Vintology. Check the current state before trying again." };
     }
   }
-  await audit(db, { actorId: s.actor.userId, action: "connector.call", entityType: "connector_key", entityId: s.keyId, after: { tool: name, ok: out.ok, ...callTarget(args) } });
+  await audit(db, { actorId: s.actor.userId, action, entityType: "connector_key", entityId: s.keyId, after: { tool: name, ok: out.ok, ...callTarget(args) } });
   return out;
 }
+export const callConnectorTool = (s: ConnectorSession, name: string, args: unknown) => runTool(TOOLS, "connector.call", s, name, args);

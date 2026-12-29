@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { getCategoryBySlug } from "@/server/services/catalog";
+import { categoryStores } from "@/server/services/promotions";
+import { StoreGrid } from "@/components/listing/store-card";
 import { BrowseResults, type RawParams } from "@/components/listing/browse";
 import { JsonLd } from "@/components/seo/json-ld";
 import { breadcrumbJsonLd, categoryMetadata } from "@/domain/seo";
@@ -33,6 +35,7 @@ async function Content({ params, searchParams }: Props) {
   const { slug } = await params;
   const c = await getCategoryBySlug(slug);
   if (!c) notFound();
+  const featured = await categoryStores(c.id);
   const crumbs = [c.parent?.parent, c.parent].filter(Boolean) as { slug: string; name: string }[];
   return (
     <>
@@ -64,6 +67,12 @@ async function Content({ params, searchParams }: Props) {
             </Link>
           ))}
         </div>
+      )}
+      {featured.length > 0 && (
+        <section aria-label="Featured stores" className="mb-10">
+          <h2 className="mb-3 text-2xl font-semibold">Featured stores</h2>
+          <StoreGrid stores={featured} featured />
+        </section>
       )}
       <BrowseResults raw={await searchParams} preset={{ category: c.slug }} basePath={`/category/${c.slug}`} hide={["category"]} />
     </>

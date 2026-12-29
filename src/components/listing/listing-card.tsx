@@ -12,6 +12,14 @@ export function listingHref(l: { kind: string; slug: string }) {
   return l.kind === "SERVICE" ? `/service/${l.slug}` : `/product/${l.slug}`;
 }
 
+/** The mark is cleared by the scheduled job; this covers the minute before it runs. */
+export const isFeatured = (until: Date | string | null) => until !== null && new Date(until).getTime() > Date.now();
+
+/** Says that a seller paid for the position. */
+export function FeaturedMark() {
+  return <span title="Paid placement by the seller" className="rounded-full bg-ink/85 px-2 py-0.5 text-[11px] font-semibold text-gold-2">Featured</span>;
+}
+
 export function ListingCard({ listing, priority = false, className }: { listing: PublicListingCard; priority?: boolean; className?: string }) {
   const img = listing.images[0];
   const price = listing.salePrice ?? listing.price;
@@ -24,7 +32,7 @@ export function ListingCard({ listing, priority = false, className }: { listing:
           <div className="flex h-full items-center justify-center font-display text-3xl text-ink-4">V</div>
         )}
         <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1.5">
-          {listing.isSponsored && <span className="rounded-full bg-ink/85 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-gold-2">Sponsored</span>}
+          {isFeatured(listing.featuredUntil) && <FeaturedMark />}
           {listing.condition !== "NEW" && listing.kind !== "SERVICE" && (
             <span className="rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-medium text-ink-2 backdrop-blur">{CONDITION_LABEL[listing.condition]}</span>
           )}

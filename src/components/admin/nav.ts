@@ -17,6 +17,7 @@ export const ADMIN_NAV: AdminSection[] = [
       { href: "/admin/categories", label: "Categories", permission: "category.manage" },
       { href: "/admin/brands", label: "Brands", permission: "category.manage" },
       { href: "/admin/offers", label: "Bargains", permission: "admin.dashboard", find: "offers negotiations" },
+      { href: "/admin/promotions", label: "Promotions", permission: "marketing.manage", find: "featured paid placement ads plans packages campaigns" },
     ],
   },
   {

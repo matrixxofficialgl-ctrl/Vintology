@@ -5,12 +5,13 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { BadgeCheck, Handshake, MessageCircle, ShieldCheck } from "lucide-react";
 import { getHomeData, getRecentlyViewed } from "@/server/services/catalog";
+import { homePlacements } from "@/server/services/promotions";
 import { getActor } from "@/server/auth/session";
 import { ListingRail } from "@/components/listing/listing-card";
 import { CategoryIcon } from "@/components/listing/category-icon";
 import { ButtonLink, GridSkeleton, SectionTitle, Skeleton, Stars } from "@/components/ui/primitives";
-import { VerifiedBadge } from "@/components/ui/status";
-import { TrustBadge } from "@/components/brand/trust-badge";
+import { StoreGrid } from "@/components/listing/store-card";
+import { SearchBar } from "@/components/layout/search-bar";
 import { SisterBrands } from "@/components/brand/sister-brands";
 import { HeroOffer } from "@/components/brand/hero-offer";
 import { HeroVideo } from "@/components/brand/hero-video";
@@ -38,8 +39,8 @@ export default function HomePage() {
 function Hero() {
   return (
     // Fills the first screen under the sticky header (desktop header ≈ 9rem; phones also lose the
-    // compact search row and the bottom nav), with the video loop behind the copy. There is no search
-    // box here: the header's stays in view at every width.
+    // compact search row and the bottom nav), with the video loop behind the copy. Phones have the
+    // header's search row directly above, so the hero's own box starts at sm.
     <section className="relative flex min-h-[calc(100svh-12rem)] items-center overflow-hidden bg-ink text-paper md:min-h-[calc(100svh-8rem)] lg:min-h-[calc(100svh-9rem)]">
       <HeroVideo />
       <div className="container-vt relative grid w-full grid-cols-1 gap-10 py-8 min-[375px]:py-12 sm:py-16 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-center lg:gap-16">
@@ -48,7 +49,8 @@ function Hero() {
           <p className="mt-5 max-w-xl text-[17px] leading-7 text-paper/80">
             New and pre-loved fashion, watches, electronics and collectibles from sellers across Pakistan. Like something? Make an offer and agree the price with the seller.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
+          <SearchBar className="mt-8 hidden max-w-2xl sm:flex" />
+          <div className="mt-8 flex flex-wrap gap-3 sm:mt-5">
             <ButtonLink href="/search" variant="gold" size="lg">Shop the marketplace</ButtonLink>
             <ButtonLink href="/sell" size="lg" className="border border-paper/60 bg-transparent hover:bg-paper hover:text-ink">Sell an item</ButtonLink>
           </div>
@@ -94,31 +96,96 @@ function TrustStrip() {
   );
 }
 
+function SellCta() {
+  return (
+    <section className="grid grid-cols-1 gap-5 overflow-hidden rounded-3xl border border-gold/30 bg-gold-wash p-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-10">
+      <div>
+        <h2 className="text-3xl font-semibold sm:text-4xl">Have something to sell?</h2>
+        <p className="mt-2 max-w-xl text-ink-3">Registration and standard listings are free. Choose a fixed price or let buyers make offers, and keep control of your minimum.</p>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <ButtonLink href="/sell/new" size="lg">Sell something</ButtonLink>
+        <ButtonLink href="/register?intent=vendor" variant="outline" size="lg">Open a store</ButtonLink>
+      </div>
+    </section>
+  );
+}
+
+function HowItWorks() {
+  const steps = {
+    Buying: ["Search or browse, and message the seller if you have a question.", "Buy at the listed price, or make an offer where the seller accepts them.", "Choose delivery at checkout, or collect where the seller offers it.", "Confirm it arrived. If something is wrong, open a return or dispute from your order."],
+    Selling: ["Register for free and set up your seller profile. We review stores and service providers before they go live.", "Add photos, an honest description and a price. New listings may be checked before they appear.", "Answer questions and accept, decline or counter offers.", "Arrange delivery with the buyer. Your earnings are released when the order completes."],
+  };
+  return (
+    <section>
+      <SectionTitle title="How Vintology works" />
+      <div className="grid gap-8 md:grid-cols-2 md:gap-12">
+        {Object.entries(steps).map(([who, list]) => (
+          <div key={who}>
+            <h3 className="border-b border-gold/40 pb-2 text-xl font-semibold">{who}</h3>
+            <ol className="mt-4 space-y-4">
+              {list.map((text, i) => (
+                <li key={text} className="flex gap-4 text-[15px] leading-6 text-ink-2">
+                  <span className="w-5 shrink-0 font-display text-2xl font-semibold leading-6 text-gold-ink" aria-hidden>{i + 1}</span>
+                  {text}
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Help() {
+  const links = [
+    { href: "/buyer-protection", t: "Buyer protection", d: "What is covered when an order goes wrong" },
+    { href: "/trust", t: "Trust and badges", d: "How sellers earn their trust level" },
+    { href: "/returns-policy", t: "Returns", d: "When and how you can send an item back" },
+    { href: "/contact", t: "Contact support", d: "Send our team a message" },
+  ];
+  return (
+    <section>
+      <SectionTitle title="Safety and support" href="/help" linkLabel="Help centre" />
+      <ul className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-4">
+        {links.map((l) => (
+          <li key={l.href} className="border-t border-line">
+            <Link href={l.href} className="group block min-h-11 py-4">
+              <span className="block font-semibold group-hover:text-gold-ink">{l.t}</span>
+              <span className="block text-sm text-ink-3">{l.d}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 async function HomeSections() {
   await connection();
   await trackView("page_view");
   // Never replace the homepage with the error boundary if catalog data fails
   // (e.g. Workers subrequest limits): render hero + trust strip + sell CTA.
-  const d = await getHomeData().catch((e) => {
-    console.error("[home] catalog data failed", e instanceof Error ? e.message : e);
-    return null;
-  });
+  const [d, promoted] = await Promise.all([
+    getHomeData().catch((e) => {
+      console.error("[home] catalog data failed", e instanceof Error ? e.message : e);
+      return null;
+    }),
+    homePlacements().catch((e) => {
+      console.error("[home] placements failed", e instanceof Error ? e.message : e);
+      return { products: [], stores: [], campaigns: [] };
+    }),
+  ]);
   if (!d) {
     return (
       <>
         <TrustStrip />
         <div className="container-vt space-y-14 py-12">
           <SisterBrands />
-          <section className="grid gap-5 overflow-hidden rounded-3xl border border-gold/30 bg-gold-wash p-8 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-10">
-            <div>
-              <h2 className="text-3xl font-semibold sm:text-4xl">Have something to sell?</h2>
-              <p className="mt-2 max-w-xl text-ink-3">List it in minutes. Choose a fixed price or let buyers make offers — you stay in control of your minimum.</p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <ButtonLink href="/sell/new" size="lg">Sell something</ButtonLink>
-              <ButtonLink href="/register?intent=vendor" variant="outline" size="lg">Open a store</ButtonLink>
-            </div>
-          </section>
+          <SellCta />
+          <HowItWorks />
+          <Help />
         </div>
       </>
     );
@@ -143,17 +210,29 @@ async function HomeSections() {
 
         <SisterBrands />
 
+        {promoted.campaigns.map((c) => (
+          <section key={c.id} className="rounded-3xl bg-gold-wash p-5 sm:p-8">
+            <SectionTitle title={c.title} subtitle={c.subtitle ?? "Paid placements by our sellers"} />
+            <ListingRail items={c.items} />
+          </section>
+        ))}
+
+        <section>
+          <SectionTitle title="Featured products" subtitle={promoted.products.length > 0 ? "Paid placements by our sellers" : undefined} />
+          {promoted.products.length > 0 ? (
+            <ListingRail items={promoted.products} />
+          ) : (
+            <div className="flex flex-col items-start gap-4 rounded-2xl border border-dashed border-line-2 bg-white/60 p-5 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-[15px] text-ink-3">Nothing is featured right now. See what sellers have just added.</p>
+              <ButtonLink href="/search?sort=newest" variant="outline">Browse new listings</ButtonLink>
+            </div>
+          )}
+        </section>
+
         {d.flashDeals.length > 0 && (
           <section className="rounded-3xl bg-gradient-to-br from-gold-wash to-paper p-5 sm:p-8">
-            <SectionTitle title="Flash deals" subtitle="Limited-time price drops from our sellers" href="/deals" />
+            <SectionTitle title="Best bargains" subtitle="Items our sellers have marked down" href="/deals" />
             <ListingRail items={d.flashDeals} />
-          </section>
-        )}
-
-        {d.sponsored.length > 0 && (
-          <section>
-            <SectionTitle title="Sponsored picks" />
-            <ListingRail items={d.sponsored} />
           </section>
         )}
 
@@ -184,27 +263,17 @@ async function HomeSections() {
           <ListingRail items={d.recent} />
         </section>
 
-        {d.featuredStores.length > 0 && (
+        {(promoted.stores.length > 0 || d.popularStores.length > 0) && (
           <section>
-            <SectionTitle title="Featured stores" href="/stores" />
-            <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-              {d.featuredStores.map((s) => (
-                <Link key={s.id} href={`/store/${s.slug}`} className="card group p-5 transition hover:shadow-[var(--shadow-lift)]">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ink font-display text-xl font-semibold text-gold-2">{s.name[0]}</span>
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold group-hover:text-gold-ink">{s.name}</p>
-                      <span className="flex flex-wrap items-center gap-1.5"><VerifiedBadge status={s.vendor.verificationStatus} /><TrustBadge level={s.vendor.trustLevel} badges={s.vendor.trustBadges} size="xs" omit={["VERIFIED"]} /></span>
-                    </div>
-                  </div>
-                  <p className="mt-3 line-clamp-2 text-[13px] text-ink-3">{s.tagline ?? s.description}</p>
-                  <div className="mt-3 flex items-center justify-between text-[12px] text-ink-4">
-                    {s.vendor.ratingCount > 0 ? <Stars value={s.vendor.ratingAvg} count={s.vendor.ratingCount} size={12} /> : <span>New store</span>}
-                    <span>{s.followersCount} followers</span>
-                  </div>
-                </Link>
-              ))}
-            </div>
+            <SectionTitle title={promoted.stores.length > 0 ? "Featured stores" : "Popular stores"} subtitle={promoted.stores.length > 0 ? "Paid placements by our sellers" : undefined} href="/stores" />
+            <StoreGrid stores={promoted.stores.length > 0 ? promoted.stores : d.popularStores} featured={promoted.stores.length > 0} />
+          </section>
+        )}
+
+        {d.classifieds.length > 0 && (
+          <section>
+            <SectionTitle title="Classifieds" subtitle="Deal directly with sellers near you" href="/classifieds" />
+            <ListingRail items={d.classifieds} />
           </section>
         )}
 
@@ -255,16 +324,9 @@ async function HomeSections() {
           </section>
         )}
 
-        <section className="grid grid-cols-1 gap-5 overflow-hidden rounded-3xl border border-gold/30 bg-gold-wash p-8 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-10">
-          <div>
-            <h2 className="text-3xl font-semibold sm:text-4xl">Have something to sell?</h2>
-            <p className="mt-2 max-w-xl text-ink-3">List it in minutes. Choose a fixed price or let buyers make offers — you stay in control of your minimum.</p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <ButtonLink href="/sell/new" size="lg">Sell something</ButtonLink>
-            <ButtonLink href="/register?intent=vendor" variant="outline" size="lg">Open a store</ButtonLink>
-          </div>
-        </section>
+        <SellCta />
+        <HowItWorks />
+        <Help />
       </div>
     </>
   );

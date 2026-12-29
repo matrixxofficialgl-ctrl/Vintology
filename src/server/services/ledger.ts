@@ -83,6 +83,9 @@ export async function computeVendorOrderCommission(
   lines: { categoryId: string; kind: string; lineMinor: number }[],
   commissionBaseMinor: number,
 ) {
+  // Off until the owner turns it on in Settings: Vintology's launch model takes no commission.
+  const charged = await tx.platformSetting.findUnique({ where: { key: "monetisation.commissions" } });
+  if (charged?.value !== true) return { amountMinor: 0, rule: null };
   const rules = await loadCommissionRules(tx);
   const pathOf = await categoryPaths(tx);
   const subtotal = lines.reduce((s, l) => s + l.lineMinor, 0);

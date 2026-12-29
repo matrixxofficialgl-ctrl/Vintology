@@ -13,12 +13,7 @@ const LABELS: Record<string, string> = {
   "checkout.guestEnabled": "Allow guest checkout (architecture flag)",
   "bargain.checkoutWindowHours": "Hours a buyer has to check out an accepted offer",
   "orders.autoCompleteDays": "Days after delivery before orders auto-complete",
-  "monetisation.commissions": "Charge commissions on sales",
-  "monetisation.subscriptions": "Vendor subscription plans",
-  "monetisation.sponsoredListings": "Sponsored listings",
-  "monetisation.featuredListings": "Featured listings",
-  "monetisation.promotedStores": "Promoted stores",
-  "monetisation.advertising": "Display advertising",
+  "monetisation.commissions": "Charge commission on new sales (update the public seller pages and terms first)",
 };
 
 export default function Page() {

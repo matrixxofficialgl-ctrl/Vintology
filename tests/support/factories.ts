@@ -14,6 +14,8 @@ export async function resetDb() {
   categoryIds = await seedCategories(db);
   await seedPlatformDefaults(db);
   await seedTagsAndLabels(db);
+  // commission is off by default; most money tests check it, so they run with it on
+  await db.platformSetting.create({ data: { key: "monetisation.commissions", value: true } });
 }
 
 export const cat = (slug: string) => categoryIds[slug];

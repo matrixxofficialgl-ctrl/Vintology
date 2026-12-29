@@ -38,7 +38,7 @@ const PRINCIPLES = [
   {
     icon: Users,
     title: "Both sides win",
-    body: "Sellers keep a fair share and buyers get a fair price. Our commission is shown on every order, so there are no surprises at payout time.",
+    body: "Sellers list for free and buyers get a fair price. We don't currently take commission on sales, and any fee is shown before it applies.",
   },
   {
     icon: Sparkles,
@@ -140,7 +140,7 @@ export default function AboutPage() {
                   conversation is an opportunity to build trust.
                 </p>
                 <p>
-                  We have built this marketplace to be <strong className="text-ink">fair by design</strong>: our commission is shown on every order, our
+                  We have built this marketplace to be <strong className="text-ink">fair by design</strong>: standard listings are free, our
                   payout records are auditable, and our bargaining engine keeps a full history so no one&apos;s offer is ever quietly overwritten. Trust is
                   not a feature we added — it is the foundation we built on.
                 </p>

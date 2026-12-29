@@ -45,7 +45,7 @@ export default function SellLanding() {
           {[
             { icon: Handshake, t: "Bargaining you control", d: "Set a private minimum, auto-accept and auto-decline rules. Buyers never see your thresholds." },
             { icon: ShieldCheck, t: "Protected payments", d: "Buyers pay Vintology; your earnings are released when the order completes." },
-            { icon: Banknote, t: "Transparent fees", d: "A simple commission on completed sales — shown on every order before you ship." },
+            { icon: Banknote, t: "Free to list", d: "Opening a store and standard listings are free, and we don't currently charge commission on sales." },
           ].map(({ icon: Icon, t, d }) => (
             <div key={t} className="flex gap-4">
               <Icon className="h-6 w-6 shrink-0 text-gold" />

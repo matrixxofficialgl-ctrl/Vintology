@@ -27,8 +27,11 @@
   "send_email": [{ "name": "EMAIL", "remote": true }],
   // Workers AI for the VINTOLOGY Assistant (server-side only; no tokens in the browser)
   "ai": { "binding": "AI", "remote": true },
-  // Every minute: retry the email outbox; expire offers; auto-complete orders.
-  "triggers": { "crons": ["* * * * *"] },
+  // Every 30 minutes: retry the email outbox; expire offers; auto-complete orders.
+  // Each run wakes the database for at least 5 minutes, so a run every minute kept it
+  // on all day and used up the free plan's monthly hours (docs/RUNBOOK.md, "Database hours").
+  // Keep minute 0: the daily reputation run happens at 03:00 UTC (src/server/jobs.ts).
+  "triggers": { "crons": ["*/30 * * * *"] },
 
   "vars": {
     "APP_URL": "https://vintology.shop",

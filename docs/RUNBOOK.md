@@ -18,7 +18,7 @@ The rule throughout: **back up first, change staging before production, and veri
 | Email | Cloudflare Email Service | **none** (nothing is ever sent) | `/dev/mailbox` |
 | AI assistant | Workers AI | none (assistant shows as unavailable) | Workers AI (remote) |
 | Cards | Safepay once its secrets are set | sandbox test card (`VT_ENV=staging`) | sandbox test card |
-| Cron | every minute | hourly | `npm run jobs` |
+| Cron | every 30 minutes | hourly | `npm run jobs` |
 | Indexing | indexable | `X-Robots-Tag: noindex`; optional password (below) | n/a |
 
 **Staging admin.** The account is `staging-admin@vintology.shop`. Its one-time password was saved to `Desktop/vintology-staging-login.txt` on the machine that set staging up. Sign in and change it.
@@ -254,3 +254,12 @@ The last drill is recorded in `docs/AUDIT.md`.
 | AI assistant misbehaving or costly | **Admin → AI assistant → turn off**. It takes effect immediately and needs no deploy. |
 | 503s across the site | Run `npx wrangler tail vintology`: "exceeded CPU" means the plan limit (§1); database errors mean checking Neon status / Hyperdrive. Roll back if it started with a release. |
 | CSP violations in logs | `npx wrangler tail vintology \| grep "\[csp\]"`. Each line names the page, the blocked resource and the directive. |
+
+## Database hours
+
+Neon's Free plan includes 100 CU-hours a month: about 400 hours at our size (0.25 CU). When they are used up, Neon refuses every connection with `53000 … exceeded the quota` until the next month starts (00:00 UTC on the 1st) or the plan is upgraded. Pages then still answer 200, but show an error where the data belongs, and nobody can sign in. `/api/health` doesn't notice, because it never uses the database.
+
+- **Happened on 29 December 2026, from about 15:05 UTC.** The scheduled job ran every minute, so the database never slept: about 6 CU-hours a day, or 16 to 17 days of use.
+- **Now:** the job runs every 30 minutes. On its own it needs about 30 CU-hours a month; visitors add to that.
+- **What waits for the job:** emails that failed or weren't sent straight away, expired offers and unpaid orders, automatic order completion, and the start and end of promotions. Verification and password emails are still sent immediately.
+- **Check the use:** `npx neonctl projects get ancient-pond-22925736 -o json` → `compute_time_seconds / 3600`. Look into it above 80.

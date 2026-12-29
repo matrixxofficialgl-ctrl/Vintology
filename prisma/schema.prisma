@@ -1640,7 +1640,7 @@ model SupportTicket {
   userId          String? // null for enquiries from our other websites (see source)
   // Enquiries from another Vintology website (src/server/services/enquiries.ts).
   // The sender has no account here, so their contact details live on the ticket.
-  source          String? // key in ENQUIRY_SOURCES (src/domain/support.ts); null = a Vintology customer
+  source          String? // key in ENQUIRY_SOURCES, or EMAIL for the support mailbox (src/domain/support.ts); null = a Vintology customer
   externalRef     String? // that website's own reference
   contactName     String?
   contactEmail    String?
@@ -1663,6 +1663,7 @@ model SupportTicket {
   order           Order?           @relation(fields: [orderId], references: [id], onDelete: SetNull)
   messages        SupportMessage[]
   notes           SupportNote[]
+  emailCase       EmailCase?
 
   @@unique([source, externalRef])
   @@index([status, updatedAt])
@@ -1685,6 +1686,92 @@ model SupportNote {
 
   @@index([ticketId, createdAt])
   @@map("support_notes")
+}
+
+// ---------------------------------------------------------------- support mailbox
+// support@vintology.shop (src/server/services/email-support.ts). A conversation is a
+// support ticket with source EMAIL; these tables hold what only an email has.
+model EmailCase {
+  ticketId         String          @id
+  mailbox          String // the address it was sent to
+  customerId       String? // account with this address, only if the sender was verified. Staff only: gives the sender nothing
+  category         String          @default("OTHER") // EMAIL_CATEGORIES (src/domain/email-support.ts)
+  aiCategory       String? // what the AI chose first
+  reviewedCategory String? // what a person confirmed; compared with aiCategory in the reports
+  sentiment        String?
+  senderType       String?
+  language         String?
+  action           String?
+  confidence       Float?
+  escalatedReason  String? // set = a person has to answer
+  isSpam           Boolean         @default(false)
+  lastAutoAt       DateTime? // last automatic reply or acknowledgement
+  ticket           SupportTicket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  emails           EmailIncoming[]
+  replies          EmailReply[]
+
+  @@index([category])
+  @@map("email_cases")
+}
+
+model EmailIncoming {
+  id            String    @id @default(cuid())
+  ticketId      String
+  dedupeKey     String    @unique // the same email delivered twice is stored once
+  messageId     String?
+  fromEmail     String
+  fromName      String?
+  subject       String
+  body          String
+  bodyHash      String
+  truncated     Boolean   @default(false)
+  verified      Boolean   @default(false) // Cloudflare confirmed the sender's domain (DMARC)
+  attachments   Json      @default("[]") // name, type, size, risky. The files are never stored
+  noReplyReason String? // NO_REPLY_REASON: never answered automatically
+  status        String    @default("NEW") // NEW | DONE | SKIPPED | FAILED
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  outcome       String? // why it was or wasn't answered automatically
+  receivedAt    DateTime  @default(now())
+  case          EmailCase @relation(fields: [ticketId], references: [ticketId], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@index([ticketId, receivedAt])
+  @@index([messageId])
+  @@index([fromEmail, receivedAt])
+  @@index([receivedAt])
+  @@map("email_incoming")
+}
+
+model EmailReply {
+  id            String    @id @default(cuid())
+  ticketId      String
+  incomingId    String? // the email it answers
+  kind          String // AI | TEMPLATE | STAFF
+  subject       String
+  body          String
+  aiBody        String? // the AI's text, kept when a person changes it
+  status        String    @default("DRAFT") // REPLY_STATUS
+  automatic     Boolean   @default(false) // sent without a person
+  autoKey       String?   @unique // at most one automatic reply per email
+  problems      String[] // what the checks found
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  lastError     String?
+  createdById   String? // null: the system
+  approvedById  String?
+  approvedAt    DateTime?
+  sentAt        DateTime?
+  providerId    String? // message id from the email service, used to match answers
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  case          EmailCase @relation(fields: [ticketId], references: [ticketId], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@index([ticketId, createdAt])
+  @@index([providerId])
+  @@index([automatic, createdAt])
+  @@map("email_replies")
 }
 
 // Keys for the admin connector (/api/mcp), e.g. for Muse. Only the sha256 of

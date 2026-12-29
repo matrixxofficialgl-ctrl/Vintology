@@ -144,23 +144,76 @@ const worker = {
   // The route only accepts a single-use token that exists in this isolate's
   // memory for the duration of the call, so it cannot be triggered from outside.
   async scheduled(_controller, env, ctx) {
-    const tokens = (globalThis.__VT_CRON_TOKENS ??= new Set());
-    const token = `${crypto.randomUUID()}${crypto.randomUUID()}`;
-    tokens.add(token);
-    try {
-      const request = new Request(`${env.APP_URL}/api/internal/cron`, {
-        method: "POST",
-        headers: { authorization: `Bearer ${token}` },
-      });
-      const response = await handler.fetch(request, env, ctx);
-      const body = await response.text();
-      if (!response.ok) console.error(`[cron] ${response.status} ${body.slice(0, 500)}`);
-      else console.log(`[cron] ${body}`);
-    } finally {
-      tokens.delete(token);
+    const { response, body } = await internal("/api/internal/cron", {}, null, env, ctx);
+    if (!response.ok) console.error(`[cron] ${response.status} ${body.slice(0, 500)}`);
+    else console.log(`[cron] ${body}`);
+  },
+
+  // Email Routing delivers support@vintology.shop here once its rule points to this
+  // Worker (docs/EMAIL-SUPPORT.md). The email is stored, then a copy goes to the
+  // address in the SUPPORT_FORWARD_TO secret, if set. Answering happens in the cron job.
+  async email(message, env, ctx) {
+    if (message.to.toLowerCase() !== "support@vintology.shop") {
+      message.setReject("Unknown address");
+      return;
     }
+    const { bytes, truncated } = await readUpTo(message.raw, 512 * 1024);
+    let stored = false;
+    try {
+      const headers = { "x-envelope-from": encodeURIComponent(message.from), "x-envelope-to": encodeURIComponent(message.to), "x-truncated": truncated ? "1" : "0", "content-type": "message/rfc822" };
+      const { response, body } = await internal("/api/internal/email", headers, bytes, env, ctx);
+      stored = response.ok && JSON.parse(body).stored === true;
+      if (!stored) console.error(`[email] not stored: ${response.status} ${body.slice(0, 200)}`);
+    } catch (e) {
+      console.error("[email] not stored", e instanceof Error ? e.message : e);
+    }
+    let copied = false;
+    if (env.SUPPORT_FORWARD_TO) {
+      try {
+        await message.forward(env.SUPPORT_FORWARD_TO);
+        copied = true;
+      } catch (e) {
+        console.error("[email] copy not forwarded", e instanceof Error ? e.message : e);
+      }
+    }
+    // Nobody has it: fail, so the sender's server tries again later.
+    if (!stored && !copied) throw new Error("Temporarily unable to accept this email");
   },
 };
+
+/** Calls an internal route in-process with a token that only exists during the call. */
+async function internal(path, headers, body, env, ctx) {
+  const tokens = (globalThis.__VT_CRON_TOKENS ??= new Set());
+  const token = `${crypto.randomUUID()}${crypto.randomUUID()}`;
+  tokens.add(token);
+  try {
+    const response = await handler.fetch(new Request(`${env.APP_URL}${path}`, { method: "POST", headers: { ...headers, authorization: `Bearer ${token}` }, body }), env, ctx);
+    return { response, body: await response.text() };
+  } finally {
+    tokens.delete(token);
+  }
+}
+
+/** The first `max` bytes: text comes first in an email, large attachments last. */
+async function readUpTo(stream, max) {
+  const chunks = [];
+  let size = 0;
+  let truncated = false;
+  for await (const chunk of stream.values({ preventCancel: true })) {
+    const room = max - size;
+    if (chunk.byteLength > room) truncated = true;
+    if (room > 0) chunks.push(chunk.subarray(0, room));
+    size += Math.min(chunk.byteLength, Math.max(room, 0));
+    if (truncated) break;
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return { bytes, truncated };
+}
 
 export default worker;
 export { BucketCachePurge, DOQueueHandler, DOShardedTagCache } from "../.open-next/worker.js";

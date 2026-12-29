@@ -35,6 +35,7 @@ export const ADMIN_NAV: AdminSection[] = [
     title: "Support and safety",
     items: [
       { href: "/admin/support", label: "Support", permission: "support.handle", find: "tickets messages help enquiries" },
+      { href: "/admin/email", label: "Email support", permission: "support.handle", find: "inbox mailbox replies auto-reply ai spam" },
       { href: "/admin/reports", label: "Reports & fraud", permission: "report.handle", find: "flags scam" },
       { href: "/admin/reviews", label: "Reviews", permission: "review.moderate", find: "ratings stars" },
       { href: "/admin/trust", label: "Trust & reputation", permission: "reputation.manage", find: "badges points" },

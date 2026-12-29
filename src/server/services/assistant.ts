@@ -325,7 +325,7 @@ export const FALLBACK = {
   RATE_LIMITED: "You've sent a lot of messages in a short time. Please wait a few minutes, or visit /help or /contact.",
 };
 
-async function logUsage(data: { userId: string | null; role: string; model: string; outcome: "OK" | "ERROR" | "TIMEOUT" | "UNAVAILABLE" | "RATE_LIMITED" | "REJECTED" | "ESCALATED"; inputChars?: number; outputChars?: number; latencyMs?: number; ticketId?: string }) {
+export async function logUsage(data: { userId: string | null; role: string; model: string; outcome: "OK" | "ERROR" | "TIMEOUT" | "UNAVAILABLE" | "RATE_LIMITED" | "REJECTED" | "ESCALATED"; inputChars?: number; outputChars?: number; latencyMs?: number; ticketId?: string }) {
   try {
     await db.aiUsageEvent.create({ data });
   } catch (e) {
@@ -457,7 +457,7 @@ export async function handleAssistantRequest(opts: { actor: Actor | null; ip: st
   return new Response(body, { status: 200, headers: textHeaders });
 }
 
-function raceAbort<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
+export function raceAbort<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
   if (signal.aborted) return Promise.reject(new Error("aborted"));
   return new Promise<T>((resolve, reject) => {
     const onAbort = () => reject(new Error("aborted"));

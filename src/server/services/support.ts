@@ -3,7 +3,7 @@ import { db, type DbOrTx } from "@/server/db";
 import { requirePermission, type Actor } from "@/server/auth/actor";
 import { conflict, forbidden, invalid, notFound } from "@/server/errors";
 import { rateLimit } from "@/server/rate-limit";
-import { isEnquirySource, isTicketCategory, isTicketPriority, isTicketStatus, REPLY_TARGET_MS, type TicketPriority, type TicketStatusKey } from "@/domain/support";
+import { EMAIL_SOURCE, isEnquirySource, isTicketCategory, isTicketPriority, isTicketStatus, REPLY_TARGET_MS, type TicketPriority, type TicketStatusKey } from "@/domain/support";
 import { notifyUsers } from "./notifications";
 import { audit } from "./audit";
 import type { Prisma } from "@/generated/prisma/client";
@@ -17,6 +17,7 @@ import type { Prisma } from "@/generated/prisma/client";
  * Tickets with a `source` are enquiries from our other websites (./enquiries.ts).
  * Their sender has no account, so nothing here can reach them: staff answer by
  * email or WhatsApp and record what they sent.
+ * Tickets with source EMAIL belong to the support mailbox (./email-support.ts).
  *
  * Status: OPEN = our turn, PENDING = customer's turn, RESOLVED = done (a new
  * customer reply reopens it), CLOSED = final.
@@ -189,7 +190,7 @@ function queueWhere(actor: Actor, f: TicketFilter): Prisma.SupportTicketWhereInp
     status: isTicketStatus(f.status) ? f.status : f.status === "ALL" ? undefined : { in: ["OPEN", "PENDING"] },
     priority: isTicketPriority(f.priority) ? f.priority : undefined,
     category: isTicketCategory(f.category) ? f.category : undefined,
-    source: isEnquirySource(f.source) ? f.source : f.source === "VINTOLOGY" ? null : undefined,
+    source: isEnquirySource(f.source) || f.source === EMAIL_SOURCE ? f.source : f.source === "VINTOLOGY" ? null : undefined,
     assigneeId: f.assignee === "me" ? actor.userId : f.assignee === "none" ? null : undefined,
     ...(q
       ? {
@@ -273,11 +274,12 @@ export async function supportAgents(actor: Actor) {
 }
 
 /** Load a ticket this agent may work on. */
-async function workable(tx: DbOrTx, actor: Actor, ticketId: string) {
+export async function workable(tx: DbOrTx, actor: Actor, ticketId: string) {
   requirePermission(actor, "support.handle");
   const t = await tx.supportTicket.findUnique({ where: { id: ticketId } });
   if (!t) throw notFound("Ticket");
-  if (t.userId === actor.userId) throw forbidden("This is your own request. Another team member has to handle it.");
+  const own = t.userId === actor.userId || (t.source === EMAIL_SOURCE && (await tx.emailCase.count({ where: { ticketId, customerId: actor.userId } })) > 0);
+  if (own) throw forbidden("This is your own request. Another team member has to handle it.");
   return t;
 }
 
@@ -285,6 +287,7 @@ export async function replyAsStaff(actor: Actor, ticketId: string, body: string,
   const text = cleanBody(body);
   await db.$transaction(async (tx) => {
     const t = await workable(tx, actor, ticketId);
+    if (t.source === EMAIL_SOURCE) throw invalid("Answer this one from Email support, so the customer receives it.");
     const now = new Date();
     const r = await tx.supportTicket.updateMany({
       where: { id: ticketId, status: { not: "CLOSED" } },
@@ -353,7 +356,7 @@ export async function updateTicket(actor: Actor, ticketId: string, change: { sta
     if (!r.count) throw conflict("This ticket was just updated. Refresh and try again.");
     await audit(tx, { actorId: actor.userId, action: "support.update", entityType: "support_ticket", entityId: ticketId, before, after: via ? { ...after, via } : after });
     if (typeof after.assigneeId === "string" && after.assigneeId !== actor.userId) {
-      await notifyUsers(tx, [after.assigneeId], { category: "SECURITY", title: "Support ticket assigned to you", body: t.subject, link: `/admin/support/${ticketId}` });
+      await notifyUsers(tx, [after.assigneeId], { category: "SECURITY", title: "Support ticket assigned to you", body: t.subject, link: `/admin/${t.source === EMAIL_SOURCE ? "email" : "support"}/${ticketId}` });
     }
     if (t.userId && (after.status === "RESOLVED" || after.status === "CLOSED")) {
       await notifyUsers(tx, [t.userId], { category: "SECURITY", title: `Support request ${after.status === "RESOLVED" ? "resolved" : "closed"}`, body: t.subject, link: `/account/support/${ticketId}` });

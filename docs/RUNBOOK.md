@@ -99,6 +99,12 @@ Customer emails to support@vintology.shop as cases in Admin → Email support, w
 
 **Task 041 release.** Back up, apply `20261230090000_email_support` **before** deploying the code, then deploy. The migration only adds tables, so the previous Worker version keeps working. Deploying alone changes nothing for customers: email keeps going to the private inbox until the routing rule is changed.
 
+### Live chat
+
+Chat with the AI, the team and Muse in Admin → Live chat. **Off and not released yet**: [LIVE-CHAT.md](LIVE-CHAT.md) has the activation checklist.
+
+**Task 044 release takes two deploys.** A Worker can't be rolled back to a version from before its Durable Object class existed, so the class goes out on its own first. Apply `20261231090000_live_chat` before the code. To stop the chat, switch it off under Settings and Muse; that needs no deploy.
+
 ## 2. Release checklist
 
 This is the Phase 12 exit gate. Copy it into the PR or release note and tick every line.

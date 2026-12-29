@@ -87,6 +87,10 @@ export const LIMITS = {
   connectorAuth: { limit: 20, windowMs: 15 * 60_000 },
   enquiry: { limit: 120, windowMs: 60_000 }, // per website, not per customer
   supportEmailAi: { limit: 300, windowMs: 24 * 60 * 60_000 }, // AI drafts for the support mailbox, whole site
+  // Live chat, per account or per guest address.
+  chatStart: { limit: 10, windowMs: 60 * 60_000 },
+  chatMessage: { limit: 20, windowMs: 60_000 },
+  chatFile: { limit: 20, windowMs: 60 * 60_000 },
   enquiryAuth: { limit: 20, windowMs: 15 * 60_000 },
   promotion: { limit: 20, windowMs: 60 * 60_000 },
   coupon: { limit: 20, windowMs: 60 * 60_000 }, // coupon-code guessing

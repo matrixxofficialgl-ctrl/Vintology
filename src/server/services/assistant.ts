@@ -316,6 +316,29 @@ async function* sseText(stream: ReadableStream<Uint8Array>, signal: AbortSignal)
   }
 }
 
+/** One complete answer, for callers that need the whole text before they can use it. Never throws. */
+export async function askOnce(runner: ModelRunner, model: string, messages: Parameters<ModelRunner>[1], o: { maxTokens: number; timeoutMs: number; maxChars?: number }) {
+  const started = Date.now();
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), o.timeoutMs);
+  let text = "";
+  let outcome: "OK" | "ERROR" | "TIMEOUT" | "UNAVAILABLE" = "OK";
+  try {
+    const it = (await raceAbort(runner(model, messages, { maxTokens: o.maxTokens, signal: abort.signal }), abort.signal))[Symbol.asyncIterator]();
+    for (;;) {
+      const { done, value } = await raceAbort(it.next(), abort.signal);
+      if (done || text.length > (o.maxChars ?? 8000)) break;
+      text += value;
+    }
+  } catch (e) {
+    outcome = e instanceof AssistantUnavailable ? "UNAVAILABLE" : abort.signal.aborted ? "TIMEOUT" : "ERROR";
+    if (outcome !== "UNAVAILABLE") console.error("[ai] no answer", e instanceof Error ? e.message : e);
+  } finally {
+    clearTimeout(timer);
+  }
+  return { outcome, text, latencyMs: Date.now() - started };
+}
+
 // ------------------------------------------------------------------ request
 
 export const FALLBACK = {

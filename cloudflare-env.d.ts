@@ -6,6 +6,8 @@ interface CloudflareEnv {
     put(key: string, value: ArrayBuffer | ArrayBufferView | ReadableStream | string, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
     get(key: string): Promise<{ body: ReadableStream; httpEtag: string; httpMetadata?: { contentType?: string } } | null>;
   };
+  // Live chat rooms (cf/chat-room.mjs). Absent until the Durable Object is deployed.
+  CHAT?: { getByName(room: string): { changed(ticketId: string): Promise<void>; issue(role: "customer" | "agent"): Promise<string> } };
   // Cloudflare Email Service (sending domain vintology.shop).
   AI: { run(model: string, inputs: unknown, options?: { signal?: AbortSignal }): Promise<unknown> };
   EMAIL: {

@@ -12,6 +12,7 @@ import { sweepRateLimits } from "./rate-limit";
 import { sweepAssistantUsage } from "./services/assistant";
 import { recomputeAll, runReputationSync } from "./services/reputation";
 import { expireUnpaidOrders, reconcilePendingPayments } from "./services/payments";
+import { chatJobs } from "./services/live-chat";
 import { sweepAnalytics } from "./services/analytics";
 import { syncPromotions } from "./services/promotions";
 import { processEmails, sendReplies } from "./services/email-support";
@@ -36,6 +37,7 @@ export async function runJobs(now = new Date()): Promise<Record<string, number |
     ["emailsSent", () => deliverOutbox(50)],
     ["supportEmailsRead", () => processEmails()],
     ["supportRepliesSent", () => sendReplies()],
+    ["chatsLookedAfter", () => chatJobs()],
     ["promotionsChanged", () => syncPromotions()],
     ["offersExpired", () => expireStaleOffers()],
     ["ordersCompleted", async () => autoCompleteDelivered(await autoCompleteDays())],

@@ -17,9 +17,10 @@ export function timeAgo(date: Date | string) {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
+/** Always Pakistan time: the server runs on UTC, so without it pages would show times five hours early. */
 export function formatDate(date: Date | string, withTime = false) {
   const d = typeof date === "string" ? new Date(date) : date;
-  return d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}) });
+  return d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Karachi", ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}) });
 }
 
 export function timeLeft(date: Date | string) {

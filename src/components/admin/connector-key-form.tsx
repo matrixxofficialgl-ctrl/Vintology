@@ -13,20 +13,7 @@ export function ConnectorKeyForm({ scopes }: { scopes: ConnectorScope[] }) {
   const list = useRef<HTMLFieldSetElement>(null);
   const tick = (which: (s: ConnectorScope) => boolean) =>
     list.current?.querySelectorAll<HTMLInputElement>('input[name="scopes"]').forEach((b) => (b.checked = which(b.value as ConnectorScope)));
-  if (token) {
-    return (
-      <div role="status" className="space-y-4">
-        <p className="text-[15px]"><strong>Copy this key now.</strong> You won&apos;t be able to see it again.</p>
-        <code className="block break-all rounded-xl border border-gold/40 bg-gold-wash p-4 font-mono text-sm">{token}</code>
-        <div className="flex flex-wrap gap-3">
-          <button type="button" className={buttonClass("primary", "md", "min-h-11")} onClick={() => navigator.clipboard.writeText(token).then(() => toast.success("Key copied."), () => toast.error("Couldn't copy. Select the key and copy it by hand."))}>
-            Copy key
-          </button>
-          <button type="button" className={buttonClass("outline", "md", "min-h-11")} onClick={() => setToken(null)}>I&apos;ve saved it</button>
-        </div>
-      </div>
-    );
-  }
+  if (token) return <NewKey token={token} onDone={() => setToken(null)} />;
   return (
     <ActionForm action={connectorKeyCreateAction} successToast={false} onSuccess={(d) => setToken((d as { token: string }).token)} className="space-y-5">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -60,5 +47,21 @@ export function ConnectorKeyForm({ scopes }: { scopes: ConnectorScope[] }) {
       </fieldset>
       <SubmitButton className="min-h-11">Create key</SubmitButton>
     </ActionForm>
+  );
+}
+
+/** The only time a new key is visible. */
+export function NewKey({ token, onDone }: { token: string; onDone: () => void }) {
+  return (
+    <div role="status" className="space-y-4">
+      <p className="text-[15px]"><strong>Copy this key now.</strong> You won&apos;t be able to see it again.</p>
+      <code className="block break-all rounded-xl border border-gold/40 bg-gold-wash p-4 font-mono text-sm">{token}</code>
+      <div className="flex flex-wrap gap-3">
+        <button type="button" className={buttonClass("primary", "md", "min-h-11")} onClick={() => navigator.clipboard.writeText(token).then(() => toast.success("Key copied."), () => toast.error("Couldn't copy. Select the key and copy it by hand."))}>
+          Copy key
+        </button>
+        <button type="button" className={buttonClass("outline", "md", "min-h-11")} onClick={onDone}>I&apos;ve saved it</button>
+      </div>
+    </div>
   );
 }

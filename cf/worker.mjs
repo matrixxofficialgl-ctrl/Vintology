@@ -4,6 +4,7 @@
 // Both imports are produced by `npm run cf:build`.
 import queryCompiler from "../.open-next/vt/query_compiler_fast_bg.wasm";
 import handler from "../.open-next/worker.js";
+import { connectChat } from "./chat-room.mjs";
 
 globalThis.__VT_PRISMA_QC_WASM = queryCompiler;
 
@@ -112,6 +113,8 @@ const worker = {
       if (denied) return denied;
     }
 
+    if (url.pathname === "/ws/chat") return connectChat(request, url, env);
+
     // Emergency switch (wrangler var VT_CSP_NONCE=off): serve Next.js's own CSP from next.config.ts.
     if (env.VT_CSP_NONCE === "off") {
       const plain = await handler.fetch(request, env, ctx);
@@ -217,3 +220,4 @@ async function readUpTo(stream, max) {
 
 export default worker;
 export { BucketCachePurge, DOQueueHandler, DOShardedTagCache } from "../.open-next/worker.js";
+export { ChatRoom } from "./chat-room.mjs";

@@ -10,7 +10,7 @@ import {
   sensitiveMatter, templateFor, type EmailAnalysis, type EmailCategory, type EmailLanguage, type EmailMode,
 } from "@/domain/email-support";
 import type { EmailCase, EmailIncoming, EmailReply, Prisma } from "@/generated/prisma/client";
-import { AssistantUnavailable, assistantSettings, defaultModelRunner, logUsage, raceAbort, type ModelRunner } from "./assistant";
+import { askOnce, assistantSettings, defaultModelRunner, logUsage, type ModelRunner } from "./assistant";
 import { messageIds, type StoredAttachment } from "./email-inbox";
 import { agentIds, workable } from "./support";
 import { notifyUsers } from "./notifications";
@@ -250,31 +250,10 @@ async function askAi(email: Job, text: string, earlier: EmailIncoming[], replies
   const files = (email.attachments as StoredAttachment[]).map((a) => a.name);
   const prompt = JSON.stringify({ earlierMessages: history, newEmail: { subject: email.subject, text: text.slice(0, 6000), attachmentNames: files } });
   const messages = [{ role: "system" as const, content: emailPrompt(ownerFacts) }, { role: "user" as const, content: `Answer the new email in this data:\n${prompt}` }];
-  const started = Date.now();
-  const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), 40_000);
-  let out = "";
-  const finish = (outcome: "OK" | "ERROR" | "TIMEOUT" | "UNAVAILABLE") => logUsage({ ...log, outcome, inputChars: prompt.length, outputChars: out.length, latencyMs: Date.now() - started });
-  try {
-    const it = (await raceAbort(runner(settings.model, messages, { maxTokens: 900, signal: abort.signal }), abort.signal))[Symbol.asyncIterator]();
-    for (;;) {
-      const { done, value } = await raceAbort(it.next(), abort.signal);
-      if (done || out.length > 8000) break;
-      out += value;
-    }
-    const analysis = parseAnalysis(out);
-    await finish(analysis ? "OK" : "ERROR");
-    if (analysis) return analysis;
-  } catch (e) {
-    if (e instanceof AssistantUnavailable) {
-      await finish("UNAVAILABLE");
-      return null;
-    }
-    console.error("[email] AI failed", e instanceof Error ? e.message : e);
-    await finish(abort.signal.aborted ? "TIMEOUT" : "ERROR");
-  } finally {
-    clearTimeout(timer);
-  }
+  const r = await askOnce(runner, settings.model, messages, { maxTokens: 900, timeoutMs: 40_000 });
+  const analysis = r.outcome === "OK" ? parseAnalysis(r.text) : null;
+  await logUsage({ ...log, outcome: r.outcome === "OK" && !analysis ? "ERROR" : r.outcome, inputChars: prompt.length, outputChars: r.text.length, latencyMs: r.latencyMs });
+  if (analysis || r.outcome === "UNAVAILABLE") return analysis;
   return email.attempts >= MAX_READS ? null : "RETRY";
 }
 

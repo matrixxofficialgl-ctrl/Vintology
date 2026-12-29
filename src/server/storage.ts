@@ -1,5 +1,5 @@
 import "server-only";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
@@ -19,7 +19,11 @@ export interface Storage {
   put(kind: "public" | "private", bytes: Buffer, ext: string, ownerId?: string): Promise<{ key: string; url: string | null }>;
   /** Short-lived signed URL for a private key, or null where the backend cannot sign (R2/local). */
   presign(key: string, expiresIn?: number): Promise<string | null>;
+  /** Content of a private file, or null when it's gone. The caller checks who may see it. */
+  read(key: string): Promise<Uint8Array | null>;
 }
+
+const isPrivateKey = (key: string) => key.startsWith("private/") && !key.includes("..");
 
 const SIGNATURES: { ext: string; mime: string; test: (b: Buffer) => boolean }[] = [
   { ext: "jpg", mime: "image/jpeg", test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
@@ -57,6 +61,11 @@ class LocalStorage implements Storage {
   async presign() {
     return null; // local files have no signed-URL mechanism (development only)
   }
+  async read(key: string) {
+    if (!isPrivateKey(key)) return null;
+    // put() stores year/month/file; the key may also name the owner
+    return readFile(path.join(process.cwd(), ".data", "private-uploads", ...key.split("/").slice(-3))).catch(() => null);
+  }
 }
 
 class R2Storage implements Storage {
@@ -71,6 +80,11 @@ class R2Storage implements Storage {
     // R2 presigning needs S3-API credentials, which the Worker binding does
     // not provide. Admins see the storage key until those are configured.
     return null;
+  }
+  async read(key: string) {
+    if (!isPrivateKey(key)) return null;
+    const file = await getCloudflareContext().env.UPLOADS.get(key);
+    return file ? new Uint8Array(await new Response(file.body).arrayBuffer()) : null;
   }
 }
 
@@ -97,5 +111,8 @@ export const storage: Storage = {
   },
   async presign(key, expiresIn) {
     return (await resolveStorage()).presign(key, expiresIn);
+  },
+  async read(key) {
+    return (await resolveStorage()).read(key);
   },
 };

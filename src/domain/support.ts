@@ -14,6 +14,10 @@ export const ENQUIRY_SOURCES = {
 export type EnquirySource = keyof typeof ENQUIRY_SOURCES;
 /** `source` of a conversation in the support mailbox. Read and answered in /admin/email, not on the ticket page. */
 export const EMAIL_SOURCE = "EMAIL";
+/** `source` of a live chat. Read and answered in /admin/chat, and by the customer in the chat widget. */
+export const CHAT_SOURCE = "CHAT";
+/** Where staff open a ticket. */
+export const staffTicketPath = (t: { id: string; source: string | null }) => `/admin/${t.source === EMAIL_SOURCE ? "email" : t.source === CHAT_SOURCE ? "chat" : "support"}/${t.id}`;
 /** Who a ticket is from: a Vintology account, or the contact an outside enquiry gave. */
 export const ticketCustomer = (t: { user: { name: string } | null; contactName: string | null }) => t.user?.name ?? t.contactName ?? "Customer";
 

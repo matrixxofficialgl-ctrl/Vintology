@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  AlertTriangle, Banknote, Bot, CreditCard, ExternalLink, Flag, FolderTree, Handshake, History, LayoutDashboard, LifeBuoy, LogOut, Medal, Megaphone, Menu, Package, Percent, Plug, Search, Settings, ShieldCheck, Sparkles, Star, Store, Tag, User, Users, Wallet, X, type LucideIcon,
+  AlertTriangle, Banknote, Bot, CreditCard, ExternalLink, Flag, FolderTree, Handshake, History, LayoutDashboard, LifeBuoy, LogOut, Medal, Megaphone, Menu, MessageCircle, Package, Percent, Plug, Search, Settings, ShieldCheck, Sparkles, Star, Store, Tag, User, Users, Wallet, X, type LucideIcon,
 } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 import { trapKeys } from "@/components/layout/mobile-menu";
@@ -27,6 +27,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/admin/payouts": Banknote,
   "/admin/commissions": Percent,
   "/admin/support": LifeBuoy,
+  "/admin/chat": MessageCircle,
   "/admin/reports": Flag,
   "/admin/reviews": Star,
   "/admin/trust": ShieldCheck,

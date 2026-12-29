@@ -25,7 +25,7 @@ function dayBuckets(days: number) {
 export async function adminDashboard(actor: Actor, days = 30) {
   requirePermission(actor, "admin.dashboard");
   const since = new Date(Date.now() - days * 86_400_000);
-  const [gmv, orders, customers, activeVendors, products, activeBargains, pendingVendors, pendingListings, refunds, disputes, pendingPayouts, totals, series] = await Promise.all([
+  const [gmv, orders, customers, activeVendors, products, activeBargains, pendingVendors, pendingListings, refunds, disputes, pendingPayouts, totals, completedOrders, newListings, featuredListings, promotionPaid, series] = await Promise.all([
     db.order.aggregate({ where: { currency: "PKR", status: { notIn: ["CANCELLED"] } }, _sum: { grandTotal: true } }),
     db.order.count(),
     db.user.count({ where: { deletedAt: null } }),
@@ -38,6 +38,10 @@ export async function adminDashboard(actor: Actor, days = 30) {
     db.dispute.count({ where: { status: { notIn: ["RESOLVED", "CLOSED"] } } }),
     db.payout.aggregate({ where: { status: { in: ["PENDING", "UNDER_REVIEW", "APPROVED", "PROCESSING"] } }, _sum: { amount: true }, _count: true }),
     actor.permissions.has("finance.view") ? platformTotals() : Promise.resolve(null),
+    db.order.count({ where: { status: "COMPLETED" } }),
+    db.listing.count({ where: { publishedAt: { gte: since }, status: "ACTIVE", deletedAt: null } }),
+    db.listing.count({ where: { featuredUntil: { gt: new Date() }, status: "ACTIVE", deletedAt: null } }),
+    actor.permissions.has("finance.view") ? db.promotionRequest.aggregate({ where: { paymentVerifiedAt: { not: null }, currency: "PKR" }, _sum: { price: true }, _count: true }) : null,
     db.$queryRaw<{ d: string; gmv: string; orders: bigint }[]>`
       SELECT to_char(date_trunc('day', "placedAt"), 'YYYY-MM-DD') AS d,
              COALESCE(SUM("grandTotal"), 0)::text AS gmv, COUNT(*)::bigint AS orders
@@ -50,6 +54,10 @@ export async function adminDashboard(actor: Actor, days = 30) {
     commissionMinor: totals?.commissionMinor ?? null,
     promotionsMinor: totals?.promotionsMinor ?? null,
     orders,
+    completedOrders,
+    newListings,
+    featuredListings,
+    promotionPaid: promotionPaid && { minor: toMinor(promotionPaid._sum.price ?? 0), count: promotionPaid._count },
     customers,
     activeVendors,
     products,
@@ -74,6 +82,7 @@ const QUEUES = {
   "/admin/payouts": "payout.approve",
   "/admin/support": "support.handle",
   "/admin/reports": "report.handle",
+  "/admin/promotions": "marketing.manage",
 } satisfies Record<string, PermissionKey>;
 
 /**
@@ -92,7 +101,8 @@ export const adminWaiting = cache(async (actor: Actor): Promise<Partial<Record<s
            (SELECT COUNT(*)::int FROM payments WHERE "needsReview") AS "/admin/payments",
            (SELECT COUNT(*)::int FROM payouts WHERE status NOT IN ('PAID', 'REJECTED')) AS "/admin/payouts",
            (SELECT COUNT(*)::int FROM support_tickets WHERE status = 'OPEN') AS "/admin/support",
-           (SELECT COUNT(*)::int FROM reports WHERE status = 'OPEN') AS "/admin/reports"`;
+           (SELECT COUNT(*)::int FROM reports WHERE status = 'OPEN') AS "/admin/reports",
+           (SELECT COUNT(*)::int FROM promotion_requests WHERE status IN ('REQUESTED', 'PAYMENT_VERIFIED')) AS "/admin/promotions"`;
   return Object.fromEntries(allowed.map(([href]) => [href, row[href]]));
 });
 
@@ -342,13 +352,11 @@ export const DEFAULT_SETTINGS: Record<string, Prisma.InputJsonValue> = {
   "checkout.guestEnabled": false,
   "bargain.checkoutWindowHours": 48,
   "orders.autoCompleteDays": 7,
-  "monetisation.commissions": true,
-  "monetisation.subscriptions": false,
-  "monetisation.sponsoredListings": false,
-  "monetisation.featuredListings": true,
-  "monetisation.promotedStores": false,
-  "monetisation.advertising": false,
+  "monetisation.commissions": false,
 };
+
+/** Whether new orders are charged commission (read by checkout from the same row). */
+export const commissionsCharged = async () => (await db.platformSetting.findUnique({ where: { key: "monetisation.commissions" } }))?.value === true;
 
 export async function getSettings(actor: Actor) {
   requirePermission(actor, "settings.manage");

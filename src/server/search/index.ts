@@ -78,7 +78,7 @@ class PostgresSearchProvider implements SearchProvider {
               ? [{ salesCount: "desc" }, { viewCount: "desc" }]
               : q.sort === "rating"
                 ? [{ ratingAvg: "desc" }, { ratingCount: "desc" }]
-                : [{ isSponsored: "desc" }, { isFeatured: "desc" }, { salesCount: "desc" }, { publishedAt: "desc" }];
+                : [{ featuredUntil: { sort: "desc", nulls: "last" } }, { salesCount: "desc" }, { publishedAt: "desc" }];
 
     const where: Prisma.ListingWhereInput = { AND: and };
     const [items, total] = await Promise.all([

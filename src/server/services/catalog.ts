@@ -43,13 +43,13 @@ export async function getHomeData() {
   // relation loads) exceeded the Workers Free 50-subrequest limit per invocation,
   // throwing "Too many subrequests" and replacing the homepage with the error
   // boundary. Sections are derived in memory from two listing pools.
-  const [categories, recentPool, popularPool, featuredStores, topSellers] = await Promise.all([
+  const [categories, recentPool, popularPool, popularStores, topSellers] = await Promise.all([
     db.category.findMany({ where: { parentId: null, isActive: true }, orderBy: { sortOrder: "asc" }, take: 12 }),
     section({}, [{ publishedAt: "desc" }], 60),
     section({}, [{ viewCount: "desc" }, { salesCount: "desc" }], 30),
     db.store.findMany({
       where: { vendor: { status: "APPROVED", deletedAt: null, type: { in: ["BUSINESS", "SERVICE"] } } },
-      orderBy: [{ isPromoted: "desc" }, { followersCount: "desc" }],
+      orderBy: [{ followersCount: "desc" }],
       take: 8,
       include: { vendor: { select: { verificationStatus: true, trustLevel: true, trustBadges: true, ratingAvg: true, ratingCount: true, salesCount: true } } },
     }),
@@ -72,9 +72,9 @@ export async function getHomeData() {
     used: pick((l) => ["USED", "LIKE_NEW", "REFURBISHED"].includes(l.condition)),
     newest: pick((l) => l.condition === "NEW" && l.kind === "PRODUCT"),
     services: pick((l) => l.kind === "SERVICE", 8).sort((a, b) => b.ratingAvg - a.ratingAvg),
-    sponsored: pick((l) => l.isSponsored, 6),
+    classifieds: pick((l) => l.kind === "CLASSIFIED"),
     topRated: pick((l) => l.ratingCount > 0).sort((a, b) => b.ratingAvg - a.ratingAvg || b.ratingCount - a.ratingCount),
-    featuredStores,
+    popularStores,
     topSellers,
   };
 }
@@ -173,7 +173,7 @@ export async function listStores(page = 1, q?: string) {
   const [stores, total] = await Promise.all([
     db.store.findMany({
       where,
-      orderBy: [{ isPromoted: "desc" }, { followersCount: "desc" }, { name: "asc" }],
+      orderBy: [{ featuredUntil: { sort: "desc", nulls: "last" } }, { followersCount: "desc" }, { name: "asc" }],
       skip: (page - 1) * 24,
       take: 24,
       include: { vendor: { select: { verificationStatus: true, trustLevel: true, trustBadges: true, ratingAvg: true, ratingCount: true, salesCount: true, type: true } } },

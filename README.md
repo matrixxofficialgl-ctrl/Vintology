@@ -91,7 +91,7 @@ tests/                 unit/ (domain), integration/ (services against real Postg
 
 ### Background jobs
 
-`scripts/jobs.ts` (and the Worker cron every minute) does the following:
+`scripts/jobs.ts` (and the Worker cron every 30 minutes) does the following:
 - asks the payment gateway about hosted payments that have been pending for more than 2 minutes, to catch missed webhooks
 - cancels hosted-payment orders left unpaid after 60 minutes and restocks them, after one final check with the gateway
 - expires stale offers, both unanswered ones and accepted ones whose checkout deadline has passed
@@ -225,7 +225,7 @@ The checks are `npm run smoke` and `npm run check:browser`. Responsive verificat
 | Uploads | R2 bucket `vintology-uploads` (binding `UPLOADS`); public photos are served by `/uploads/[...key]`, verification documents stay private |
 | Images | Cloudflare Images (binding `IMAGES`) for `next/image` |
 | Email | Cloudflare Email Service (binding `EMAIL`), from `no-reply@vintology.shop` |
-| Scheduled jobs | Cron trigger every minute (`cf/worker.mjs` → `/api/internal/cron`) |
+| Scheduled jobs | Cron trigger every 30 minutes (`cf/worker.mjs` → `/api/internal/cron`) |
 
 Deploy (needs the Workers Paid plan: the worker is ~4 MB compressed and password hashing needs more than 10 ms CPU):
 
@@ -245,5 +245,5 @@ What differs from local development:
 - **Windows builds:** OpenNext creates symlinks; `scripts/win-symlink-shim.cjs` turns them into junctions so no admin rights or Developer Mode are needed.
 - **No demo data** in production.
 - **Email:** messages are still written to `outbound_messages` first. Password reset, verification and password-changed emails are sent right after the request (`kickOutbox()`, via `waitUntil`), and the cron sweeps anything left. A failed send is retried up to 5 times and then marked `FAILED`; rows are locked with `FOR UPDATE SKIP LOCKED`, so nothing is sent twice. Sending domain setup: `npx wrangler email sending enable vintology.shop` (DNS records under `cf-bounce.vintology.shop` are added automatically).
-- **Background jobs:** the cron trigger runs email delivery, offer expiry and order auto-completion every minute. `/api/internal/cron` only accepts a single-use token created in memory by the cron handler, so it returns 404 to any outside request.
+- **Background jobs:** the cron trigger runs email delivery, offer expiry and order auto-completion every 30 minutes. `/api/internal/cron` only accepts a single-use token created in memory by the cron handler, so it returns 404 to any outside request.
 - **Rate limits** are stored in Postgres (`rate_limits`, hashed keys) so every Worker isolate shares them; set `VT_RATE_LIMIT_STORE=postgres` to use the same store elsewhere (default: in memory). The client IP is taken from `cf-connecting-ip`, never from client-supplied `X-Forwarded-For`.

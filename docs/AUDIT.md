@@ -12,7 +12,7 @@ Audit date: 2026-12-12. Scope: the whole repository at branch `feature/email-sen
 | ORM | Prisma 7.10 (`prisma-client` generator, `@prisma/adapter-pg`), one migration `20261211233429_init` |
 | Auth | Own session system: scrypt (node:crypto) passwords, random session tokens stored as SHA-256, httpOnly cookies, DB-backed RBAC |
 | Hosting | Cloudflare Workers via `@opennextjs/cloudflare` — worker `vintology`, domains vintology.shop + www |
-| Bindings | `HYPERDRIVE`, `UPLOADS` (R2 `vintology-uploads`), `IMAGES`, `EMAIL` (Email Service), `AI` (Workers AI), `WORKER_SELF_REFERENCE`, cron `* * * * *` |
+| Bindings | `HYPERDRIVE`, `UPLOADS` (R2 `vintology-uploads`), `IMAGES`, `EMAIL` (Email Service), `AI` (Workers AI), `WORKER_SELF_REFERENCE`, cron `*/30 * * * *` |
 | Styling | Tailwind CSS 4, Newsreader / IBM Plex Sans / IBM Plex Mono, ink #0f0e0c · paper #faf7f2 · gold #b8924a |
 | Tests | Vitest — 3 files, 40 tests (unit domain + integration against a throw-away Postgres) |
 | Package manager | npm (lockfile), `allowScripts` for esbuild/workerd |
@@ -29,7 +29,7 @@ flowchart LR
   S --> D[(Neon PostgreSQL<br/>via Hyperdrive)]
   S --> R2[(R2 uploads)]
   S --> O[outbound_messages] --> E[Email Service]
-  C[Cron every minute] --> W
+  C[Cron every 30 minutes] --> W
   N --> I[Cloudflare Images]
 ```
 

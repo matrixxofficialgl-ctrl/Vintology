@@ -3,7 +3,7 @@ import { runJobs } from "@/server/jobs";
 
 /**
  * Scheduled maintenance, called in-process by the Worker's cron trigger
- * (cf/worker.mjs) every minute. It carries a single-use random token that only
+ * (cf/worker.mjs) every 30 minutes. It carries a single-use random token that only
  * exists in the isolate's memory during that call, so outside requests always
  * get 404. Disabled entirely off Cloudflare (use `npm run jobs` there).
  */

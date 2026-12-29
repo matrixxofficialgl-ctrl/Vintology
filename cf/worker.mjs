@@ -99,9 +99,9 @@ function stagingDenied(request, env) {
 
 const worker = {
   async fetch(request, env, ctx) {
-    // Canonical host: www permanently redirects to the apex, path/query kept.
+    // One canonical address: www and plain http permanently redirect to https on the apex, path/query kept.
     const url = new URL(request.url);
-    if (url.hostname === "www.vintology.shop") {
+    if (url.hostname === "www.vintology.shop" || (url.hostname === "vintology.shop" && url.protocol === "http:")) {
       url.hostname = "vintology.shop";
       url.protocol = "https:";
       return Response.redirect(url.toString(), 301);
